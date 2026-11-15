@@ -54,6 +54,7 @@ type serveManifestOptions struct {
 	episodeOrders                pluginv1.EpisodeOrdersServer
 	requestFulfillment           pluginv1.RequestFulfillmentServer
 	requestSystem                pluginv1.RequestSystemServer
+	markerReporting              pluginv1.MarkerReportingServer
 	configure                    ConfigureFunc
 }
 
@@ -160,6 +161,18 @@ func WithRequestSystem(server pluginv1.RequestSystemServer) ServeManifestOption 
 func WithEpisodeOrders(server pluginv1.EpisodeOrdersServer) ServeManifestOption {
 	return func(options *serveManifestOptions) {
 		options.episodeOrders = server
+	}
+}
+
+// WithMarkerReporting registers the separate MarkerReporting service, which
+// lets a viewer report an incorrect segment to a marker provider. Without it,
+// the runtime registers the service only when the MarkerProvider server itself
+// implements MarkerReportingServer. Serving it is also what makes
+// MarkerSegment.reportable meaningful: a host offers a report control only for
+// a segment the provider marked reportable.
+func WithMarkerReporting(server pluginv1.MarkerReportingServer) ServeManifestOption {
+	return func(options *serveManifestOptions) {
+		options.markerReporting = server
 	}
 }
 
@@ -334,6 +347,10 @@ func manifestServeConfig(
 	if err != nil {
 		return ServeConfig{}, err
 	}
+
+	if isNilServer(resolved.markerReporting) {
+		resolved.markerReporting = nil
+	}
 	servers.Runtime = &manifestRuntime{manifest: m, configure: resolved.configure}
 	return ServeConfig{
 		Servers: servers,
@@ -349,6 +366,7 @@ func manifestServeConfig(
 			episodeOrders:                resolved.episodeOrders,
 			requestFulfillment:           fulfillment,
 			requestSystem:                resolved.requestSystem,
+			markerReporting:              resolved.markerReporting,
 		}),
 	}, nil
 }
