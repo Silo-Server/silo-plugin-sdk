@@ -34,3 +34,12 @@ func assertOptionalInt32Presence(t *testing.T, withZero proto.Message, empty pro
 		t.Fatalf("%T absent value = %v, want nil", decoded, value)
 	}
 }
+
+// A season or episode number of 0 (Specials) differs from none.
+func TestTrackerIssueNumberPresence(t *testing.T) {
+	zero := int32(0)
+	assertOptionalInt32Presence(t, &TrackerIssue{SeasonNumber: &zero}, &TrackerIssue{},
+		func(m proto.Message) *int32 { return m.(*TrackerIssue).SeasonNumber })
+	assertOptionalInt32Presence(t, &TrackerIssue{EpisodeNumber: &zero}, &TrackerIssue{},
+		func(m proto.Message) *int32 { return m.(*TrackerIssue).EpisodeNumber })
+}

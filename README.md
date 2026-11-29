@@ -40,6 +40,7 @@ The SDK ships protobuf contracts for every capability the host understands:
 - `watch_sync_provider.v1`
 - `network_access_provider.v1`
 - `notification_channel.v1` (see [docs/notification-channel.md](docs/notification-channel.md))
+- `issue_tracker.v1` (see [docs/issue-tracker.md](docs/issue-tracker.md))
 - `audiobook_backend.v1`
 - `ebook_backend.v1`
 

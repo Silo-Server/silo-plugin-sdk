@@ -97,6 +97,7 @@ type optionalServices struct {
 	configurationChecks          pluginv1.ConfigurationChecksServer
 	notificationChannel          pluginv1.NotificationChannelServer
 	watchSyncCustomLists         pluginv1.WatchSyncCustomListServiceServer
+	issueTracker                 pluginv1.IssueTrackerServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
 }
 
@@ -106,7 +107,7 @@ func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalS
 	if optional.watchSyncDeviceAuthorization == nil && optional.authProviderChecks == nil &&
 		optional.networkIdentityAuth == nil && optional.configurationChecks == nil &&
 		optional.notificationChannel == nil && optional.watchSyncCustomLists == nil &&
-		optional.episodeOrders == nil {
+		optional.issueTracker == nil && optional.episodeOrders == nil {
 		return DefaultPluginSet(servers)
 	}
 	return plugin.PluginSet{
@@ -205,6 +206,12 @@ func (c *Client) NotificationChannel() pluginv1.NotificationChannelClient {
 	return pluginv1.NewNotificationChannelClient(c.conn)
 }
 
+// IssueTracker returns the client for issue_tracker.v1 trackers. Plugins that
+// don't serve it answer Unimplemented.
+func (c *Client) IssueTracker() pluginv1.IssueTrackerClient {
+	return pluginv1.NewIssueTrackerClient(c.conn)
+}
+
 func (c *Client) HttpRoutes() pluginv1.HttpRoutesClient {
 	return pluginv1.NewHttpRoutesClient(c.conn)
 }
@@ -256,6 +263,9 @@ func (p *grpcPluginWithOptionalServices) GRPCServer(
 	}
 	if p.optional.watchSyncCustomLists != nil {
 		pluginv1.RegisterWatchSyncCustomListServiceServer(server, p.optional.watchSyncCustomLists)
+	}
+	if p.optional.issueTracker != nil {
+		pluginv1.RegisterIssueTrackerServer(server, p.optional.issueTracker)
 	}
 	if p.optional.episodeOrders != nil {
 		pluginv1.RegisterEpisodeOrdersServer(server, p.optional.episodeOrders)

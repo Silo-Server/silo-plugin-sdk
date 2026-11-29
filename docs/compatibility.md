@@ -299,10 +299,10 @@ never stops idle plugins, it changes nothing.
 Manifest validation refuses a capability type its SDK doesn't know, and it
 refuses the whole plugin, not only that capability: an older host fails to
 install or load it with `plugin capability "<id>": unknown type "<type>"`.
-A plugin that declares a newer type, such as `notification_channel.v1`,
-therefore needs a host built on an SDK that knows it. Ship a new capability
-type in its own plugin rather than adding it to one that must keep working
-on older hosts.
+A plugin that declares a newer type, such as `notification_channel.v1` or
+`issue_tracker.v1`, therefore needs a host built on an SDK that knows it. Ship
+a new capability type in its own plugin rather than adding it to one that must
+keep working on older hosts.
 
 ### Watch-sync batch size
 

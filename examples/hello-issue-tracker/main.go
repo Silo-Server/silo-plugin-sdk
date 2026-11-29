@@ -1,0 +1,337 @@
+// Command hello-issue-tracker is an issue_tracker.v1 plugin that keeps its
+// issues in the plugin's own instance state on the Silo server, so it needs no
+// outside service. Install it to watch Silo forward issues to a
+// tracker and read their status back.
+//
+// Each connection names a board. Issues live on their board, and the board is
+// the connection's tracker namespace: renaming it points the connection at a
+// different set of issues. A board can resolve its issues on its own after a
+// number of minutes, which stands in for an administrator fixing them in a
+// real tracker.
+package main
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
+	sdkruntime "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtime"
+)
+
+//go:embed manifest.json
+var manifestJSON []byte
+
+// version replaces the manifest version when set with -ldflags.
+var version string
+
+// A board is one instance-state value, at most 256 KiB. With titles cut to
+// maxTitleRunes, maxIssuesPerBoard issues stay well under that.
+const (
+	maxIssuesPerBoard = 300
+	maxTitleRunes     = 80
+)
+
+var boardPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+
+// stateStore is the slice of the host's instance state the tracker uses.
+type stateStore interface {
+	read(ctx context.Context, key string) ([]byte, bool, error)
+	update(ctx context.Context, key string, update func(current []byte, found bool) ([]byte, error)) error
+}
+
+// hostStore keeps boards in the host's instance state. Every API server's
+// copy of the plugin shares it, and UpdateInstanceState retries a write that
+// raced another server's.
+type hostStore struct{}
+
+var errNoHost = errors.New("the Silo host is not connected yet")
+
+func (hostStore) read(ctx context.Context, key string) ([]byte, bool, error) {
+	host := sdkruntime.Host()
+	if host == nil {
+		return nil, false, errNoHost
+	}
+	return host.ReadInstanceState(ctx, key)
+}
+
+func (hostStore) update(ctx context.Context, key string, update func([]byte, bool) ([]byte, error)) error {
+	host := sdkruntime.Host()
+	if host == nil {
+		return errNoHost
+	}
+	return host.UpdateInstanceState(ctx, key, update)
+}
+
+type storedIssue struct {
+	SiloIssueID string    `json:"silo_issue_id"`
+	Title       string    `json:"title"`
+	Category    string    `json:"category"`
+	Status      string    `json:"status"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	// ResolveAt is when an open issue resolves itself, from the board's
+	// auto-resolve setting when it was filed or reopened.
+	ResolveAt *time.Time `json:"resolve_at,omitempty"`
+}
+
+type board struct {
+	Next   int                     `json:"next"`
+	Issues map[string]*storedIssue `json:"issues"` // keyed by external id
+}
+
+func decodeBoard(value []byte, found bool) (*board, error) {
+	b := &board{Issues: map[string]*storedIssue{}}
+	if !found || len(value) == 0 {
+		return b, nil
+	}
+	if err := json.Unmarshal(value, b); err != nil {
+		return nil, fmt.Errorf("read board: %w", err)
+	}
+	if b.Issues == nil {
+		b.Issues = map[string]*storedIssue{}
+	}
+	return b, nil
+}
+
+// connectionSettings is the connection form in manifest.json.
+type connectionSettings struct {
+	board       string
+	autoResolve time.Duration
+	fieldErrors map[string]string
+}
+
+func readSettings(conn *pluginv1.TrackerConnection) connectionSettings {
+	fields := conn.GetConfig().GetFields()
+	s := connectionSettings{
+		board:       strings.TrimSpace(fields["board"].GetStringValue()),
+		fieldErrors: map[string]string{},
+	}
+	if !boardPattern.MatchString(s.board) {
+		s.fieldErrors["board"] = "Use 1 to 32 lowercase letters, digits and hyphens, starting with a letter or digit."
+	}
+	if v, ok := fields["auto_resolve_minutes"]; ok {
+		minutes := v.GetNumberValue()
+		if minutes < 0 || minutes > 7*24*60 || minutes != float64(int(minutes)) {
+			s.fieldErrors["auto_resolve_minutes"] = "Use a whole number of minutes from 0 to 10080."
+		} else {
+			s.autoResolve = time.Duration(minutes) * time.Minute
+		}
+	}
+	return s
+}
+
+func boardKey(name string) string { return "board:" + name }
+
+// filed returns the issue filed for a Silo issue id, if the board has one.
+func (b *board) filed(siloIssueID string) (string, *storedIssue) {
+	for id, stored := range b.Issues {
+		if stored.SiloIssueID == siloIssueID {
+			return id, stored
+		}
+	}
+	return "", nil
+}
+
+type tracker struct {
+	pluginv1.UnimplementedIssueTrackerServer
+	store stateStore
+	now   func() time.Time
+}
+
+func (t *tracker) Validate(_ context.Context, req *pluginv1.ValidateTrackerConnectionRequest) (*pluginv1.ValidateTrackerConnectionResponse, error) {
+	s := readSettings(req.GetConnection())
+	if len(s.fieldErrors) > 0 {
+		return &pluginv1.ValidateTrackerConnectionResponse{FieldErrors: s.fieldErrors}, nil
+	}
+	return &pluginv1.ValidateTrackerConnectionResponse{TrackerNamespace: s.board}, nil
+}
+
+func (t *tracker) TestConnection(ctx context.Context, req *pluginv1.TestTrackerConnectionRequest) (*pluginv1.TestTrackerConnectionResponse, error) {
+	s := readSettings(req.GetConnection())
+	if len(s.fieldErrors) > 0 {
+		return &pluginv1.TestTrackerConnectionResponse{Message: "Fix the board name first."}, nil
+	}
+	if _, _, err := t.store.read(ctx, boardKey(s.board)); err != nil {
+		return &pluginv1.TestTrackerConnectionResponse{Message: "Can't read the board: " + err.Error()}, nil
+	}
+	return &pluginv1.TestTrackerConnectionResponse{Ok: true}, nil
+}
+
+func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIssueRequest) (*pluginv1.CreateTrackerIssueResponse, error) {
+	s := readSettings(req.GetConnection())
+	if len(s.fieldErrors) > 0 {
+		return &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: "The connection's settings are invalid."}, nil
+	}
+	issue := req.GetIssue()
+	if issue.GetSiloIssueId() == "" {
+		return nil, errors.New("silo_issue_id is required")
+	}
+	var resp *pluginv1.CreateTrackerIssueResponse
+	err := t.store.update(ctx, boardKey(s.board), func(current []byte, found bool) ([]byte, error) {
+		resp = nil
+		b, err := decodeBoard(current, found)
+		if err != nil {
+			return nil, err
+		}
+		// Idempotent on silo_issue_id: a repeated create finds the issue,
+		// whatever else the request says.
+		if id, stored := b.filed(issue.GetSiloIssueId()); stored != nil {
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored)}
+			return current, nil
+		}
+		// A real tracker would refuse titles it doesn't know here; this one
+		// refuses titles without a provider id, to show the outcome.
+		if len(issue.GetIds()) == 0 {
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "unsupported_target", Message: "The title has no provider id."}
+			return current, nil
+		}
+		// A full board refuses new issues rather than dropping old ones: a
+		// dropped issue would answer missing before Silo saw it resolve, and
+		// a retried create for it would file a second copy.
+		if len(b.Issues) >= maxIssuesPerBoard {
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: "The board is full: it holds at most " + strconv.Itoa(maxIssuesPerBoard) + " issues. Use another board."}
+			return current, nil
+		}
+		b.Next++
+		id := s.board + "-" + strconv.Itoa(b.Next)
+		now := t.now().UTC()
+		b.Issues[id] = &storedIssue{
+			SiloIssueID: issue.GetSiloIssueId(), Title: truncate(issue.GetTitle(), maxTitleRunes),
+			Category: issue.GetCategory(), Status: "open", CreatedAt: now, UpdatedAt: now,
+			ResolveAt: s.resolveAt(now),
+		}
+		resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "created", ExternalId: id, Status: "open"}
+		return json.Marshal(b)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
+// FindIssue only reads: it answers whether the board holds the issue filed
+// for a Silo issue, and never files one.
+func (t *tracker) FindIssue(ctx context.Context, req *pluginv1.FindTrackerIssueRequest) (*pluginv1.FindTrackerIssueResponse, error) {
+	s := readSettings(req.GetConnection())
+	if len(s.fieldErrors) > 0 {
+		return &pluginv1.FindTrackerIssueResponse{Outcome: "retry", Message: "The connection's settings are invalid."}, nil
+	}
+	if req.GetIssue().GetSiloIssueId() == "" {
+		return nil, errors.New("silo_issue_id is required")
+	}
+	b, err := t.readBoard(ctx, s.board)
+	if err != nil {
+		return nil, err
+	}
+	// The board is the tracker itself, so an issue it doesn't hold was never
+	// filed: not_found is confirmed.
+	if id, stored := b.filed(req.GetIssue().GetSiloIssueId()); stored != nil {
+		return &pluginv1.FindTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored)}, nil
+	}
+	return &pluginv1.FindTrackerIssueResponse{Outcome: "not_found"}, nil
+}
+
+func (t *tracker) readBoard(ctx context.Context, name string) (*board, error) {
+	value, found, err := t.store.read(ctx, boardKey(name))
+	if err != nil {
+		return nil, err
+	}
+	return decodeBoard(value, found)
+}
+
+func (t *tracker) GetIssues(ctx context.Context, req *pluginv1.GetTrackerIssuesRequest) (*pluginv1.GetTrackerIssuesResponse, error) {
+	s := readSettings(req.GetConnection())
+	if len(s.fieldErrors) > 0 {
+		return nil, errors.New("the connection's settings are invalid")
+	}
+	b, err := t.readBoard(ctx, s.board)
+	if err != nil {
+		return nil, err
+	}
+	resp := &pluginv1.GetTrackerIssuesResponse{}
+	for _, id := range req.GetExternalIds() {
+		stored, ok := b.Issues[id]
+		if !ok {
+			// The board is the tracker itself, so a missing id is confirmed.
+			resp.States = append(resp.States, &pluginv1.TrackerIssueState{ExternalId: id, Outcome: "missing"})
+			continue
+		}
+		resp.States = append(resp.States, &pluginv1.TrackerIssueState{ExternalId: id, Outcome: "found", Status: t.status(stored)})
+	}
+	return resp, nil
+}
+
+func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIssueStatusRequest) (*pluginv1.SetTrackerIssueStatusResponse, error) {
+	s := readSettings(req.GetConnection())
+	if len(s.fieldErrors) > 0 {
+		return nil, errors.New("the connection's settings are invalid")
+	}
+	status := req.GetStatus()
+	if status != "open" && status != "resolved" {
+		return nil, fmt.Errorf("unknown status %q", status)
+	}
+	outcome := "done"
+	err := t.store.update(ctx, boardKey(s.board), func(current []byte, found bool) ([]byte, error) {
+		outcome = "done"
+		b, err := decodeBoard(current, found)
+		if err != nil {
+			return nil, err
+		}
+		stored, ok := b.Issues[req.GetExternalId()]
+		if !ok {
+			outcome = "missing"
+			return current, nil
+		}
+		now := t.now().UTC()
+		stored.Status, stored.UpdatedAt, stored.ResolveAt = status, now, nil
+		if status == "open" {
+			stored.ResolveAt = s.resolveAt(now)
+		}
+		return json.Marshal(b)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &pluginv1.SetTrackerIssueStatusResponse{Outcome: outcome}, nil
+}
+
+// status is the issue's status, counting auto-resolve: an open issue reads as
+// resolved once its resolve time passes. The time is set when the issue is
+// filed or reopened, so changing the setting later never reopens one.
+func (t *tracker) status(stored *storedIssue) string {
+	if stored.Status == "open" && stored.ResolveAt != nil && !t.now().Before(*stored.ResolveAt) {
+		return "resolved"
+	}
+	return stored.Status
+}
+
+// resolveAt is when an issue filed or reopened at now resolves itself, or
+// nil when the board doesn't auto-resolve.
+func (s connectionSettings) resolveAt(now time.Time) *time.Time {
+	if s.autoResolve <= 0 {
+		return nil
+	}
+	at := now.Add(s.autoResolve)
+	return &at
+}
+
+func truncate(text string, limit int) string {
+	if runes := []rune(text); len(runes) > limit {
+		return string(runes[:limit])
+	}
+	return text
+}
+
+func main() {
+	t := &tracker{store: hostStore{}, now: time.Now}
+	sdkruntime.ServeManifestWithOptions(manifestJSON, version, sdkruntime.CapabilityServers{},
+		sdkruntime.WithIssueTracker(t),
+	)
+}

@@ -998,6 +998,10 @@ type CapabilityDescriptor struct {
 	// refuse to install or start a plugin that sets it (see
 	// docs/scheduled-task.md).
 	ScheduledTask *ScheduledTaskDescriptor `protobuf:"bytes,14,opt,name=scheduled_task,json=scheduledTask,proto3" json:"scheduled_task,omitempty"`
+	// Typed issue-tracker contract metadata. Optional, and only meaningful on
+	// capabilities of type "issue_tracker.v1". An absent descriptor declares no
+	// optional issue-tracker features.
+	IssueTracker  *IssueTrackerDescriptor `protobuf:"bytes,15,opt,name=issue_tracker,json=issueTracker,proto3" json:"issue_tracker,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1126,6 +1130,13 @@ func (x *CapabilityDescriptor) GetNotificationChannel() *NotificationChannelDesc
 func (x *CapabilityDescriptor) GetScheduledTask() *ScheduledTaskDescriptor {
 	if x != nil {
 		return x.ScheduledTask
+	}
+	return nil
+}
+
+func (x *CapabilityDescriptor) GetIssueTracker() *IssueTrackerDescriptor {
+	if x != nil {
+		return x.IssueTracker
 	}
 	return nil
 }
@@ -1853,7 +1864,7 @@ var File_silo_plugin_v1_common_proto protoreflect.FileDescriptor
 
 const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1bsilo/plugin/v1/common.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a,silo/plugin/v1/network_access_provider.proto\x1a#silo/plugin/v1/request_router.proto\x1a(silo/plugin/v1/watch_sync_provider.proto\"7\n" +
+	"\x1bsilo/plugin/v1/common.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\"silo/plugin/v1/issue_tracker.proto\x1a,silo/plugin/v1/network_access_provider.proto\x1a#silo/plugin/v1/request_router.proto\x1a(silo/plugin/v1/watch_sync_provider.proto\"7\n" +
 	"\x11SupportedPlatform\x12\x0e\n" +
 	"\x02os\x18\x01 \x01(\tR\x02os\x12\x12\n" +
 	"\x04arch\x18\x02 \x01(\tR\x04arch\"\xd9\x01\n" +
@@ -1930,7 +1941,7 @@ const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"\rPackagedAsset\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x1c\n" +
-	"\tintegrity\x18\x03 \x01(\tR\tintegrity\"\x9f\x06\n" +
+	"\tintegrity\x18\x03 \x01(\tR\tintegrity\"\xec\x06\n" +
 	"\x14CapabilityDescriptor\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -1947,7 +1958,8 @@ const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"\x17network_access_provider\x18\v \x01(\v2/.silo.plugin.v1.NetworkAccessProviderDescriptorR\x15networkAccessProvider\x12N\n" +
 	"\x0erequest_router\x18\f \x01(\v2'.silo.plugin.v1.RequestRouterDescriptorR\rrequestRouter\x12`\n" +
 	"\x14notification_channel\x18\r \x01(\v2-.silo.plugin.v1.NotificationChannelDescriptorR\x13notificationChannel\x12N\n" +
-	"\x0escheduled_task\x18\x0e \x01(\v2'.silo.plugin.v1.ScheduledTaskDescriptorR\rscheduledTask\"\xb1\x01\n" +
+	"\x0escheduled_task\x18\x0e \x01(\v2'.silo.plugin.v1.ScheduledTaskDescriptorR\rscheduledTask\x12K\n" +
+	"\rissue_tracker\x18\x0f \x01(\v2&.silo.plugin.v1.IssueTrackerDescriptorR\fissueTracker\"\xb1\x01\n" +
 	"\x1dNotificationChannelDescriptor\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12K\n" +
@@ -2059,6 +2071,7 @@ var file_silo_plugin_v1_common_proto_goTypes = []any{
 	(*WatchSyncProviderDescriptor)(nil),     // 26: silo.plugin.v1.WatchSyncProviderDescriptor
 	(*NetworkAccessProviderDescriptor)(nil), // 27: silo.plugin.v1.NetworkAccessProviderDescriptor
 	(*RequestRouterDescriptor)(nil),         // 28: silo.plugin.v1.RequestRouterDescriptor
+	(*IssueTrackerDescriptor)(nil),          // 29: silo.plugin.v1.IssueTrackerDescriptor
 }
 var file_silo_plugin_v1_common_proto_depIdxs = []int32{
 	8,  // 0: silo.plugin.v1.ConfigSchema.admin_form:type_name -> silo.plugin.v1.AdminFormDescriptor
@@ -2078,29 +2091,30 @@ var file_silo_plugin_v1_common_proto_depIdxs = []int32{
 	28, // 14: silo.plugin.v1.CapabilityDescriptor.request_router:type_name -> silo.plugin.v1.RequestRouterDescriptor
 	13, // 15: silo.plugin.v1.CapabilityDescriptor.notification_channel:type_name -> silo.plugin.v1.NotificationChannelDescriptor
 	14, // 16: silo.plugin.v1.CapabilityDescriptor.scheduled_task:type_name -> silo.plugin.v1.ScheduledTaskDescriptor
-	2,  // 17: silo.plugin.v1.NotificationChannelDescriptor.destination_schema:type_name -> silo.plugin.v1.ConfigSchema
-	15, // 18: silo.plugin.v1.ScheduledTaskDescriptor.default_trigger:type_name -> silo.plugin.v1.ScheduledTaskTrigger
-	1,  // 19: silo.plugin.v1.PluginManifest.supported_platforms:type_name -> silo.plugin.v1.SupportedPlatform
-	12, // 20: silo.plugin.v1.PluginManifest.capabilities:type_name -> silo.plugin.v1.CapabilityDescriptor
-	2,  // 21: silo.plugin.v1.PluginManifest.global_config_schema:type_name -> silo.plugin.v1.ConfigSchema
-	2,  // 22: silo.plugin.v1.PluginManifest.user_config_schema:type_name -> silo.plugin.v1.ConfigSchema
-	10, // 23: silo.plugin.v1.PluginManifest.http_routes:type_name -> silo.plugin.v1.HttpRouteDescriptor
-	11, // 24: silo.plugin.v1.PluginManifest.assets:type_name -> silo.plugin.v1.PackagedAsset
-	25, // 25: silo.plugin.v1.PluginManifest.metadata:type_name -> google.protobuf.Struct
-	16, // 26: silo.plugin.v1.PluginManifest.presentation:type_name -> silo.plugin.v1.PluginPresentation
-	17, // 27: silo.plugin.v1.GetManifestResponse.manifest:type_name -> silo.plugin.v1.PluginManifest
-	9,  // 28: silo.plugin.v1.ConfigureRequest.config:type_name -> silo.plugin.v1.ConfigEntry
-	18, // 29: silo.plugin.v1.Runtime.GetManifest:input_type -> silo.plugin.v1.GetManifestRequest
-	20, // 30: silo.plugin.v1.Runtime.Configure:input_type -> silo.plugin.v1.ConfigureRequest
-	22, // 31: silo.plugin.v1.Runtime.BindHostBroker:input_type -> silo.plugin.v1.BindHostBrokerRequest
-	19, // 32: silo.plugin.v1.Runtime.GetManifest:output_type -> silo.plugin.v1.GetManifestResponse
-	21, // 33: silo.plugin.v1.Runtime.Configure:output_type -> silo.plugin.v1.ConfigureResponse
-	23, // 34: silo.plugin.v1.Runtime.BindHostBroker:output_type -> silo.plugin.v1.BindHostBrokerResponse
-	32, // [32:35] is the sub-list for method output_type
-	29, // [29:32] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	29, // 17: silo.plugin.v1.CapabilityDescriptor.issue_tracker:type_name -> silo.plugin.v1.IssueTrackerDescriptor
+	2,  // 18: silo.plugin.v1.NotificationChannelDescriptor.destination_schema:type_name -> silo.plugin.v1.ConfigSchema
+	15, // 19: silo.plugin.v1.ScheduledTaskDescriptor.default_trigger:type_name -> silo.plugin.v1.ScheduledTaskTrigger
+	1,  // 20: silo.plugin.v1.PluginManifest.supported_platforms:type_name -> silo.plugin.v1.SupportedPlatform
+	12, // 21: silo.plugin.v1.PluginManifest.capabilities:type_name -> silo.plugin.v1.CapabilityDescriptor
+	2,  // 22: silo.plugin.v1.PluginManifest.global_config_schema:type_name -> silo.plugin.v1.ConfigSchema
+	2,  // 23: silo.plugin.v1.PluginManifest.user_config_schema:type_name -> silo.plugin.v1.ConfigSchema
+	10, // 24: silo.plugin.v1.PluginManifest.http_routes:type_name -> silo.plugin.v1.HttpRouteDescriptor
+	11, // 25: silo.plugin.v1.PluginManifest.assets:type_name -> silo.plugin.v1.PackagedAsset
+	25, // 26: silo.plugin.v1.PluginManifest.metadata:type_name -> google.protobuf.Struct
+	16, // 27: silo.plugin.v1.PluginManifest.presentation:type_name -> silo.plugin.v1.PluginPresentation
+	17, // 28: silo.plugin.v1.GetManifestResponse.manifest:type_name -> silo.plugin.v1.PluginManifest
+	9,  // 29: silo.plugin.v1.ConfigureRequest.config:type_name -> silo.plugin.v1.ConfigEntry
+	18, // 30: silo.plugin.v1.Runtime.GetManifest:input_type -> silo.plugin.v1.GetManifestRequest
+	20, // 31: silo.plugin.v1.Runtime.Configure:input_type -> silo.plugin.v1.ConfigureRequest
+	22, // 32: silo.plugin.v1.Runtime.BindHostBroker:input_type -> silo.plugin.v1.BindHostBrokerRequest
+	19, // 33: silo.plugin.v1.Runtime.GetManifest:output_type -> silo.plugin.v1.GetManifestResponse
+	21, // 34: silo.plugin.v1.Runtime.Configure:output_type -> silo.plugin.v1.ConfigureResponse
+	23, // 35: silo.plugin.v1.Runtime.BindHostBroker:output_type -> silo.plugin.v1.BindHostBrokerResponse
+	33, // [33:36] is the sub-list for method output_type
+	30, // [30:33] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_common_proto_init() }
@@ -2108,6 +2122,7 @@ func file_silo_plugin_v1_common_proto_init() {
 	if File_silo_plugin_v1_common_proto != nil {
 		return
 	}
+	file_silo_plugin_v1_issue_tracker_proto_init()
 	file_silo_plugin_v1_network_access_provider_proto_init()
 	file_silo_plugin_v1_request_router_proto_init()
 	file_silo_plugin_v1_watch_sync_provider_proto_init()
