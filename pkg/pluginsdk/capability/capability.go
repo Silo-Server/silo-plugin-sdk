@@ -22,7 +22,7 @@ const (
 	// as a push service, that users add in their notification settings.
 	NotificationChannel = "notification_channel.v1"
 	// IssueTracker mirrors the problem reports users file in Silo to an
-	// outside issue tracker, such as Seerr. Added in v0.36.0.
+	// outside issue tracker, such as Seerr. Added in v0.38.0.
 	IssueTracker = "issue_tracker.v1"
 )
 
