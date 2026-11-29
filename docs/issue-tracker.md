@@ -100,7 +100,8 @@ retries until the tracker answers.
 |---|---|
 | `target_kind` | `movie`, `series`, `season` or `episode` |
 | `title`, `year`, `ids` | the movie's, or the series' for every other kind; `ids` keyed by `tmdb`, `tvdb`, `imdb` |
-| `season_number`, `episode_number` | for seasons and episodes, in the order `numbering` names, and absent otherwise; 0 is Specials |
+| `season_number` | for seasons and episodes, in the order `numbering` names, and absent otherwise; 0 is Specials |
+| `episode_number` | for episodes, in the same order, and absent otherwise |
 | `episode_title`, `episode_ids`, `episode_air_date` | for episodes, so a tracker that numbers the series differently can find the same episode |
 | `numbering` | the provider whose season order the numbers follow (`tmdb`, `tvdb`, ...), or empty when the host can't tell |
 | `category` | `video`, `audio`, `subtitles`, `metadata`, `version` (wrong version or edition) or `other`; treat an unknown value as `other` |
@@ -153,7 +154,11 @@ Answer each id with outcome:
 The host opens or resolves an issue when an administrator, or the reporter,
 changes it in Silo. Silo's dismissed state is `resolved` in the tracker.
 Answer `done` once the tracker has the status, or `missing` under the same
-evidence rule as `GetIssues`.
+evidence rule as `GetIssues`. Stop the change when the call's deadline passes:
+the host may send a newer status after it gives up, and an older one that
+lands later reads as a change made in the tracker. For ten minutes after a
+newer push replaces one it couldn't confirm, the host takes the tracker
+showing the older status as that late landing and sends its own status again.
 
 ### TestConnection and Validate
 

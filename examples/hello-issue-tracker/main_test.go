@@ -132,9 +132,9 @@ func TestStatusRoundTripAndAutoResolve(t *testing.T) {
 	}
 }
 
-// A full board makes room by dropping its oldest resolved issue, and refuses
-// only when every issue is open.
-func TestFullBoardDropsOldestResolved(t *testing.T) {
+// A full board refuses new issues and keeps every one it holds, so a repeated
+// create still finds its issue.
+func TestFullBoardRefusesNewIssues(t *testing.T) {
 	ctx := context.Background()
 	tr := &tracker{store: &memoryStore{values: map[string][]byte{}}, now: time.Now}
 	conn := connection(t, map[string]any{"board": "main"})
@@ -151,18 +151,14 @@ func TestFullBoardDropsOldestResolved(t *testing.T) {
 	for i := 1; i < maxIssuesPerBoard; i++ {
 		create(strconv.Itoa(i))
 	}
-	if got := create("full").GetOutcome(); got != "retry" {
-		t.Fatalf("create on a board full of open issues = %s, want retry", got)
-	}
 	if _, err := tr.SetIssueStatus(ctx, &pluginv1.SetTrackerIssueStatusRequest{Connection: conn, ExternalId: first, Status: "resolved"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := create("room").GetOutcome(); got != "created" {
-		t.Fatalf("create after resolving one = %s, want created", got)
+	if got := create("full").GetOutcome(); got != "retry" {
+		t.Fatalf("create on a full board = %s, want retry", got)
 	}
-	found, err := tr.FindIssue(ctx, &pluginv1.FindTrackerIssueRequest{Connection: conn, Issue: &pluginv1.TrackerIssue{SiloIssueId: "0"}})
-	if err != nil || found.GetOutcome() != "not_found" {
-		t.Fatalf("FindIssue for the dropped issue = %v, %v; want not_found", found, err)
+	if got := create("0"); got.GetOutcome() != "found" || got.GetExternalId() != first || got.GetStatus() != "resolved" {
+		t.Fatalf("repeated create on a full board = %v, want the resolved issue found", got)
 	}
 }
 

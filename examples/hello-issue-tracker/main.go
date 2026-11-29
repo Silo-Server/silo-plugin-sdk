@@ -192,8 +192,11 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "unsupported_target", Message: "The title has no provider id."}
 			return current, nil
 		}
-		if len(b.Issues) >= maxIssuesPerBoard && !t.dropOldestResolved(b) {
-			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: "The board is full of open issues; resolve some to make room."}
+		// A full board refuses new issues rather than dropping old ones: a
+		// dropped issue would answer missing before Silo saw it resolve, and
+		// a retried create for it would file a second copy.
+		if len(b.Issues) >= maxIssuesPerBoard {
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: "The board is full: it holds at most " + strconv.Itoa(maxIssuesPerBoard) + " issues. Use another board."}
 			return current, nil
 		}
 		b.Next++
@@ -317,27 +320,6 @@ func (s connectionSettings) resolveAt(now time.Time) *time.Time {
 	}
 	at := now.Add(s.autoResolve)
 	return &at
-}
-
-// dropOldestResolved makes room on a full board by removing the resolved
-// issue changed longest ago. Silo stops asking about an issue the board
-// answers missing for, so a removed one simply stops syncing. It reports
-// false when every issue is open.
-func (t *tracker) dropOldestResolved(b *board) bool {
-	oldest := ""
-	for id, stored := range b.Issues {
-		if t.status(stored) != "resolved" {
-			continue
-		}
-		if oldest == "" || stored.UpdatedAt.Before(b.Issues[oldest].UpdatedAt) {
-			oldest = id
-		}
-	}
-	if oldest == "" {
-		return false
-	}
-	delete(b.Issues, oldest)
-	return true
 }
 
 func truncate(text string, limit int) string {
