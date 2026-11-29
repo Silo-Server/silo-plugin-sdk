@@ -100,7 +100,7 @@ retries until the tracker answers.
 |---|---|
 | `target_kind` | `movie`, `series`, `season` or `episode` |
 | `title`, `year`, `ids` | the movie's, or the series' for every other kind; `ids` keyed by `tmdb`, `tvdb`, `imdb` |
-| `season_number`, `episode_number` | for seasons and episodes, in the order `numbering` names; 0 is Specials |
+| `season_number`, `episode_number` | for seasons and episodes, in the order `numbering` names, and absent otherwise; 0 is Specials |
 | `episode_title`, `episode_ids`, `episode_air_date` | for episodes, so a tracker that numbers the series differently can find the same episode |
 | `numbering` | the provider whose season order the numbers follow (`tmdb`, `tvdb`, ...), or empty when the host can't tell |
 | `category` | `video`, `audio`, `subtitles`, `metadata`, `version` (wrong version or edition) or `other`; treat an unknown value as `other` |
@@ -125,7 +125,9 @@ tracker too, so the closed issue doesn't stay open there.
 - **`not_found`** means the tracker holds no issue filed for that id,
   including when it can't take the title at all. Answer it only on positive
   evidence: the host then forgets the create, and a copy you missed stays
-  open in the tracker.
+  open in the tracker. That includes a create still in progress: the host
+  gives up on a call after its deadline, so if your plugin can keep filing
+  after that, settle that create before answering, or answer `retry`.
 - **`retry`** (or an error) when you can't tell; the host asks again later.
 
 ### GetIssues

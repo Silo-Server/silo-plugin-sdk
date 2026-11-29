@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -64,7 +65,10 @@ func TestCreateIssueIsIdempotent(t *testing.T) {
 	if err != nil || first.GetOutcome() != "created" {
 		t.Fatalf("first CreateIssue = %v, %v", first, err)
 	}
-	second, err := tr.CreateIssue(ctx, req)
+	// A repeated create finds the issue even without the provider ids a new
+	// one needs.
+	second, err := tr.CreateIssue(ctx, &pluginv1.CreateTrackerIssueRequest{Connection: conn,
+		Issue: &pluginv1.TrackerIssue{SiloIssueId: req.GetIssue().GetSiloIssueId()}})
 	if err != nil || second.GetOutcome() != "found" || second.GetExternalId() != first.GetExternalId() {
 		t.Fatalf("second CreateIssue = %v, %v; want found %s", second, err, first.GetExternalId())
 	}
@@ -119,6 +123,46 @@ func TestStatusRoundTripAndAutoResolve(t *testing.T) {
 	}
 	if got := states(); got[id].GetStatus() != "open" {
 		t.Fatalf("after reopen: %v", got[id])
+	}
+	// Turning auto-resolve off later never reopens an issue it resolved.
+	now = now.Add(31 * time.Minute)
+	conn = connection(t, map[string]any{"board": "main", "auto_resolve_minutes": 0})
+	if got := states(); got[id].GetStatus() != "resolved" {
+		t.Fatalf("after turning auto-resolve off: %v", got[id])
+	}
+}
+
+// A full board makes room by dropping its oldest resolved issue, and refuses
+// only when every issue is open.
+func TestFullBoardDropsOldestResolved(t *testing.T) {
+	ctx := context.Background()
+	tr := &tracker{store: &memoryStore{values: map[string][]byte{}}, now: time.Now}
+	conn := connection(t, map[string]any{"board": "main"})
+	create := func(siloID string) *pluginv1.CreateTrackerIssueResponse {
+		resp, err := tr.CreateIssue(ctx, &pluginv1.CreateTrackerIssueRequest{Connection: conn, Issue: &pluginv1.TrackerIssue{
+			SiloIssueId: siloID, Ids: map[string]string{"tmdb": "1"},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	first := create("0").GetExternalId()
+	for i := 1; i < maxIssuesPerBoard; i++ {
+		create(strconv.Itoa(i))
+	}
+	if got := create("full").GetOutcome(); got != "retry" {
+		t.Fatalf("create on a board full of open issues = %s, want retry", got)
+	}
+	if _, err := tr.SetIssueStatus(ctx, &pluginv1.SetTrackerIssueStatusRequest{Connection: conn, ExternalId: first, Status: "resolved"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := create("room").GetOutcome(); got != "created" {
+		t.Fatalf("create after resolving one = %s, want created", got)
+	}
+	found, err := tr.FindIssue(ctx, &pluginv1.FindTrackerIssueRequest{Connection: conn, Issue: &pluginv1.TrackerIssue{SiloIssueId: "0"}})
+	if err != nil || found.GetOutcome() != "not_found" {
+		t.Fatalf("FindIssue for the dropped issue = %v, %v; want not_found", found, err)
 	}
 }
 

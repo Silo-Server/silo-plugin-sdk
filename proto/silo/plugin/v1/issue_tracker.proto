@@ -93,10 +93,10 @@ message TrackerIssue {
   // "tmdb", "tvdb", "imdb". A provider the host doesn't know is absent.
   map<string, string> ids = 5;
   // season_number is set for "season" and "episode" targets, in the order
-  // `numbering` names. 0 is Specials.
-  int32 season_number = 6;
-  // episode_number is set for "episode" targets.
-  int32 episode_number = 7;
+  // `numbering` names, and absent otherwise. 0 is Specials.
+  optional int32 season_number = 6;
+  // episode_number is set for "episode" targets, and absent otherwise.
+  optional int32 episode_number = 7;
   // episode_title, episode_ids and episode_air_date (YYYY-MM-DD) describe an
   // "episode" target, so a plugin whose tracker numbers the series
   // differently can find the same episode. Each is empty when unknown.
@@ -180,9 +180,11 @@ message FindTrackerIssueResponse {
   //   "found"      external_id names the issue filed for this
   //                silo_issue_id.
   //   "not_found"  the tracker holds no such issue, including when it can't
-  //                take this title at all. Answer this only on positive
-  //                evidence, never because a lookup failed: the host then
-  //                forgets the earlier create.
+  //                take this title at all, and no earlier CreateIssue for
+  //                this silo_issue_id can still file one (settle a create
+  //                you are still working on first). Answer this only on
+  //                positive evidence, never because a lookup failed: the
+  //                host then forgets the earlier create.
   //   "retry"      a temporary failure; the host tries again later.
   // An error returned from the RPC counts as "retry".
   string outcome = 1;

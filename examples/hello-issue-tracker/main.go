@@ -31,8 +31,12 @@ var manifestJSON []byte
 // version replaces the manifest version when set with -ldflags.
 var version string
 
-// maxIssuesPerBoard keeps a board inside one instance-state value (256 KiB).
-const maxIssuesPerBoard = 500
+// A board is one instance-state value, at most 256 KiB. With titles cut to
+// maxTitleRunes, maxIssuesPerBoard issues stay well under that.
+const (
+	maxIssuesPerBoard = 300
+	maxTitleRunes     = 80
+)
 
 var boardPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
@@ -72,6 +76,9 @@ type storedIssue struct {
 	Status      string    `json:"status"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+	// ResolveAt is when an open issue resolves itself, from the board's
+	// auto-resolve setting when it was filed or reopened.
+	ResolveAt *time.Time `json:"resolve_at,omitempty"`
 }
 
 type board struct {
@@ -166,12 +173,6 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 	if issue.GetSiloIssueId() == "" {
 		return nil, errors.New("silo_issue_id is required")
 	}
-	// A real tracker would refuse titles it doesn't know here; this one
-	// refuses titles without a provider id, to show the outcome.
-	if len(issue.GetIds()) == 0 {
-		return &pluginv1.CreateTrackerIssueResponse{Outcome: "unsupported_target", Message: "The title has no provider id."}, nil
-	}
-
 	var resp *pluginv1.CreateTrackerIssueResponse
 	err := t.store.update(ctx, boardKey(s.board), func(current []byte, found bool) ([]byte, error) {
 		resp = nil
@@ -179,21 +180,29 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 		if err != nil {
 			return nil, err
 		}
-		// Idempotent on silo_issue_id: a repeated create finds the issue.
+		// Idempotent on silo_issue_id: a repeated create finds the issue,
+		// whatever else the request says.
 		if id, stored := b.filed(issue.GetSiloIssueId()); stored != nil {
-			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored, s)}
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored)}
 			return current, nil
 		}
-		if len(b.Issues) >= maxIssuesPerBoard {
-			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: "The board is full; resolve or remove issues to make room."}
+		// A real tracker would refuse titles it doesn't know here; this one
+		// refuses titles without a provider id, to show the outcome.
+		if len(issue.GetIds()) == 0 {
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "unsupported_target", Message: "The title has no provider id."}
+			return current, nil
+		}
+		if len(b.Issues) >= maxIssuesPerBoard && !t.dropOldestResolved(b) {
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: "The board is full of open issues; resolve some to make room."}
 			return current, nil
 		}
 		b.Next++
 		id := s.board + "-" + strconv.Itoa(b.Next)
 		now := t.now().UTC()
 		b.Issues[id] = &storedIssue{
-			SiloIssueID: issue.GetSiloIssueId(), Title: issue.GetTitle(), Category: issue.GetCategory(),
-			Status: "open", CreatedAt: now, UpdatedAt: now,
+			SiloIssueID: issue.GetSiloIssueId(), Title: truncate(issue.GetTitle(), maxTitleRunes),
+			Category: issue.GetCategory(), Status: "open", CreatedAt: now, UpdatedAt: now,
+			ResolveAt: s.resolveAt(now),
 		}
 		resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "created", ExternalId: id, Status: "open"}
 		return json.Marshal(b)
@@ -221,7 +230,7 @@ func (t *tracker) FindIssue(ctx context.Context, req *pluginv1.FindTrackerIssueR
 	// The board is the tracker itself, so an issue it doesn't hold was never
 	// filed: not_found is confirmed.
 	if id, stored := b.filed(req.GetIssue().GetSiloIssueId()); stored != nil {
-		return &pluginv1.FindTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored, s)}, nil
+		return &pluginv1.FindTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored)}, nil
 	}
 	return &pluginv1.FindTrackerIssueResponse{Outcome: "not_found"}, nil
 }
@@ -251,7 +260,7 @@ func (t *tracker) GetIssues(ctx context.Context, req *pluginv1.GetTrackerIssuesR
 			resp.States = append(resp.States, &pluginv1.TrackerIssueState{ExternalId: id, Outcome: "missing"})
 			continue
 		}
-		resp.States = append(resp.States, &pluginv1.TrackerIssueState{ExternalId: id, Outcome: "found", Status: t.status(stored, s)})
+		resp.States = append(resp.States, &pluginv1.TrackerIssueState{ExternalId: id, Outcome: "found", Status: t.status(stored)})
 	}
 	return resp, nil
 }
@@ -277,8 +286,11 @@ func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIs
 			outcome = "missing"
 			return current, nil
 		}
-		stored.Status = status
-		stored.UpdatedAt = t.now().UTC()
+		now := t.now().UTC()
+		stored.Status, stored.UpdatedAt, stored.ResolveAt = status, now, nil
+		if status == "open" {
+			stored.ResolveAt = s.resolveAt(now)
+		}
 		return json.Marshal(b)
 	})
 	if err != nil {
@@ -287,14 +299,52 @@ func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIs
 	return &pluginv1.SetTrackerIssueStatusResponse{Outcome: outcome}, nil
 }
 
-// status is the issue's status, counting the board's auto-resolve: an open
-// issue older than the board's limit reads as resolved. Reopening an issue
-// restarts the clock.
-func (t *tracker) status(stored *storedIssue, s connectionSettings) string {
-	if stored.Status == "open" && s.autoResolve > 0 && t.now().Sub(stored.UpdatedAt) >= s.autoResolve {
+// status is the issue's status, counting auto-resolve: an open issue reads as
+// resolved once its resolve time passes. The time is set when the issue is
+// filed or reopened, so changing the setting later never reopens one.
+func (t *tracker) status(stored *storedIssue) string {
+	if stored.Status == "open" && stored.ResolveAt != nil && !t.now().Before(*stored.ResolveAt) {
 		return "resolved"
 	}
 	return stored.Status
+}
+
+// resolveAt is when an issue filed or reopened at now resolves itself, or
+// nil when the board doesn't auto-resolve.
+func (s connectionSettings) resolveAt(now time.Time) *time.Time {
+	if s.autoResolve <= 0 {
+		return nil
+	}
+	at := now.Add(s.autoResolve)
+	return &at
+}
+
+// dropOldestResolved makes room on a full board by removing the resolved
+// issue changed longest ago. Silo stops asking about an issue the board
+// answers missing for, so a removed one simply stops syncing. It reports
+// false when every issue is open.
+func (t *tracker) dropOldestResolved(b *board) bool {
+	oldest := ""
+	for id, stored := range b.Issues {
+		if t.status(stored) != "resolved" {
+			continue
+		}
+		if oldest == "" || stored.UpdatedAt.Before(b.Issues[oldest].UpdatedAt) {
+			oldest = id
+		}
+	}
+	if oldest == "" {
+		return false
+	}
+	delete(b.Issues, oldest)
+	return true
+}
+
+func truncate(text string, limit int) string {
+	if runes := []rune(text); len(runes) > limit {
+		return string(runes[:limit])
+	}
+	return text
 }
 
 func main() {

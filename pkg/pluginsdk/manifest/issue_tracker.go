@@ -23,3 +23,20 @@ func validateIssueTrackerCapability(descriptor *pluginv1.CapabilityDescriptor) e
 	}
 	return nil
 }
+
+// validateIssueTrackerIDs refuses two issue_tracker.v1 capabilities with one
+// id: the host keys connections and routes calls by plugin id and capability
+// id, so two trackers sharing one would share a connection.
+func validateIssueTrackerIDs(manifest *pluginv1.PluginManifest) error {
+	seen := make(map[string]struct{})
+	for _, descriptor := range manifest.GetCapabilities() {
+		if descriptor.GetType() != capability.IssueTracker {
+			continue
+		}
+		if _, dup := seen[descriptor.GetId()]; dup {
+			return fmt.Errorf("plugin capability %q: duplicate issue tracker capability id", descriptor.GetId())
+		}
+		seen[descriptor.GetId()] = struct{}{}
+	}
+	return nil
+}

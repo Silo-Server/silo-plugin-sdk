@@ -190,10 +190,10 @@ type TrackerIssue struct {
 	// "tmdb", "tvdb", "imdb". A provider the host doesn't know is absent.
 	Ids map[string]string `protobuf:"bytes,5,rep,name=ids,proto3" json:"ids,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// season_number is set for "season" and "episode" targets, in the order
-	// `numbering` names. 0 is Specials.
-	SeasonNumber int32 `protobuf:"varint,6,opt,name=season_number,json=seasonNumber,proto3" json:"season_number,omitempty"`
-	// episode_number is set for "episode" targets.
-	EpisodeNumber int32 `protobuf:"varint,7,opt,name=episode_number,json=episodeNumber,proto3" json:"episode_number,omitempty"`
+	// `numbering` names, and absent otherwise. 0 is Specials.
+	SeasonNumber *int32 `protobuf:"varint,6,opt,name=season_number,json=seasonNumber,proto3,oneof" json:"season_number,omitempty"`
+	// episode_number is set for "episode" targets, and absent otherwise.
+	EpisodeNumber *int32 `protobuf:"varint,7,opt,name=episode_number,json=episodeNumber,proto3,oneof" json:"episode_number,omitempty"`
 	// episode_title, episode_ids and episode_air_date (YYYY-MM-DD) describe an
 	// "episode" target, so a plugin whose tracker numbers the series
 	// differently can find the same episode. Each is empty when unknown.
@@ -290,15 +290,15 @@ func (x *TrackerIssue) GetIds() map[string]string {
 }
 
 func (x *TrackerIssue) GetSeasonNumber() int32 {
-	if x != nil {
-		return x.SeasonNumber
+	if x != nil && x.SeasonNumber != nil {
+		return *x.SeasonNumber
 	}
 	return 0
 }
 
 func (x *TrackerIssue) GetEpisodeNumber() int32 {
-	if x != nil {
-		return x.EpisodeNumber
+	if x != nil && x.EpisodeNumber != nil {
+		return *x.EpisodeNumber
 	}
 	return 0
 }
@@ -648,9 +648,11 @@ type FindTrackerIssueResponse struct {
 	//	"found"      external_id names the issue filed for this
 	//	             silo_issue_id.
 	//	"not_found"  the tracker holds no such issue, including when it can't
-	//	             take this title at all. Answer this only on positive
-	//	             evidence, never because a lookup failed: the host then
-	//	             forgets the earlier create.
+	//	             take this title at all, and no earlier CreateIssue for
+	//	             this silo_issue_id can still file one (settle a create
+	//	             you are still working on first). Answer this only on
+	//	             positive evidence, never because a lookup failed: the
+	//	             host then forgets the earlier create.
 	//	"retry"      a temporary failure; the host tries again later.
 	//
 	// An error returned from the RPC counts as "retry".
@@ -1281,16 +1283,16 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\x12\x17\n" +
 	"\aapi_key\x18\x03 \x01(\tR\x06apiKey\x12/\n" +
-	"\x06config\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x06config\"\x88\x06\n" +
+	"\x06config\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x06config\"\xb7\x06\n" +
 	"\fTrackerIssue\x12\"\n" +
 	"\rsilo_issue_id\x18\x01 \x01(\tR\vsiloIssueId\x12\x1f\n" +
 	"\vtarget_kind\x18\x02 \x01(\tR\n" +
 	"targetKind\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
 	"\x04year\x18\x04 \x01(\x05R\x04year\x127\n" +
-	"\x03ids\x18\x05 \x03(\v2%.silo.plugin.v1.TrackerIssue.IdsEntryR\x03ids\x12#\n" +
-	"\rseason_number\x18\x06 \x01(\x05R\fseasonNumber\x12%\n" +
-	"\x0eepisode_number\x18\a \x01(\x05R\repisodeNumber\x12#\n" +
+	"\x03ids\x18\x05 \x03(\v2%.silo.plugin.v1.TrackerIssue.IdsEntryR\x03ids\x12(\n" +
+	"\rseason_number\x18\x06 \x01(\x05H\x00R\fseasonNumber\x88\x01\x01\x12*\n" +
+	"\x0eepisode_number\x18\a \x01(\x05H\x01R\repisodeNumber\x88\x01\x01\x12#\n" +
 	"\repisode_title\x18\b \x01(\tR\fepisodeTitle\x12M\n" +
 	"\vepisode_ids\x18\t \x03(\v2,.silo.plugin.v1.TrackerIssue.EpisodeIdsEntryR\n" +
 	"episodeIds\x12(\n" +
@@ -1308,7 +1310,9 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a=\n" +
 	"\x0fEpisodeIdsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"J\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x10\n" +
+	"\x0e_season_numberB\x11\n" +
+	"\x0f_episode_number\"J\n" +
 	"\x0fTrackerReporter\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\"\xb7\x01\n" +
@@ -1471,6 +1475,7 @@ func file_silo_plugin_v1_issue_tracker_proto_init() {
 	if File_silo_plugin_v1_issue_tracker_proto != nil {
 		return
 	}
+	file_silo_plugin_v1_issue_tracker_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

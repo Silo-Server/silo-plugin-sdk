@@ -50,3 +50,14 @@ func TestValidateIssueTracker(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateIssueTrackerRefusesDuplicateIDs(t *testing.T) {
+	tracker := &pluginv1.CapabilityDescriptor{Type: "issue_tracker.v1", Id: "tracker"}
+	err := publicmanifest.Validate(&pluginv1.PluginManifest{
+		PluginId: "silo.tracker", Version: "1.0.0", SiloApiVersion: "v1",
+		Capabilities: []*pluginv1.CapabilityDescriptor{tracker, tracker},
+	})
+	if err == nil || !strings.Contains(err.Error(), "duplicate issue tracker capability id") {
+		t.Fatalf("Validate() = %v, want a duplicate id error", err)
+	}
+}
