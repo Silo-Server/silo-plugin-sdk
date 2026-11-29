@@ -1,0 +1,50 @@
+{
+  "plugin_id": "example.hello-issue-tracker",
+  "version": "0.1.0",
+  "checksum": "__CHECKSUM__",
+  "silo_api_version": "v1",
+  "category": "Issues",
+  "supported_platforms": [
+    { "os": "linux", "arch": "amd64" },
+    { "os": "linux", "arch": "arm64" },
+    { "os": "darwin", "arch": "arm64" }
+  ],
+  "capabilities": [
+    {
+      "type": "issue_tracker.v1",
+      "id": "board",
+      "display_name": "Hello board",
+      "description": "Keeps issues on a board stored on the Silo server. For trying the issue tracker capability; it has no outside service.",
+      "issue_tracker": {
+        "api_key_optional": true,
+        "base_url_optional": true
+      },
+      "config_schema": [
+        {
+          "key": "connection",
+          "title": "Hello board",
+          "json_schema": "{\"type\":\"object\",\"properties\":{\"board\":{\"type\":\"string\",\"pattern\":\"^[a-z0-9][a-z0-9-]{0,31}$\"},\"auto_resolve_minutes\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":10080}},\"required\":[\"board\"],\"additionalProperties\":false}",
+          "admin_form": {
+            "fields": [
+              {
+                "key": "board",
+                "label": "Board",
+                "description": "Issues live on their board. Renaming the board points the connection at a different set of issues.",
+                "control": "ADMIN_FORM_CONTROL_TEXT",
+                "required": true,
+                "placeholder": "main"
+              },
+              {
+                "key": "auto_resolve_minutes",
+                "label": "Resolve issues after (minutes)",
+                "description": "Marks an open issue resolved this many minutes after it was filed or reopened. 0 never does.",
+                "control": "ADMIN_FORM_CONTROL_NUMBER",
+                "default_value": 0
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

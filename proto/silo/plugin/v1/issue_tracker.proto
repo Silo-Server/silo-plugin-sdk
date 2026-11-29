@@ -1,0 +1,274 @@
+syntax = "proto3";
+
+package silo.plugin.v1;
+
+option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1";
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// IssueTracker lets the host mirror issues to an outside issue
+// tracker, such as Seerr. Users report an issue with a movie, series, season
+// or episode in Silo; the host owns the issue (its reporters, history,
+// notifications and admin queue) and stays its system of record. A tracker
+// plugin files the issue in the outside tracker, reads its status back, and
+// changes its status there when an admin acts in Silo.
+//
+// Only status is mirrored. Comments stay in Silo.
+//
+// Connections are passed on every call; the plugin stores no credentials. One
+// server answers for every issue_tracker.v1 capability in the manifest, and
+// each request names its capability_id. See docs/issue-tracker.md.
+service IssueTracker {
+  // CreateIssue files an issue, or finds the one already filed for the same
+  // Silo issue. It must be idempotent on TrackerIssue.silo_issue_id: when the
+  // tracker already holds an issue filed for that id, return it with outcome
+  // "found" instead of filing a second one.
+  rpc CreateIssue(CreateTrackerIssueRequest) returns (CreateTrackerIssueResponse);
+  // FindIssue looks up the issue filed earlier for a Silo issue and never
+  // files one. The host calls it to settle a CreateIssue whose answer it
+  // never got, once the Silo issue was closed: a copy found is then closed
+  // too, and one not found is forgotten.
+  rpc FindIssue(FindTrackerIssueRequest) returns (FindTrackerIssueResponse);
+  // GetIssues reads the current status of issues the host filed earlier.
+  rpc GetIssues(GetTrackerIssuesRequest) returns (GetTrackerIssuesResponse);
+  // SetIssueStatus opens or resolves an issue the host filed earlier.
+  rpc SetIssueStatus(SetTrackerIssueStatusRequest) returns (SetTrackerIssueStatusResponse);
+  // TestConnection checks that the tracker answers with the connection's
+  // address and credentials.
+  rpc TestConnection(TestTrackerConnectionRequest) returns (TestTrackerConnectionResponse);
+  // Validate checks a connection's settings before the host saves them,
+  // without contacting the tracker.
+  rpc Validate(ValidateTrackerConnectionRequest) returns (ValidateTrackerConnectionResponse);
+}
+
+// IssueTrackerDescriptor is typed issue_tracker.v1 contract metadata that the
+// host reads from the manifest without launching the plugin. An absent
+// descriptor means every flag is false.
+message IssueTrackerDescriptor {
+  // api_key_optional declares that the plugin works without an API key. The
+  // host's admin form then saves and tests a connection without one, and the
+  // host sends such a connection to every RPC. Hosts treat a connection
+  // without a key as unusable when its plugin does not declare this.
+  bool api_key_optional = 1;
+  // base_url_optional declares that the plugin works without a base URL. The
+  // host's admin form then saves and tests a connection without one.
+  bool base_url_optional = 2;
+  // matches_reporters_by_email declares that the plugin can file an issue as
+  // the tracker's own user for the reporter, matched by email address. Only
+  // then does the host offer the administrator a switch to share reporters'
+  // email addresses with this tracker, and only while it is on does
+  // TrackerReporter.email carry one.
+  bool matches_reporters_by_email = 3;
+}
+
+// TrackerConnection is one configured tracker the host passes on every call.
+message TrackerConnection {
+  string id = 1;
+  // base_url is empty when none was saved, which the host allows only for a
+  // plugin that declares IssueTrackerDescriptor.base_url_optional.
+  string base_url = 2;
+  // api_key is empty when none was saved, which the host allows only for a
+  // plugin that declares IssueTrackerDescriptor.api_key_optional.
+  string api_key = 3;
+  // The connection's settings, shaped by the capability's config_schema.
+  google.protobuf.Struct config = 4;
+}
+
+// TrackerIssue is the issue the host asks the plugin to file.
+message TrackerIssue {
+  // silo_issue_id is the host's id for the issue, and the idempotency key for
+  // CreateIssue. message ends with the line "Silo issue <silo_issue_id>" (the
+  // host removes any such line from the reporter's text), so a tracker that
+  // stores the message can be searched for its last line; one that doesn't
+  // needs the id kept somewhere else it can search.
+  string silo_issue_id = 1;
+  // target_kind is what the issue is about: "movie", "series", "season" or
+  // "episode".
+  string target_kind = 2;
+  // title and year are the movie's, or the series' for every other kind.
+  string title = 3;
+  int32 year = 4;
+  // ids are the movie's or the series' provider ids, keyed by provider:
+  // "tmdb", "tvdb", "imdb". A provider the host doesn't know is absent.
+  map<string, string> ids = 5;
+  // season_number is set for "season" and "episode" targets, in the order
+  // `numbering` names. 0 is Specials.
+  int32 season_number = 6;
+  // episode_number is set for "episode" targets.
+  int32 episode_number = 7;
+  // episode_title, episode_ids and episode_air_date (YYYY-MM-DD) describe an
+  // "episode" target, so a plugin whose tracker numbers the series
+  // differently can find the same episode. Each is empty when unknown.
+  string episode_title = 8;
+  map<string, string> episode_ids = 9;
+  string episode_air_date = 10;
+  // numbering names the provider whose season order season_number and
+  // episode_number follow, such as "tmdb" or "tvdb". Empty when the host
+  // cannot tell; the numbers are then the library's own and may not match any
+  // provider.
+  string numbering = 11;
+  // category is the kind of issue: "video", "audio", "subtitles",
+  // "metadata", "version" (wrong version or edition) or "other". The set is
+  // open: treat a value you don't know as "other".
+  string category = 12;
+  // version_label names the version the issue is about, such as
+  // "Director's Cut · 2160p HDR · HEVC". Empty when the issue is about all
+  // versions, or the title has only one.
+  string version_label = 13;
+  // message is plain text the host composed for the tracker: the reporter's
+  // description, where in playback the issue is, the version, and a short
+  // technical line, ending with the line "Silo issue <silo_issue_id>". Post it
+  // as the issue's text; it already names the reporter and the target.
+  string message = 14;
+  TrackerReporter reporter = 15;
+  google.protobuf.Timestamp created_at = 16;
+}
+
+// TrackerReporter is the person whose report the host files first.
+message TrackerReporter {
+  // display_name is the reporter's name on the Silo server.
+  string display_name = 1;
+  // email is the account's email address, sent only to a plugin that
+  // declares IssueTrackerDescriptor.matches_reporters_by_email and only while
+  // the administrator has turned matching on for the connection. Otherwise
+  // empty.
+  string email = 2;
+}
+
+message CreateTrackerIssueRequest {
+  string capability_id = 1;
+  TrackerConnection connection = 2;
+  TrackerIssue issue = 3;
+}
+
+message CreateTrackerIssueResponse {
+  // outcome is one of:
+  //   "created"            filed now.
+  //   "found"              an issue filed for this silo_issue_id already
+  //                        exists; external_id names it.
+  //   "unsupported_target" this tracker cannot take this title (for example,
+  //                        Seerr has no media row for it). The host keeps the
+  //                        issue in Silo and may ask again later.
+  //   "retry"              a temporary failure; the host tries again later.
+  // An error returned from the RPC counts as "retry".
+  string outcome = 1;
+  // external_id is the tracker's id for the issue, set for "created" and
+  // "found". The host stores it and passes it back to GetIssues and
+  // SetIssueStatus.
+  string external_id = 2;
+  // external_url opens the issue in the tracker, for administrators. Optional.
+  string external_url = 3;
+  // status is the issue's status in the tracker, "open" or "resolved", set
+  // for "created" and "found".
+  string status = 4;
+  // message explains "unsupported_target" or "retry" to an administrator.
+  // Plain text, one sentence, no credentials.
+  string message = 5;
+}
+
+message FindTrackerIssueRequest {
+  string capability_id = 1;
+  TrackerConnection connection = 2;
+  // issue is the issue as CreateIssue would send it. Find the one filed for
+  // issue.silo_issue_id; the rest says where to look.
+  TrackerIssue issue = 3;
+}
+
+message FindTrackerIssueResponse {
+  // outcome is one of:
+  //   "found"      external_id names the issue filed for this
+  //                silo_issue_id.
+  //   "not_found"  the tracker holds no such issue, including when it can't
+  //                take this title at all. Answer this only on positive
+  //                evidence, never because a lookup failed: the host then
+  //                forgets the earlier create.
+  //   "retry"      a temporary failure; the host tries again later.
+  // An error returned from the RPC counts as "retry".
+  string outcome = 1;
+  // external_id, external_url and status are as CreateIssue answers them,
+  // set for "found".
+  string external_id = 2;
+  string external_url = 3;
+  string status = 4;
+  // message explains "retry" to an administrator. Plain text, one sentence,
+  // no credentials.
+  string message = 5;
+}
+
+message GetTrackerIssuesRequest {
+  string capability_id = 1;
+  TrackerConnection connection = 2;
+  // external_ids are ids from earlier CreateIssue answers, at most 100.
+  repeated string external_ids = 3;
+}
+
+message TrackerIssueState {
+  string external_id = 1;
+  // outcome is one of:
+  //   "found"    the tracker answered; status is set.
+  //   "missing"  the plugin has confirmed the issue no longer exists in the
+  //              tracker. Answer this only on positive evidence, never because
+  //              a lookup failed: the host stops mirroring a missing issue.
+  //   "error"    the plugin could not tell; the host asks again later.
+  string outcome = 2;
+  // status is "open" or "resolved" when outcome is "found".
+  string status = 3;
+  // updated_at is when the tracker last changed the issue, when it says.
+  google.protobuf.Timestamp updated_at = 4;
+  // message explains "error" to an administrator. Optional.
+  string message = 5;
+}
+
+message GetTrackerIssuesResponse {
+  // states holds one entry per requested id, in any order. An id left out
+  // counts as "error".
+  repeated TrackerIssueState states = 1;
+}
+
+message SetTrackerIssueStatusRequest {
+  string capability_id = 1;
+  TrackerConnection connection = 2;
+  string external_id = 3;
+  // status is "open" or "resolved". The host maps its own states to these:
+  // a dismissed issue is "resolved" in the tracker.
+  string status = 4;
+}
+
+message SetTrackerIssueStatusResponse {
+  // outcome is "done" when the tracker now has the requested status, or
+  // "missing" when the plugin has confirmed the issue no longer exists (the
+  // same evidence rule as TrackerIssueState.outcome). An error returned from
+  // the RPC means the host tries again later.
+  string outcome = 1;
+}
+
+message TestTrackerConnectionRequest {
+  string capability_id = 1;
+  TrackerConnection connection = 2;
+}
+
+message TestTrackerConnectionResponse {
+  bool ok = 1;
+  // message explains a failed test to an administrator.
+  string message = 2;
+}
+
+message ValidateTrackerConnectionRequest {
+  string capability_id = 1;
+  TrackerConnection connection = 2;
+}
+
+message ValidateTrackerConnectionResponse {
+  // field_errors is keyed by config field; empty means no field errors.
+  map<string, string> field_errors = 1;
+  // form_error is a form-level error; empty means none.
+  string form_error = 2;
+  // tracker_namespace names where this connection's external ids live: two
+  // connections with the same namespace address the same issues. Seerr uses
+  // its base URL; a GitHub tracker would use owner/repo. When a saved
+  // connection's namespace changes, the host stops mirroring the issues it
+  // filed under the old one, so an old id never reaches a different tracker.
+  // Required when the connection is valid.
+  string tracker_namespace = 3;
+}

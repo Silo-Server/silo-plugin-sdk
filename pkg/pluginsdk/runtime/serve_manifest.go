@@ -49,6 +49,7 @@ type serveManifestOptions struct {
 	configurationChecks          pluginv1.ConfigurationChecksServer
 	notificationChannel          pluginv1.NotificationChannelServer
 	watchSyncCustomLists         pluginv1.WatchSyncCustomListServiceServer
+	issueTracker                 pluginv1.IssueTrackerServer
 	configure                    ConfigureFunc
 }
 
@@ -117,6 +118,15 @@ func WithConfigurationChecks(server pluginv1.ConfigurationChecksServer) ServeMan
 func WithNotificationChannel(server pluginv1.NotificationChannelServer) ServeManifestOption {
 	return func(options *serveManifestOptions) {
 		options.notificationChannel = server
+	}
+}
+
+// WithIssueTracker registers the IssueTracker service for a plugin that
+// declares issue_tracker.v1 capabilities. One server answers for every such
+// capability in the manifest; each request names its capability_id.
+func WithIssueTracker(server pluginv1.IssueTrackerServer) ServeManifestOption {
+	return func(options *serveManifestOptions) {
+		options.issueTracker = server
 	}
 }
 
@@ -248,6 +258,17 @@ func manifestServeConfig(
 	if err := checkWatchSyncCustomLists(m, resolved.watchSyncCustomLists != nil); err != nil {
 		return ServeConfig{}, err
 	}
+	if isNilServer(resolved.issueTracker) {
+		resolved.issueTracker = nil
+	}
+	if resolved.issueTracker == nil {
+		for _, descriptor := range m.GetCapabilities() {
+			if descriptor.GetType() == capability.IssueTracker {
+				return ServeConfig{}, fmt.Errorf("plugin capability %q is %s but no IssueTracker server is registered; pass runtime.WithIssueTracker",
+					descriptor.GetId(), capability.IssueTracker)
+			}
+		}
+	}
 	servers.Runtime = &manifestRuntime{manifest: m, configure: resolved.configure}
 	return ServeConfig{
 		Servers: servers,
@@ -258,6 +279,7 @@ func manifestServeConfig(
 			configurationChecks:          resolved.configurationChecks,
 			notificationChannel:          resolved.notificationChannel,
 			watchSyncCustomLists:         resolved.watchSyncCustomLists,
+			issueTracker:                 resolved.issueTracker,
 		}),
 	}, nil
 }

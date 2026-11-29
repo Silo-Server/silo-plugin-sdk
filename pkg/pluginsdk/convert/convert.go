@@ -103,6 +103,17 @@ func DecodeCapability(record CapabilityRecord) (*pluginv1.CapabilityDescriptor, 
 		}
 		descriptor.NotificationChannel = &typed
 	}
+	if tracker, ok := record.Metadata["issue_tracker"]; ok {
+		data, err := json.Marshal(tracker)
+		if err != nil {
+			return nil, fmt.Errorf("encode issue tracker descriptor: %w", err)
+		}
+		var typed pluginv1.IssueTrackerDescriptor
+		if err := capabilityUnmarshal.Unmarshal(data, &typed); err != nil {
+			return nil, fmt.Errorf("decode issue tracker descriptor: %w", err)
+		}
+		descriptor.IssueTracker = &typed
+	}
 	if task, ok := record.Metadata["scheduled_task"]; ok {
 		data, err := json.Marshal(task)
 		if err != nil {
@@ -182,6 +193,17 @@ func capabilityMetadata(descriptor *pluginv1.CapabilityDescriptor) (map[string]a
 			return nil, fmt.Errorf("decode notification channel descriptor JSON: %w", err)
 		}
 		metadata["notification_channel"] = value
+	}
+	if descriptor.GetIssueTracker() != nil {
+		data, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(descriptor.GetIssueTracker())
+		if err != nil {
+			return nil, fmt.Errorf("encode issue tracker descriptor: %w", err)
+		}
+		var value map[string]any
+		if err := json.Unmarshal(data, &value); err != nil {
+			return nil, fmt.Errorf("decode issue tracker descriptor JSON: %w", err)
+		}
+		metadata["issue_tracker"] = value
 	}
 	if descriptor.GetScheduledTask() != nil {
 		data, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(descriptor.GetScheduledTask())

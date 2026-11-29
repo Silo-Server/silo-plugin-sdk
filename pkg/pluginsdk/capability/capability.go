@@ -21,6 +21,9 @@ const (
 	// NotificationChannel provides a kind of notification destination, such
 	// as a push service, that users add in their notification settings.
 	NotificationChannel = "notification_channel.v1"
+	// IssueTracker mirrors the problem reports users file in Silo to an
+	// outside issue tracker, such as Seerr. Added in v0.36.0.
+	IssueTracker = "issue_tracker.v1"
 )
 
 // KnownTypes lists every capability type recognized by this SDK version.
@@ -40,4 +43,5 @@ var KnownTypes = []string{
 	WatchSyncProvider,
 	NetworkAccessProvider,
 	NotificationChannel,
+	IssueTracker,
 }
