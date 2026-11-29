@@ -184,7 +184,7 @@ Send only what the tracker needs. The host composes `message` without
 credentials, IP addresses or device names. `reporter.email` is empty unless
 the administrator shared it. Keep the API key and secret settings out of
 `message` fields and `external_url`: the host masks them in what it stores and
-shows, and doesn't keep a link that carries one. A secret setting is sent only
+shows, and doesn't keep a link that carries one. `external_url` must be an http or https URL; the host drops any other. A secret setting is sent only
 to the address it was saved for.
 
 ## Compatibility
