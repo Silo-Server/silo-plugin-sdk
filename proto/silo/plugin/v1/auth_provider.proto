@@ -137,7 +137,10 @@ message AuthenticateResponse {
   string username = 6;
   // Whether the provider verified email. Unset means the provider did not say.
   optional bool email_verified = 7;
-  // Provider group names after the plugin's normalization.
+  // Provider group display names after the plugin's normalization. Names
+  // can repeat across groups and an empty list cannot say whether groups
+  // were read, so hosts must not base access decisions on this field; use
+  // group_membership.
   repeated string groups = 8;
   // Absolute http(s) URL of the account picture.
   string picture_url = 9;
@@ -153,6 +156,50 @@ message AuthenticateResponse {
   // Operator-facing detail for the denial. The host logs it and never shows
   // it to the user. Never include secrets.
   string denial_detail = 13;
+
+  // Added in v0.39.0.
+
+  // The person's complete group membership as read for this answer. Hosts
+  // may base access decisions on it, such as which access group an account
+  // belongs to.
+  //
+  // Leave it unset whenever the plugin could not establish the complete
+  // membership this time: the groups claim was absent, malformed or cut
+  // short (an overage reference instead of the list), the service account
+  // could not see group data, or a group could not be given a stable id.
+  // Hosts treat unset as "unknown" and keep or expire what they knew; they
+  // never read it as "in no group". Set it with no groups only when the
+  // plugin verified that it can see group data and the person is in none.
+  // Plugins built before v0.39.0 leave it unset.
+  AuthGroupMembership group_membership = 14;
+}
+
+// AuthGroupMembership is the complete set of groups a person is in, as one
+// answer read them.
+message AuthGroupMembership {
+  repeated AuthGroup groups = 1;
+  // Opaque fingerprint of where the membership was read: for example a hash
+  // of the OIDC issuer, client ID and groups claim path, or of an LDAP directory's
+  // group source, base DN and filter. It changes when the operator points
+  // the plugin at a different group namespace, and must not change for
+  // anything else (a failover server or a TLS setting). Hosts compare it for
+  // equality only, to notice that ids from different namespaces can't be
+  // compared. Empty means the plugin offers no fingerprint.
+  string source = 2;
+}
+
+// AuthGroup is one group a person is in.
+message AuthGroup {
+  // Stable identifier of the group, unique within the membership's source,
+  // in the plugin's canonical form: an LDAP DN normalized so that DNs the
+  // directory treats as equal are byte-equal, a Keycloak group path, an
+  // Entra object ID, or the claim value exactly as the provider sent it.
+  // Hosts compare ids byte for byte; a plugin normalizes only where the
+  // provider guarantees two forms name the same group. Required.
+  string id = 1;
+  // Operator-facing name, such as an LDAP cn or the last path segment. It
+  // may repeat across groups. Empty means use id.
+  string name = 2;
 }
 
 message InitAuthorizeRequest {
@@ -247,6 +294,13 @@ message CheckAccountRequest {
   // State from the latest AuthenticateResponse.refresh_state or
   // CheckAccountResponse.account.refresh_state for this account.
   google.protobuf.Struct refresh_state = 2;
+  // The host bases access decisions on this account's group membership
+  // (added in v0.39.0). A plugin that cannot establish the complete
+  // membership for this answer answers UNSUPPORTED instead of ACTIVE, or
+  // UNAVAILABLE when the cause is transient, such as a failed directory
+  // search. Plugins that declare the "group_membership" capability metadata
+  // must honor it; older plugins ignore it.
+  bool group_membership_required = 3;
 }
 
 message CheckAccountResponse {

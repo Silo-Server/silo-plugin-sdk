@@ -339,7 +339,10 @@ type AuthenticateResponse struct {
 	Username string `protobuf:"bytes,6,opt,name=username,proto3" json:"username,omitempty"`
 	// Whether the provider verified email. Unset means the provider did not say.
 	EmailVerified *bool `protobuf:"varint,7,opt,name=email_verified,json=emailVerified,proto3,oneof" json:"email_verified,omitempty"`
-	// Provider group names after the plugin's normalization.
+	// Provider group display names after the plugin's normalization. Names
+	// can repeat across groups and an empty list cannot say whether groups
+	// were read, so hosts must not base access decisions on this field; use
+	// group_membership.
 	Groups []string `protobuf:"bytes,8,rep,name=groups,proto3" json:"groups,omitempty"`
 	// Absolute http(s) URL of the account picture.
 	PictureUrl string `protobuf:"bytes,9,opt,name=picture_url,json=pictureUrl,proto3" json:"picture_url,omitempty"`
@@ -354,9 +357,22 @@ type AuthenticateResponse struct {
 	Denial AuthDenial `protobuf:"varint,12,opt,name=denial,proto3,enum=silo.plugin.v1.AuthDenial" json:"denial,omitempty"`
 	// Operator-facing detail for the denial. The host logs it and never shows
 	// it to the user. Never include secrets.
-	DenialDetail  string `protobuf:"bytes,13,opt,name=denial_detail,json=denialDetail,proto3" json:"denial_detail,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DenialDetail string `protobuf:"bytes,13,opt,name=denial_detail,json=denialDetail,proto3" json:"denial_detail,omitempty"`
+	// The person's complete group membership as read for this answer. Hosts
+	// may base access decisions on it, such as which access group an account
+	// belongs to.
+	//
+	// Leave it unset whenever the plugin could not establish the complete
+	// membership this time: the groups claim was absent, malformed or cut
+	// short (an overage reference instead of the list), the service account
+	// could not see group data, or a group could not be given a stable id.
+	// Hosts treat unset as "unknown" and keep or expire what they knew; they
+	// never read it as "in no group". Set it with no groups only when the
+	// plugin verified that it can see group data and the person is in none.
+	// Plugins built before v0.39.0 leave it unset.
+	GroupMembership *AuthGroupMembership `protobuf:"bytes,14,opt,name=group_membership,json=groupMembership,proto3" json:"group_membership,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *AuthenticateResponse) Reset() {
@@ -480,6 +496,135 @@ func (x *AuthenticateResponse) GetDenialDetail() string {
 	return ""
 }
 
+func (x *AuthenticateResponse) GetGroupMembership() *AuthGroupMembership {
+	if x != nil {
+		return x.GroupMembership
+	}
+	return nil
+}
+
+// AuthGroupMembership is the complete set of groups a person is in, as one
+// answer read them.
+type AuthGroupMembership struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Groups []*AuthGroup           `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
+	// Opaque fingerprint of where the membership was read: for example a hash
+	// of the OIDC issuer, client ID and groups claim path, or of an LDAP directory's
+	// group source, base DN and filter. It changes when the operator points
+	// the plugin at a different group namespace, and must not change for
+	// anything else (a failover server or a TLS setting). Hosts compare it for
+	// equality only, to notice that ids from different namespaces can't be
+	// compared. Empty means the plugin offers no fingerprint.
+	Source        string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthGroupMembership) Reset() {
+	*x = AuthGroupMembership{}
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthGroupMembership) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthGroupMembership) ProtoMessage() {}
+
+func (x *AuthGroupMembership) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthGroupMembership.ProtoReflect.Descriptor instead.
+func (*AuthGroupMembership) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AuthGroupMembership) GetGroups() []*AuthGroup {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
+}
+
+func (x *AuthGroupMembership) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+// AuthGroup is one group a person is in.
+type AuthGroup struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable identifier of the group, unique within the membership's source,
+	// in the plugin's canonical form: an LDAP DN normalized so that DNs the
+	// directory treats as equal are byte-equal, a Keycloak group path, an
+	// Entra object ID, or the claim value exactly as the provider sent it.
+	// Hosts compare ids byte for byte; a plugin normalizes only where the
+	// provider guarantees two forms name the same group. Required.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Operator-facing name, such as an LDAP cn or the last path segment. It
+	// may repeat across groups. Empty means use id.
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthGroup) Reset() {
+	*x = AuthGroup{}
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthGroup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthGroup) ProtoMessage() {}
+
+func (x *AuthGroup) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthGroup.ProtoReflect.Descriptor instead.
+func (*AuthGroup) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *AuthGroup) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AuthGroup) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type InitAuthorizeRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	RedirectUri string                 `protobuf:"bytes,1,opt,name=redirect_uri,json=redirectUri,proto3" json:"redirect_uri,omitempty"`
@@ -497,7 +642,7 @@ type InitAuthorizeRequest struct {
 
 func (x *InitAuthorizeRequest) Reset() {
 	*x = InitAuthorizeRequest{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[3]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +654,7 @@ func (x *InitAuthorizeRequest) String() string {
 func (*InitAuthorizeRequest) ProtoMessage() {}
 
 func (x *InitAuthorizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[3]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,7 +667,7 @@ func (x *InitAuthorizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InitAuthorizeRequest.ProtoReflect.Descriptor instead.
 func (*InitAuthorizeRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{3}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *InitAuthorizeRequest) GetRedirectUri() string {
@@ -577,7 +722,7 @@ type InitAuthorizeResponse struct {
 
 func (x *InitAuthorizeResponse) Reset() {
 	*x = InitAuthorizeResponse{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[4]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +734,7 @@ func (x *InitAuthorizeResponse) String() string {
 func (*InitAuthorizeResponse) ProtoMessage() {}
 
 func (x *InitAuthorizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[4]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +747,7 @@ func (x *InitAuthorizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InitAuthorizeResponse.ProtoReflect.Descriptor instead.
 func (*InitAuthorizeResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{4}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *InitAuthorizeResponse) GetAuthorizeUrl() string {
@@ -631,7 +776,7 @@ type ExchangeCodeRequest struct {
 
 func (x *ExchangeCodeRequest) Reset() {
 	*x = ExchangeCodeRequest{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -643,7 +788,7 @@ func (x *ExchangeCodeRequest) String() string {
 func (*ExchangeCodeRequest) ProtoMessage() {}
 
 func (x *ExchangeCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -656,7 +801,7 @@ func (x *ExchangeCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExchangeCodeRequest.ProtoReflect.Descriptor instead.
 func (*ExchangeCodeRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{5}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ExchangeCodeRequest) GetCode() string {
@@ -697,7 +842,7 @@ type RefreshSessionRequest struct {
 
 func (x *RefreshSessionRequest) Reset() {
 	*x = RefreshSessionRequest{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -709,7 +854,7 @@ func (x *RefreshSessionRequest) String() string {
 func (*RefreshSessionRequest) ProtoMessage() {}
 
 func (x *RefreshSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -722,7 +867,7 @@ func (x *RefreshSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshSessionRequest.ProtoReflect.Descriptor instead.
 func (*RefreshSessionRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{6}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RefreshSessionRequest) GetExternalSubject() string {
@@ -750,7 +895,7 @@ type AuthTestConnectionRequest struct {
 
 func (x *AuthTestConnectionRequest) Reset() {
 	*x = AuthTestConnectionRequest{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +907,7 @@ func (x *AuthTestConnectionRequest) String() string {
 func (*AuthTestConnectionRequest) ProtoMessage() {}
 
 func (x *AuthTestConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +920,7 @@ func (x *AuthTestConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthTestConnectionRequest.ProtoReflect.Descriptor instead.
 func (*AuthTestConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{7}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AuthTestConnectionRequest) GetConfig() []*ConfigEntry {
@@ -797,7 +942,7 @@ type AuthTestConnectionResponse struct {
 
 func (x *AuthTestConnectionResponse) Reset() {
 	*x = AuthTestConnectionResponse{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -809,7 +954,7 @@ func (x *AuthTestConnectionResponse) String() string {
 func (*AuthTestConnectionResponse) ProtoMessage() {}
 
 func (x *AuthTestConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -822,7 +967,7 @@ func (x *AuthTestConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthTestConnectionResponse.ProtoReflect.Descriptor instead.
 func (*AuthTestConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{8}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *AuthTestConnectionResponse) GetSteps() []*AuthTestStep {
@@ -856,7 +1001,7 @@ type AuthTestStep struct {
 
 func (x *AuthTestStep) Reset() {
 	*x = AuthTestStep{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -868,7 +1013,7 @@ func (x *AuthTestStep) String() string {
 func (*AuthTestStep) ProtoMessage() {}
 
 func (x *AuthTestStep) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -881,7 +1026,7 @@ func (x *AuthTestStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthTestStep.ProtoReflect.Descriptor instead.
 func (*AuthTestStep) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{9}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AuthTestStep) GetId() string {
@@ -917,14 +1062,21 @@ type CheckAccountRequest struct {
 	ExternalSubject string                 `protobuf:"bytes,1,opt,name=external_subject,json=externalSubject,proto3" json:"external_subject,omitempty"`
 	// State from the latest AuthenticateResponse.refresh_state or
 	// CheckAccountResponse.account.refresh_state for this account.
-	RefreshState  *structpb.Struct `protobuf:"bytes,2,opt,name=refresh_state,json=refreshState,proto3" json:"refresh_state,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RefreshState *structpb.Struct `protobuf:"bytes,2,opt,name=refresh_state,json=refreshState,proto3" json:"refresh_state,omitempty"`
+	// The host bases access decisions on this account's group membership
+	// (added in v0.39.0). A plugin that cannot establish the complete
+	// membership for this answer answers UNSUPPORTED instead of ACTIVE, or
+	// UNAVAILABLE when the cause is transient, such as a failed directory
+	// search. Plugins that declare the "group_membership" capability metadata
+	// must honor it; older plugins ignore it.
+	GroupMembershipRequired bool `protobuf:"varint,3,opt,name=group_membership_required,json=groupMembershipRequired,proto3" json:"group_membership_required,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *CheckAccountRequest) Reset() {
 	*x = CheckAccountRequest{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -936,7 +1088,7 @@ func (x *CheckAccountRequest) String() string {
 func (*CheckAccountRequest) ProtoMessage() {}
 
 func (x *CheckAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -949,7 +1101,7 @@ func (x *CheckAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckAccountRequest.ProtoReflect.Descriptor instead.
 func (*CheckAccountRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{10}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CheckAccountRequest) GetExternalSubject() string {
@@ -964,6 +1116,13 @@ func (x *CheckAccountRequest) GetRefreshState() *structpb.Struct {
 		return x.RefreshState
 	}
 	return nil
+}
+
+func (x *CheckAccountRequest) GetGroupMembershipRequired() bool {
+	if x != nil {
+		return x.GroupMembershipRequired
+	}
+	return false
 }
 
 type CheckAccountResponse struct {
@@ -984,7 +1143,7 @@ type CheckAccountResponse struct {
 
 func (x *CheckAccountResponse) Reset() {
 	*x = CheckAccountResponse{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -996,7 +1155,7 @@ func (x *CheckAccountResponse) String() string {
 func (*CheckAccountResponse) ProtoMessage() {}
 
 func (x *CheckAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1009,7 +1168,7 @@ func (x *CheckAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckAccountResponse.ProtoReflect.Descriptor instead.
 func (*CheckAccountResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{11}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CheckAccountResponse) GetStatus() CheckAccountStatus {
@@ -1041,7 +1200,7 @@ type AuthEndSessionUrlRequest struct {
 
 func (x *AuthEndSessionUrlRequest) Reset() {
 	*x = AuthEndSessionUrlRequest{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +1212,7 @@ func (x *AuthEndSessionUrlRequest) String() string {
 func (*AuthEndSessionUrlRequest) ProtoMessage() {}
 
 func (x *AuthEndSessionUrlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +1225,7 @@ func (x *AuthEndSessionUrlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthEndSessionUrlRequest.ProtoReflect.Descriptor instead.
 func (*AuthEndSessionUrlRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{12}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AuthEndSessionUrlRequest) GetExternalSubject() string {
@@ -1101,7 +1260,7 @@ type AuthEndSessionUrlResponse struct {
 
 func (x *AuthEndSessionUrlResponse) Reset() {
 	*x = AuthEndSessionUrlResponse{}
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1113,7 +1272,7 @@ func (x *AuthEndSessionUrlResponse) String() string {
 func (*AuthEndSessionUrlResponse) ProtoMessage() {}
 
 func (x *AuthEndSessionUrlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_auth_provider_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1126,7 +1285,7 @@ func (x *AuthEndSessionUrlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthEndSessionUrlResponse.ProtoReflect.Descriptor instead.
 func (*AuthEndSessionUrlResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{13}
+	return file_silo_plugin_v1_auth_provider_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AuthEndSessionUrlResponse) GetUrl() string {
@@ -1146,7 +1305,7 @@ const file_silo_plugin_v1_auth_provider_proto_rawDesc = "" +
 	"\x13AuthenticateRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x123\n" +
-	"\bmetadata\x18\x03 \x01(\v2\x17.google.protobuf.StructR\bmetadata\"\xb2\x04\n" +
+	"\bmetadata\x18\x03 \x01(\v2\x17.google.protobuf.StructR\bmetadata\"\x82\x05\n" +
 	"\x14AuthenticateResponse\x12)\n" +
 	"\x10external_subject\x18\x01 \x01(\tR\x0fexternalSubject\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
@@ -1162,8 +1321,15 @@ const file_silo_plugin_v1_auth_provider_proto_rawDesc = "" +
 	" \x01(\x0e2\x1f.silo.plugin.v1.AuthManagedRoleR\vmanagedRole\x12<\n" +
 	"\rrefresh_state\x18\v \x01(\v2\x17.google.protobuf.StructR\frefreshState\x122\n" +
 	"\x06denial\x18\f \x01(\x0e2\x1a.silo.plugin.v1.AuthDenialR\x06denial\x12#\n" +
-	"\rdenial_detail\x18\r \x01(\tR\fdenialDetailB\x11\n" +
-	"\x0f_email_verified\"\xd5\x01\n" +
+	"\rdenial_detail\x18\r \x01(\tR\fdenialDetail\x12N\n" +
+	"\x10group_membership\x18\x0e \x01(\v2#.silo.plugin.v1.AuthGroupMembershipR\x0fgroupMembershipB\x11\n" +
+	"\x0f_email_verified\"`\n" +
+	"\x13AuthGroupMembership\x121\n" +
+	"\x06groups\x18\x01 \x03(\v2\x19.silo.plugin.v1.AuthGroupR\x06groups\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\"/\n" +
+	"\tAuthGroup\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xd5\x01\n" +
 	"\x14InitAuthorizeRequest\x12!\n" +
 	"\fredirect_uri\x18\x01 \x01(\tR\vredirectUri\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x18\n" +
@@ -1192,10 +1358,11 @@ const file_silo_plugin_v1_auth_provider_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x0e\n" +
 	"\x02ok\x18\x03 \x01(\bR\x02ok\x12\x18\n" +
-	"\amessage\x18\x04 \x01(\tR\amessage\"~\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"\xba\x01\n" +
 	"\x13CheckAccountRequest\x12)\n" +
 	"\x10external_subject\x18\x01 \x01(\tR\x0fexternalSubject\x12<\n" +
-	"\rrefresh_state\x18\x02 \x01(\v2\x17.google.protobuf.StructR\frefreshState\"\x92\x01\n" +
+	"\rrefresh_state\x18\x02 \x01(\v2\x17.google.protobuf.StructR\frefreshState\x12:\n" +
+	"\x19group_membership_required\x18\x03 \x01(\bR\x17groupMembershipRequired\"\x92\x01\n" +
 	"\x14CheckAccountResponse\x12:\n" +
 	"\x06status\x18\x01 \x01(\x0e2\".silo.plugin.v1.CheckAccountStatusR\x06status\x12>\n" +
 	"\aaccount\x18\x02 \x01(\v2$.silo.plugin.v1.AuthenticateResponseR\aaccount\"\xbc\x01\n" +
@@ -1250,7 +1417,7 @@ func file_silo_plugin_v1_auth_provider_proto_rawDescGZIP() []byte {
 }
 
 var file_silo_plugin_v1_auth_provider_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_silo_plugin_v1_auth_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_silo_plugin_v1_auth_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_silo_plugin_v1_auth_provider_proto_goTypes = []any{
 	(AuthManagedRole)(0),               // 0: silo.plugin.v1.AuthManagedRole
 	(AuthDenial)(0),                    // 1: silo.plugin.v1.AuthDenial
@@ -1258,57 +1425,61 @@ var file_silo_plugin_v1_auth_provider_proto_goTypes = []any{
 	(*AuthenticatePeerRequest)(nil),    // 3: silo.plugin.v1.AuthenticatePeerRequest
 	(*AuthenticateRequest)(nil),        // 4: silo.plugin.v1.AuthenticateRequest
 	(*AuthenticateResponse)(nil),       // 5: silo.plugin.v1.AuthenticateResponse
-	(*InitAuthorizeRequest)(nil),       // 6: silo.plugin.v1.InitAuthorizeRequest
-	(*InitAuthorizeResponse)(nil),      // 7: silo.plugin.v1.InitAuthorizeResponse
-	(*ExchangeCodeRequest)(nil),        // 8: silo.plugin.v1.ExchangeCodeRequest
-	(*RefreshSessionRequest)(nil),      // 9: silo.plugin.v1.RefreshSessionRequest
-	(*AuthTestConnectionRequest)(nil),  // 10: silo.plugin.v1.AuthTestConnectionRequest
-	(*AuthTestConnectionResponse)(nil), // 11: silo.plugin.v1.AuthTestConnectionResponse
-	(*AuthTestStep)(nil),               // 12: silo.plugin.v1.AuthTestStep
-	(*CheckAccountRequest)(nil),        // 13: silo.plugin.v1.CheckAccountRequest
-	(*CheckAccountResponse)(nil),       // 14: silo.plugin.v1.CheckAccountResponse
-	(*AuthEndSessionUrlRequest)(nil),   // 15: silo.plugin.v1.AuthEndSessionUrlRequest
-	(*AuthEndSessionUrlResponse)(nil),  // 16: silo.plugin.v1.AuthEndSessionUrlResponse
-	(*structpb.Struct)(nil),            // 17: google.protobuf.Struct
-	(*ConfigEntry)(nil),                // 18: silo.plugin.v1.ConfigEntry
+	(*AuthGroupMembership)(nil),        // 6: silo.plugin.v1.AuthGroupMembership
+	(*AuthGroup)(nil),                  // 7: silo.plugin.v1.AuthGroup
+	(*InitAuthorizeRequest)(nil),       // 8: silo.plugin.v1.InitAuthorizeRequest
+	(*InitAuthorizeResponse)(nil),      // 9: silo.plugin.v1.InitAuthorizeResponse
+	(*ExchangeCodeRequest)(nil),        // 10: silo.plugin.v1.ExchangeCodeRequest
+	(*RefreshSessionRequest)(nil),      // 11: silo.plugin.v1.RefreshSessionRequest
+	(*AuthTestConnectionRequest)(nil),  // 12: silo.plugin.v1.AuthTestConnectionRequest
+	(*AuthTestConnectionResponse)(nil), // 13: silo.plugin.v1.AuthTestConnectionResponse
+	(*AuthTestStep)(nil),               // 14: silo.plugin.v1.AuthTestStep
+	(*CheckAccountRequest)(nil),        // 15: silo.plugin.v1.CheckAccountRequest
+	(*CheckAccountResponse)(nil),       // 16: silo.plugin.v1.CheckAccountResponse
+	(*AuthEndSessionUrlRequest)(nil),   // 17: silo.plugin.v1.AuthEndSessionUrlRequest
+	(*AuthEndSessionUrlResponse)(nil),  // 18: silo.plugin.v1.AuthEndSessionUrlResponse
+	(*structpb.Struct)(nil),            // 19: google.protobuf.Struct
+	(*ConfigEntry)(nil),                // 20: silo.plugin.v1.ConfigEntry
 }
 var file_silo_plugin_v1_auth_provider_proto_depIdxs = []int32{
-	17, // 0: silo.plugin.v1.AuthenticateRequest.metadata:type_name -> google.protobuf.Struct
-	17, // 1: silo.plugin.v1.AuthenticateResponse.claims:type_name -> google.protobuf.Struct
+	19, // 0: silo.plugin.v1.AuthenticateRequest.metadata:type_name -> google.protobuf.Struct
+	19, // 1: silo.plugin.v1.AuthenticateResponse.claims:type_name -> google.protobuf.Struct
 	0,  // 2: silo.plugin.v1.AuthenticateResponse.managed_role:type_name -> silo.plugin.v1.AuthManagedRole
-	17, // 3: silo.plugin.v1.AuthenticateResponse.refresh_state:type_name -> google.protobuf.Struct
+	19, // 3: silo.plugin.v1.AuthenticateResponse.refresh_state:type_name -> google.protobuf.Struct
 	1,  // 4: silo.plugin.v1.AuthenticateResponse.denial:type_name -> silo.plugin.v1.AuthDenial
-	17, // 5: silo.plugin.v1.InitAuthorizeRequest.metadata:type_name -> google.protobuf.Struct
-	17, // 6: silo.plugin.v1.InitAuthorizeResponse.provider_state:type_name -> google.protobuf.Struct
-	17, // 7: silo.plugin.v1.ExchangeCodeRequest.provider_state:type_name -> google.protobuf.Struct
-	17, // 8: silo.plugin.v1.RefreshSessionRequest.refresh_state:type_name -> google.protobuf.Struct
-	18, // 9: silo.plugin.v1.AuthTestConnectionRequest.config:type_name -> silo.plugin.v1.ConfigEntry
-	12, // 10: silo.plugin.v1.AuthTestConnectionResponse.steps:type_name -> silo.plugin.v1.AuthTestStep
-	17, // 11: silo.plugin.v1.CheckAccountRequest.refresh_state:type_name -> google.protobuf.Struct
-	2,  // 12: silo.plugin.v1.CheckAccountResponse.status:type_name -> silo.plugin.v1.CheckAccountStatus
-	5,  // 13: silo.plugin.v1.CheckAccountResponse.account:type_name -> silo.plugin.v1.AuthenticateResponse
-	17, // 14: silo.plugin.v1.AuthEndSessionUrlRequest.refresh_state:type_name -> google.protobuf.Struct
-	4,  // 15: silo.plugin.v1.AuthProvider.Authenticate:input_type -> silo.plugin.v1.AuthenticateRequest
-	6,  // 16: silo.plugin.v1.AuthProvider.InitAuthorize:input_type -> silo.plugin.v1.InitAuthorizeRequest
-	8,  // 17: silo.plugin.v1.AuthProvider.ExchangeCode:input_type -> silo.plugin.v1.ExchangeCodeRequest
-	9,  // 18: silo.plugin.v1.AuthProvider.RefreshSession:input_type -> silo.plugin.v1.RefreshSessionRequest
-	10, // 19: silo.plugin.v1.AuthProviderChecks.TestConnection:input_type -> silo.plugin.v1.AuthTestConnectionRequest
-	13, // 20: silo.plugin.v1.AuthProviderChecks.CheckAccount:input_type -> silo.plugin.v1.CheckAccountRequest
-	15, // 21: silo.plugin.v1.AuthProviderChecks.EndSessionUrl:input_type -> silo.plugin.v1.AuthEndSessionUrlRequest
-	3,  // 22: silo.plugin.v1.NetworkIdentityAuth.AuthenticatePeer:input_type -> silo.plugin.v1.AuthenticatePeerRequest
-	5,  // 23: silo.plugin.v1.AuthProvider.Authenticate:output_type -> silo.plugin.v1.AuthenticateResponse
-	7,  // 24: silo.plugin.v1.AuthProvider.InitAuthorize:output_type -> silo.plugin.v1.InitAuthorizeResponse
-	5,  // 25: silo.plugin.v1.AuthProvider.ExchangeCode:output_type -> silo.plugin.v1.AuthenticateResponse
-	5,  // 26: silo.plugin.v1.AuthProvider.RefreshSession:output_type -> silo.plugin.v1.AuthenticateResponse
-	11, // 27: silo.plugin.v1.AuthProviderChecks.TestConnection:output_type -> silo.plugin.v1.AuthTestConnectionResponse
-	14, // 28: silo.plugin.v1.AuthProviderChecks.CheckAccount:output_type -> silo.plugin.v1.CheckAccountResponse
-	16, // 29: silo.plugin.v1.AuthProviderChecks.EndSessionUrl:output_type -> silo.plugin.v1.AuthEndSessionUrlResponse
-	5,  // 30: silo.plugin.v1.NetworkIdentityAuth.AuthenticatePeer:output_type -> silo.plugin.v1.AuthenticateResponse
-	23, // [23:31] is the sub-list for method output_type
-	15, // [15:23] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	6,  // 5: silo.plugin.v1.AuthenticateResponse.group_membership:type_name -> silo.plugin.v1.AuthGroupMembership
+	7,  // 6: silo.plugin.v1.AuthGroupMembership.groups:type_name -> silo.plugin.v1.AuthGroup
+	19, // 7: silo.plugin.v1.InitAuthorizeRequest.metadata:type_name -> google.protobuf.Struct
+	19, // 8: silo.plugin.v1.InitAuthorizeResponse.provider_state:type_name -> google.protobuf.Struct
+	19, // 9: silo.plugin.v1.ExchangeCodeRequest.provider_state:type_name -> google.protobuf.Struct
+	19, // 10: silo.plugin.v1.RefreshSessionRequest.refresh_state:type_name -> google.protobuf.Struct
+	20, // 11: silo.plugin.v1.AuthTestConnectionRequest.config:type_name -> silo.plugin.v1.ConfigEntry
+	14, // 12: silo.plugin.v1.AuthTestConnectionResponse.steps:type_name -> silo.plugin.v1.AuthTestStep
+	19, // 13: silo.plugin.v1.CheckAccountRequest.refresh_state:type_name -> google.protobuf.Struct
+	2,  // 14: silo.plugin.v1.CheckAccountResponse.status:type_name -> silo.plugin.v1.CheckAccountStatus
+	5,  // 15: silo.plugin.v1.CheckAccountResponse.account:type_name -> silo.plugin.v1.AuthenticateResponse
+	19, // 16: silo.plugin.v1.AuthEndSessionUrlRequest.refresh_state:type_name -> google.protobuf.Struct
+	4,  // 17: silo.plugin.v1.AuthProvider.Authenticate:input_type -> silo.plugin.v1.AuthenticateRequest
+	8,  // 18: silo.plugin.v1.AuthProvider.InitAuthorize:input_type -> silo.plugin.v1.InitAuthorizeRequest
+	10, // 19: silo.plugin.v1.AuthProvider.ExchangeCode:input_type -> silo.plugin.v1.ExchangeCodeRequest
+	11, // 20: silo.plugin.v1.AuthProvider.RefreshSession:input_type -> silo.plugin.v1.RefreshSessionRequest
+	12, // 21: silo.plugin.v1.AuthProviderChecks.TestConnection:input_type -> silo.plugin.v1.AuthTestConnectionRequest
+	15, // 22: silo.plugin.v1.AuthProviderChecks.CheckAccount:input_type -> silo.plugin.v1.CheckAccountRequest
+	17, // 23: silo.plugin.v1.AuthProviderChecks.EndSessionUrl:input_type -> silo.plugin.v1.AuthEndSessionUrlRequest
+	3,  // 24: silo.plugin.v1.NetworkIdentityAuth.AuthenticatePeer:input_type -> silo.plugin.v1.AuthenticatePeerRequest
+	5,  // 25: silo.plugin.v1.AuthProvider.Authenticate:output_type -> silo.plugin.v1.AuthenticateResponse
+	9,  // 26: silo.plugin.v1.AuthProvider.InitAuthorize:output_type -> silo.plugin.v1.InitAuthorizeResponse
+	5,  // 27: silo.plugin.v1.AuthProvider.ExchangeCode:output_type -> silo.plugin.v1.AuthenticateResponse
+	5,  // 28: silo.plugin.v1.AuthProvider.RefreshSession:output_type -> silo.plugin.v1.AuthenticateResponse
+	13, // 29: silo.plugin.v1.AuthProviderChecks.TestConnection:output_type -> silo.plugin.v1.AuthTestConnectionResponse
+	16, // 30: silo.plugin.v1.AuthProviderChecks.CheckAccount:output_type -> silo.plugin.v1.CheckAccountResponse
+	18, // 31: silo.plugin.v1.AuthProviderChecks.EndSessionUrl:output_type -> silo.plugin.v1.AuthEndSessionUrlResponse
+	5,  // 32: silo.plugin.v1.NetworkIdentityAuth.AuthenticatePeer:output_type -> silo.plugin.v1.AuthenticateResponse
+	25, // [25:33] is the sub-list for method output_type
+	17, // [17:25] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_auth_provider_proto_init() }
@@ -1324,7 +1495,7 @@ func file_silo_plugin_v1_auth_provider_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_silo_plugin_v1_auth_provider_proto_rawDesc), len(file_silo_plugin_v1_auth_provider_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   3,
 		},
