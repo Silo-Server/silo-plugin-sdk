@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -186,8 +187,9 @@ func TestMessagesRelayOnceAndPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	msgs := &messages{t: tr}
 	post := func() *pluginv1.PostTrackerMessageResponse {
-		resp, err := tr.PostMessage(ctx, &pluginv1.PostTrackerMessageRequest{Connection: conn, ExternalId: created.GetExternalId(),
+		resp, err := msgs.PostMessage(ctx, &pluginv1.PostTrackerMessageRequest{Connection: conn, ExternalId: created.GetExternalId(),
 			Message: &pluginv1.TrackerMessage{SiloMessageId: "m1", Seq: 1, AuthorRole: "reporter", Body: "Still no sound"}})
 		if err != nil {
 			t.Fatal(err)
@@ -198,19 +200,19 @@ func TestMessagesRelayOnceAndPage(t *testing.T) {
 	if first.GetOutcome() != "posted" || again.GetOutcome() != "found" || again.GetExternalMessageId() != first.GetExternalMessageId() {
 		t.Fatalf("PostMessage = %v then %v", first, again)
 	}
-	page, err := tr.GetMessages(ctx, &pluginv1.GetTrackerMessagesRequest{Connection: conn, ExternalId: created.GetExternalId(), Limit: 1})
+	page, err := msgs.GetMessages(ctx, &pluginv1.GetTrackerMessagesRequest{Connection: conn, ExternalId: created.GetExternalId(), Limit: 1})
 	if err != nil || page.GetOutcome() != "ok" || len(page.GetMessages()) != 1 || page.GetMessages()[0].GetSiloMessageId() != "m1" {
 		t.Fatalf("first page = %v, %v", page, err)
 	}
-	next, err := tr.GetMessages(ctx, &pluginv1.GetTrackerMessagesRequest{Connection: conn, ExternalId: created.GetExternalId(),
+	next, err := msgs.GetMessages(ctx, &pluginv1.GetTrackerMessagesRequest{Connection: conn, ExternalId: created.GetExternalId(),
 		Cursor: page.GetNextCursor()})
 	if err != nil || len(next.GetMessages()) != 1 || !next.GetMessages()[0].GetReporterVisible() {
 		t.Fatalf("second page = %v, %v; want the board's reply", next, err)
 	}
 }
 
-// A status change older than one the board took is ignored, and the board
-// reports the newest generation it accepted.
+// A status change older than one the board took, or a retry of that one, is
+// ignored, and the board reports the newest generation it accepted.
 func TestOlderStatusGenerationIsIgnored(t *testing.T) {
 	ctx := context.Background()
 	tr := &tracker{store: &memoryStore{values: map[string][]byte{}}, now: time.Now}
@@ -225,7 +227,7 @@ func TestOlderStatusGenerationIsIgnored(t *testing.T) {
 	for _, step := range []struct {
 		status string
 		gen    int64
-	}{{"resolved", 2}, {"open", 1}} {
+	}{{"resolved", 2}, {"open", 1}, {"open", 2}} {
 		if _, err := tr.SetIssueStatus(ctx, &pluginv1.SetTrackerIssueStatusRequest{Connection: conn, ExternalId: id,
 			Status: step.status, Generation: step.gen}); err != nil {
 			t.Fatal(err)
@@ -234,5 +236,42 @@ func TestOlderStatusGenerationIsIgnored(t *testing.T) {
 	resp, err := tr.GetIssues(ctx, &pluginv1.GetTrackerIssuesRequest{Connection: conn, ExternalIds: []string{id}})
 	if err != nil || resp.GetStates()[0].GetStatus() != "resolved" || resp.GetStates()[0].GetStatusGeneration() != 2 {
 		t.Fatalf("GetIssues = %v, %v; want resolved at generation 2", resp, err)
+	}
+}
+
+// A board that would outgrow the host's instance-state limit refuses the
+// comment instead of becoming unwritable.
+func TestFullBoardRefusesComments(t *testing.T) {
+	ctx := context.Background()
+	store := &memoryStore{values: map[string][]byte{}}
+	tr := &tracker{store: store, now: time.Now}
+	msgs := &messages{t: tr}
+	conn := connection(t, map[string]any{"board": "main"})
+	body := strings.Repeat("x", maxMessageRunes)
+	var refused bool
+	for i := 0; i < 20 && !refused; i++ {
+		created, err := tr.CreateIssue(ctx, &pluginv1.CreateTrackerIssueRequest{Connection: conn, Issue: &pluginv1.TrackerIssue{
+			SiloIssueId: strconv.Itoa(i), FilingRef: "ref-" + strconv.Itoa(i), Ids: map[string]string{"tmdb": "1"},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for j := 0; j < maxMessagesPerIssue && !refused; j++ {
+			resp, err := msgs.PostMessage(ctx, &pluginv1.PostTrackerMessageRequest{Connection: conn, ExternalId: created.GetExternalId(),
+				Message: &pluginv1.TrackerMessage{SiloMessageId: strconv.Itoa(i) + "-" + strconv.Itoa(j), Body: body}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			refused = resp.GetOutcome() == "rejected"
+		}
+	}
+	if !refused {
+		t.Fatal("the board took every comment; want it to refuse one before outgrowing the limit")
+	}
+	if n := len(store.values[boardKey("main")]); n > maxBoardBytes {
+		t.Fatalf("board is %d bytes, over %d", n, maxBoardBytes)
+	}
+	if _, err := tr.SetIssueStatus(ctx, &pluginv1.SetTrackerIssueStatusRequest{Connection: conn, ExternalId: "main-1", Status: "resolved"}); err != nil {
+		t.Fatalf("SetIssueStatus on a full board = %v", err)
 	}
 }

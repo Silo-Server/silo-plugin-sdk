@@ -124,6 +124,14 @@ next updated on a host that reads it. A host on an SDK older than v0.13.1
 decodes that stored metadata strictly, so it could reject metadata a newer
 host stored with the flag; such a host must upgrade before plugins set it.
 
+`IssueTrackerMessages` is declared by
+`IssueTrackerDescriptor.relays_messages`, a plain `bool`. Hosts call it only
+for an `issue_tracker.v1` capability that sets the flag, and
+`ServeManifestWithOptions` refuses to start a plugin whose flag and
+`runtime.WithIssueTrackerMessages` server do not come together. A tracker
+built before the service never sets the flag and is never called for
+messages.
+
 `ConfigurationChecks` (v0.32.0) is declared by the manifest metadata key
 `"configuration_check": true`. Hosts call it only for plugins that declare the
 key, so a host that predates the service ignores the key, and a plugin built

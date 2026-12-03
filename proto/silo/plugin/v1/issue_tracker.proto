@@ -15,9 +15,8 @@ import "google/protobuf/timestamp.proto";
 // changes its status there when an admin acts in Silo.
 //
 // Status is mirrored both ways. A tracker that declares
-// IssueTrackerDescriptor.relays_messages also exchanges comments: the host
-// posts the comments administrators chose to share, and reads the tracker's
-// messages back onto the Silo issue.
+// IssueTrackerDescriptor.relays_messages also serves IssueTrackerMessages,
+// which exchanges comments.
 //
 // Connections are passed on every call; the plugin stores no credentials. One
 // server answers for every issue_tracker.v1 capability in the manifest, and
@@ -38,20 +37,27 @@ service IssueTracker {
   rpc GetIssues(GetTrackerIssuesRequest) returns (GetTrackerIssuesResponse);
   // SetIssueStatus opens or resolves an issue the host filed earlier.
   rpc SetIssueStatus(SetTrackerIssueStatusRequest) returns (SetTrackerIssueStatusResponse);
-  // PostMessage adds a Silo comment to an issue the host filed earlier. It
-  // must be idempotent on TrackerMessage.silo_message_id. Called only for a
-  // tracker that declares IssueTrackerDescriptor.relays_messages.
-  rpc PostMessage(PostTrackerMessageRequest) returns (PostTrackerMessageResponse);
-  // GetMessages reads the tracker's messages on an issue after a cursor.
-  // Called only for a tracker that declares
-  // IssueTrackerDescriptor.relays_messages.
-  rpc GetMessages(GetTrackerMessagesRequest) returns (GetTrackerMessagesResponse);
   // TestConnection checks that the tracker answers with the connection's
   // address and credentials.
   rpc TestConnection(TestTrackerConnectionRequest) returns (TestTrackerConnectionResponse);
   // Validate checks a connection's settings before the host saves them,
   // without contacting the tracker.
   rpc Validate(ValidateTrackerConnectionRequest) returns (ValidateTrackerConnectionResponse);
+}
+
+// IssueTrackerMessages exchanges comments with a tracker that declares
+// IssueTrackerDescriptor.relays_messages: the host posts the comments
+// administrators chose to share, and reads the tracker's messages back onto
+// the Silo issue. It is a service of its own, beside IssueTracker, so
+// plugins built before it keep compiling; the host calls it only for a
+// capability that sets the flag. One server answers for every such
+// capability in the manifest, and each request names its capability_id.
+service IssueTrackerMessages {
+  // PostMessage adds a Silo comment to an issue the host filed earlier. It
+  // must be idempotent on TrackerMessage.silo_message_id.
+  rpc PostMessage(PostTrackerMessageRequest) returns (PostTrackerMessageResponse);
+  // GetMessages reads the tracker's messages on an issue after a cursor.
+  rpc GetMessages(GetTrackerMessagesRequest) returns (GetTrackerMessagesResponse);
 }
 
 // IssueTrackerDescriptor is typed issue_tracker.v1 contract metadata that the

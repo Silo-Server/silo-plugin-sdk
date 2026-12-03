@@ -7,9 +7,9 @@ notifications and an admin queue, and works with no tracker at all. An
 `issue_tracker.v1` plugin lets an administrator mirror those issues to an
 outside tracker, such as Seerr: the host files each issue there, reads its
 status back, and changes its status there when an admin acts in Silo. A
-tracker that declares `relays_messages` also exchanges comments: the host
-posts the comments an administrator chose to share and reads the tracker's
-messages back onto the issue.
+tracker that declares `relays_messages` also exchanges comments through the
+`IssueTrackerMessages` service: the host posts the comments an administrator
+chose to share and reads the tracker's messages back onto the issue.
 
 Silo stays the system of record. Status is mirrored as open or resolved.
 Proto: `proto/silo/plugin/v1/issue_tracker.proto`.
@@ -40,9 +40,10 @@ Proto: `proto/silo/plugin/v1/issue_tracker.proto`.
     `subtitles`, `metadata`, `version`, `other`). Empty takes every one. The
     host keeps an issue in any other category in Silo and never sends it. A
     tracker that fixes files, for example, leaves out `metadata`.
-  - `relays_messages`: the plugin implements `PostMessage` and `GetMessages`.
-    Only then does the host offer the switches that share comments with the
-    tracker and show its messages to reporters; both start off.
+  - `relays_messages`: the plugin serves `IssueTrackerMessages`
+    (`PostMessage` and `GetMessages`). Only then does the host offer the
+    switches that share comments with the tracker and show its messages to
+    reporters; both start off.
   - `reports_status_generations`: `GetIssues` reports `status_generation`
     for every issue it finds (see `SetIssueStatus`), 0 for one that took no
     status change from the host yet.
@@ -53,7 +54,10 @@ Proto: `proto/silo/plugin/v1/issue_tracker.proto`.
 Register the service with `runtime.WithIssueTracker`. `ServeManifest` refuses
 to start a plugin that declares the capability without it. One server answers
 for every `issue_tracker.v1` capability in the manifest; each request names its
-`capability_id`.
+`capability_id`. A plugin that sets `relays_messages` also registers the
+`IssueTrackerMessages` service with `runtime.WithIssueTrackerMessages`:
+`ServeManifest` refuses to start one whose flag and server don't come
+together.
 
 ## Connections
 
@@ -229,7 +233,7 @@ status as that late landing and sends its own status again.
 
 ### PostMessage
 
-For a plugin that declares `relays_messages`, and only while the
+On `IssueTrackerMessages`, for a plugin that declares `relays_messages`, and only while the
 administrator shares comments. The host posts, to an issue it filed:
 
 - a reporter's comment written where the client told them comments are shared;
@@ -249,7 +253,7 @@ after eight tries it shows that one as unconfirmed and moves on.
 
 ### GetMessages
 
-For a plugin that declares `relays_messages`. The host reads an issue's
+On `IssueTrackerMessages`, for a plugin that declares `relays_messages`. The host reads an issue's
 messages after a `cursor` it keeps per issue (empty reads from the oldest), at
 most `limit` (up to 100) a page, oldest first, and up to three pages per issue
 a pass. Answer `ok` with `messages` and `next_cursor`; when there are no more,
@@ -308,7 +312,9 @@ to the address it was saved for.
 `issue_tracker.v1` needs a host built on an SDK that knows it; see "New
 capability types" in [compatibility.md](compatibility.md). A plugin that adds
 the capability beside capabilities it already has requires that host from the
-release that adds it.
+release that adds it. Message relay is the separate `IssueTrackerMessages`
+service, so a tracker built before it keeps compiling and is never called for
+messages; see "Additive Services" in [compatibility.md](compatibility.md).
 
 ## Example
 

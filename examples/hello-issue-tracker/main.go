@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,15 +35,33 @@ var manifestJSON []byte
 // version replaces the manifest version when set with -ldflags.
 var version string
 
-// A board is one instance-state value, at most 256 KiB. With titles cut to
-// maxTitleRunes, maxIssuesPerBoard issues stay well under that.
+// A board is one instance-state value, which the host caps at 256 KiB. A
+// write that would take the board past maxBoardBytes is refused, so the board
+// fills up instead of becoming unwritable.
 const (
 	maxIssuesPerBoard   = 300
 	maxTitleRunes       = 80
 	maxMessagesPerIssue = 20
-	maxMessageRunes     = 200
+	maxMessageRunes     = 2000
 	maxMessagePage      = 100
+	maxBoardBytes       = 240 << 10
 )
+
+// errBoardFull means a write would take the board past maxBoardBytes.
+var errBoardFull = errors.New("the board is full")
+
+// encodeBoard encodes a board to store, or answers errBoardFull when it no
+// longer fits.
+func encodeBoard(b *board) ([]byte, error) {
+	data, err := json.Marshal(b)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxBoardBytes {
+		return nil, errBoardFull
+	}
+	return data, nil
+}
 
 var boardPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
@@ -104,6 +123,8 @@ type storedMessage struct {
 	Body            string    `json:"body"`
 	ReporterVisible bool      `json:"reporter_visible,omitempty"`
 	CreatedAt       time.Time `json:"created_at"`
+	// Seq orders the comments Silo relayed; 0 for the board's own replies.
+	Seq int64 `json:"seq,omitempty"`
 }
 
 type board struct {
@@ -157,11 +178,12 @@ func readSettings(conn *pluginv1.TrackerConnection) connectionSettings {
 func boardKey(name string) string { return "board:" + name }
 
 // filed returns the issue filed for a create, if the board has one. A create
-// is known by its filing_ref, or by its Silo issue id from a host that sends
-// no filing_ref.
+// is known by its filing_ref, or by its Silo issue id when either side
+// predates filing_ref: from a host that sends none, or an issue a host filed
+// before it did.
 func (b *board) filed(issue *pluginv1.TrackerIssue) (string, *storedIssue) {
 	for id, stored := range b.Issues {
-		if issue.GetFilingRef() != "" {
+		if issue.GetFilingRef() != "" && stored.FilingRef != "" {
 			if stored.FilingRef == issue.GetFilingRef() {
 				return id, stored
 			}
@@ -242,8 +264,13 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 			Category: issue.GetCategory(), Status: "open", CreatedAt: now, UpdatedAt: now,
 			ResolveAt: s.resolveAt(now),
 		}
+		data, err := encodeBoard(b)
+		if errors.Is(err, errBoardFull) {
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: "The board is full. Use another board."}
+			return current, nil
+		}
 		resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "created", ExternalId: id, Status: "open"}
-		return json.Marshal(b)
+		return data, err
 	})
 	if err != nil {
 		return nil, err
@@ -325,10 +352,11 @@ func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIs
 			outcome = "missing"
 			return current, nil
 		}
-		// A change older than one the board already took landed late: the
-		// newer one stands.
+		// A change the board already took is a retry, and an older one
+		// landed late: either way the board's status stands, even when it
+		// resolved the issue on its own since.
 		if gen := req.GetGeneration(); gen > 0 {
-			if gen < stored.StatusGeneration {
+			if gen <= stored.StatusGeneration {
 				return current, nil
 			}
 			stored.StatusGeneration = gen
@@ -346,10 +374,17 @@ func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIs
 	return &pluginv1.SetTrackerIssueStatusResponse{Outcome: outcome}, nil
 }
 
+// messages serves IssueTrackerMessages for the board, which declares
+// relays_messages.
+type messages struct {
+	pluginv1.UnimplementedIssueTrackerMessagesServer
+	t *tracker
+}
+
 // PostMessage adds a relayed Silo comment to the issue, once per
 // silo_message_id. With auto-reply on, the board answers it with a message
 // written for the reporters.
-func (t *tracker) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMessageRequest) (*pluginv1.PostTrackerMessageResponse, error) {
+func (m *messages) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMessageRequest) (*pluginv1.PostTrackerMessageResponse, error) {
 	s := readSettings(req.GetConnection())
 	if len(s.fieldErrors) > 0 {
 		return &pluginv1.PostTrackerMessageResponse{Outcome: "retry", Message: "The connection's settings are invalid."}, nil
@@ -359,7 +394,7 @@ func (t *tracker) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMess
 		return nil, errors.New("silo_message_id is required")
 	}
 	var resp *pluginv1.PostTrackerMessageResponse
-	err := t.store.update(ctx, boardKey(s.board), func(current []byte, found bool) ([]byte, error) {
+	err := m.t.store.update(ctx, boardKey(s.board), func(current []byte, found bool) ([]byte, error) {
 		resp = nil
 		b, err := decodeBoard(current, found)
 		if err != nil {
@@ -370,9 +405,9 @@ func (t *tracker) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMess
 			resp = &pluginv1.PostTrackerMessageResponse{Outcome: "missing"}
 			return current, nil
 		}
-		for _, m := range stored.Messages {
-			if m.SiloMessageID == msg.GetSiloMessageId() {
-				resp = &pluginv1.PostTrackerMessageResponse{Outcome: "found", ExternalMessageId: m.ID}
+		for _, posted := range stored.Messages {
+			if posted.SiloMessageID == msg.GetSiloMessageId() {
+				resp = &pluginv1.PostTrackerMessageResponse{Outcome: "found", ExternalMessageId: posted.ID}
 				return current, nil
 			}
 		}
@@ -381,8 +416,8 @@ func (t *tracker) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMess
 				Message: "The issue holds at most " + strconv.Itoa(maxMessagesPerIssue) + " messages."}
 			return current, nil
 		}
-		now := t.now().UTC()
-		posted := stored.addMessage(req.GetExternalId(), storedMessage{SiloMessageID: msg.GetSiloMessageId(),
+		now := m.t.now().UTC()
+		posted := stored.addMessage(req.GetExternalId(), storedMessage{SiloMessageID: msg.GetSiloMessageId(), Seq: msg.GetSeq(),
 			Author: msg.GetAuthorRole() + ":" + truncate(msg.GetAuthorDisplayName(), maxTitleRunes),
 			Body:   truncate(msg.GetBody(), maxMessageRunes), CreatedAt: now})
 		if s.autoReply && len(stored.Messages) < maxMessagesPerIssue {
@@ -390,8 +425,13 @@ func (t *tracker) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMess
 				Body: "Thanks, the board got your note: " + truncate(msg.GetBody(), 60)})
 		}
 		stored.UpdatedAt = now
+		data, err := encodeBoard(b)
+		if errors.Is(err, errBoardFull) {
+			resp = &pluginv1.PostTrackerMessageResponse{Outcome: "rejected", Message: "The board is full, so it can't take this comment."}
+			return current, nil
+		}
 		resp = &pluginv1.PostTrackerMessageResponse{Outcome: "posted", ExternalMessageId: posted}
-		return json.Marshal(b)
+		return data, err
 	})
 	if err != nil {
 		return nil, err
@@ -399,21 +439,32 @@ func (t *tracker) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMess
 	return resp, nil
 }
 
+// addMessage adds a message to the issue. A relayed comment goes before any
+// with a later seq, so one that arrives late after a retry sits in Silo's
+// order; the board's replies go last. The read cursor counts positions, so an
+// insert can make the host read a message twice but never skip one other than
+// its own comment, which the host skips anyway.
 func (s *storedIssue) addMessage(issueID string, m storedMessage) string {
 	s.NextMessage++
 	m.ID = issueID + "-m" + strconv.Itoa(s.NextMessage)
-	s.Messages = append(s.Messages, m)
+	at := len(s.Messages)
+	if m.Seq > 0 {
+		if i := slices.IndexFunc(s.Messages, func(other storedMessage) bool { return other.Seq > m.Seq }); i >= 0 {
+			at = i
+		}
+	}
+	s.Messages = slices.Insert(s.Messages, at, m)
 	return m.ID
 }
 
 // GetMessages pages through the issue's messages. The cursor is the number
 // of messages already read; the board never drops one, so it never expires.
-func (t *tracker) GetMessages(ctx context.Context, req *pluginv1.GetTrackerMessagesRequest) (*pluginv1.GetTrackerMessagesResponse, error) {
+func (m *messages) GetMessages(ctx context.Context, req *pluginv1.GetTrackerMessagesRequest) (*pluginv1.GetTrackerMessagesResponse, error) {
 	s := readSettings(req.GetConnection())
 	if len(s.fieldErrors) > 0 {
 		return &pluginv1.GetTrackerMessagesResponse{Outcome: "retry", Message: "The connection's settings are invalid."}, nil
 	}
-	b, err := t.readBoard(ctx, s.board)
+	b, err := m.t.readBoard(ctx, s.board)
 	if err != nil {
 		return nil, err
 	}
@@ -433,10 +484,10 @@ func (t *tracker) GetMessages(ctx context.Context, req *pluginv1.GetTrackerMessa
 	}
 	to := min(from+limit, len(stored.Messages))
 	resp := &pluginv1.GetTrackerMessagesResponse{Outcome: "ok", NextCursor: strconv.Itoa(to)}
-	for _, m := range stored.Messages[from:to] {
+	for _, msg := range stored.Messages[from:to] {
 		resp.Messages = append(resp.Messages, &pluginv1.TrackerInboundMessage{
-			ExternalMessageId: m.ID, Body: m.Body, CreatedAt: timestamppb.New(m.CreatedAt),
-			AuthorLabel: m.Author, ReporterVisible: m.ReporterVisible, SiloMessageId: m.SiloMessageID,
+			ExternalMessageId: msg.ID, Body: msg.Body, CreatedAt: timestamppb.New(msg.CreatedAt),
+			AuthorLabel: msg.Author, ReporterVisible: msg.ReporterVisible, SiloMessageId: msg.SiloMessageID,
 		})
 	}
 	return resp, nil
@@ -473,5 +524,6 @@ func main() {
 	t := &tracker{store: hostStore{}, now: time.Now}
 	sdkruntime.ServeManifestWithOptions(manifestJSON, version, sdkruntime.CapabilityServers{},
 		sdkruntime.WithIssueTracker(t),
+		sdkruntime.WithIssueTrackerMessages(&messages{t: t}),
 	)
 }

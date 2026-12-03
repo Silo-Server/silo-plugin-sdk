@@ -2318,16 +2318,17 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\x11tracker_namespace\x18\x03 \x01(\tR\x10trackerNamespace\x1a>\n" +
 	"\x10FieldErrorsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xcf\x06\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\x83\x05\n" +
 	"\fIssueTracker\x12d\n" +
 	"\vCreateIssue\x12).silo.plugin.v1.CreateTrackerIssueRequest\x1a*.silo.plugin.v1.CreateTrackerIssueResponse\x12^\n" +
 	"\tFindIssue\x12'.silo.plugin.v1.FindTrackerIssueRequest\x1a(.silo.plugin.v1.FindTrackerIssueResponse\x12^\n" +
 	"\tGetIssues\x12'.silo.plugin.v1.GetTrackerIssuesRequest\x1a(.silo.plugin.v1.GetTrackerIssuesResponse\x12m\n" +
-	"\x0eSetIssueStatus\x12,.silo.plugin.v1.SetTrackerIssueStatusRequest\x1a-.silo.plugin.v1.SetTrackerIssueStatusResponse\x12d\n" +
-	"\vPostMessage\x12).silo.plugin.v1.PostTrackerMessageRequest\x1a*.silo.plugin.v1.PostTrackerMessageResponse\x12d\n" +
-	"\vGetMessages\x12).silo.plugin.v1.GetTrackerMessagesRequest\x1a*.silo.plugin.v1.GetTrackerMessagesResponse\x12m\n" +
+	"\x0eSetIssueStatus\x12,.silo.plugin.v1.SetTrackerIssueStatusRequest\x1a-.silo.plugin.v1.SetTrackerIssueStatusResponse\x12m\n" +
 	"\x0eTestConnection\x12,.silo.plugin.v1.TestTrackerConnectionRequest\x1a-.silo.plugin.v1.TestTrackerConnectionResponse\x12o\n" +
-	"\bValidate\x120.silo.plugin.v1.ValidateTrackerConnectionRequest\x1a1.silo.plugin.v1.ValidateTrackerConnectionResponseBPZNgithub.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1b\x06proto3"
+	"\bValidate\x120.silo.plugin.v1.ValidateTrackerConnectionRequest\x1a1.silo.plugin.v1.ValidateTrackerConnectionResponse2\xe2\x01\n" +
+	"\x14IssueTrackerMessages\x12d\n" +
+	"\vPostMessage\x12).silo.plugin.v1.PostTrackerMessageRequest\x1a*.silo.plugin.v1.PostTrackerMessageResponse\x12d\n" +
+	"\vGetMessages\x12).silo.plugin.v1.GetTrackerMessagesRequest\x1a*.silo.plugin.v1.GetTrackerMessagesResponseBPZNgithub.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1b\x06proto3"
 
 var (
 	file_silo_plugin_v1_issue_tracker_proto_rawDescOnce sync.Once
@@ -2401,18 +2402,18 @@ var file_silo_plugin_v1_issue_tracker_proto_depIdxs = []int32{
 	7,  // 24: silo.plugin.v1.IssueTracker.FindIssue:input_type -> silo.plugin.v1.FindTrackerIssueRequest
 	9,  // 25: silo.plugin.v1.IssueTracker.GetIssues:input_type -> silo.plugin.v1.GetTrackerIssuesRequest
 	12, // 26: silo.plugin.v1.IssueTracker.SetIssueStatus:input_type -> silo.plugin.v1.SetTrackerIssueStatusRequest
-	15, // 27: silo.plugin.v1.IssueTracker.PostMessage:input_type -> silo.plugin.v1.PostTrackerMessageRequest
-	17, // 28: silo.plugin.v1.IssueTracker.GetMessages:input_type -> silo.plugin.v1.GetTrackerMessagesRequest
-	20, // 29: silo.plugin.v1.IssueTracker.TestConnection:input_type -> silo.plugin.v1.TestTrackerConnectionRequest
-	22, // 30: silo.plugin.v1.IssueTracker.Validate:input_type -> silo.plugin.v1.ValidateTrackerConnectionRequest
+	20, // 27: silo.plugin.v1.IssueTracker.TestConnection:input_type -> silo.plugin.v1.TestTrackerConnectionRequest
+	22, // 28: silo.plugin.v1.IssueTracker.Validate:input_type -> silo.plugin.v1.ValidateTrackerConnectionRequest
+	15, // 29: silo.plugin.v1.IssueTrackerMessages.PostMessage:input_type -> silo.plugin.v1.PostTrackerMessageRequest
+	17, // 30: silo.plugin.v1.IssueTrackerMessages.GetMessages:input_type -> silo.plugin.v1.GetTrackerMessagesRequest
 	6,  // 31: silo.plugin.v1.IssueTracker.CreateIssue:output_type -> silo.plugin.v1.CreateTrackerIssueResponse
 	8,  // 32: silo.plugin.v1.IssueTracker.FindIssue:output_type -> silo.plugin.v1.FindTrackerIssueResponse
 	11, // 33: silo.plugin.v1.IssueTracker.GetIssues:output_type -> silo.plugin.v1.GetTrackerIssuesResponse
 	13, // 34: silo.plugin.v1.IssueTracker.SetIssueStatus:output_type -> silo.plugin.v1.SetTrackerIssueStatusResponse
-	16, // 35: silo.plugin.v1.IssueTracker.PostMessage:output_type -> silo.plugin.v1.PostTrackerMessageResponse
-	19, // 36: silo.plugin.v1.IssueTracker.GetMessages:output_type -> silo.plugin.v1.GetTrackerMessagesResponse
-	21, // 37: silo.plugin.v1.IssueTracker.TestConnection:output_type -> silo.plugin.v1.TestTrackerConnectionResponse
-	23, // 38: silo.plugin.v1.IssueTracker.Validate:output_type -> silo.plugin.v1.ValidateTrackerConnectionResponse
+	21, // 35: silo.plugin.v1.IssueTracker.TestConnection:output_type -> silo.plugin.v1.TestTrackerConnectionResponse
+	23, // 36: silo.plugin.v1.IssueTracker.Validate:output_type -> silo.plugin.v1.ValidateTrackerConnectionResponse
+	16, // 37: silo.plugin.v1.IssueTrackerMessages.PostMessage:output_type -> silo.plugin.v1.PostTrackerMessageResponse
+	19, // 38: silo.plugin.v1.IssueTrackerMessages.GetMessages:output_type -> silo.plugin.v1.GetTrackerMessagesResponse
 	31, // [31:39] is the sub-list for method output_type
 	23, // [23:31] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name
@@ -2434,7 +2435,7 @@ func file_silo_plugin_v1_issue_tracker_proto_init() {
 			NumEnums:      0,
 			NumMessages:   27,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_silo_plugin_v1_issue_tracker_proto_goTypes,
 		DependencyIndexes: file_silo_plugin_v1_issue_tracker_proto_depIdxs,
