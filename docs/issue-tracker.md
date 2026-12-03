@@ -101,8 +101,9 @@ retries until the tracker answers.
   return it with outcome `found`. The host keeps a `filing_ref` until the
   tracker confirms the attempt left no copy (`FindIssue` answers `not_found`,
   or `CreateIssue` answers `unsupported_target`), and only then starts a new
-  one; a host that sends no `filing_ref` expects idempotency on
-  `silo_issue_id`. A tracker with its own field for an outside reference
+  one. Don't assume a `filing_ref` is random: a host may derive it, so an
+  attempt restored from a backup is sent with the `filing_ref` it first had.
+  A host that sends no `filing_ref` expects idempotency on `silo_issue_id`. A tracker with its own field for an outside reference
   should keep the `filing_ref` there. Otherwise, the host's `message` ends
   with the line `Silo issue <silo_issue_id>`, and the host removes any such
   line from the reporter's text, so a tracker that keeps the message can be
