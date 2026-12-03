@@ -1,6 +1,8 @@
 bin/
 .worktrees/
 dist/
+# Binaries from `go build ./examples/...` in the repository root
+/hello-*
 *.exe
 *.test
 coverage.out
