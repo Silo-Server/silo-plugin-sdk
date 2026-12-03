@@ -224,7 +224,11 @@ A tracker that keeps a finished issue as it is (an automated tracker's failed
 repair, say) answers a close with `done` and the `status` it kept, such as
 `open`. The host records that as what the tracker shows, so it doesn't read
 the unchanged status later as the tracker reopening the issue, and Silo's
-close stands. Without
+close stands. A tracker that reports generations still records the
+generation it answered `done` to, as `status_generation`: the host takes a
+status reported with an older generation as older than its change, so a
+change the tracker makes itself afterwards would otherwise be ignored.
+Without
 generations, stop the change when the call's deadline passes: the host may
 send a newer status after it gives up, and an older one that lands later
 reads as a change made in the tracker. For ten minutes after a newer push

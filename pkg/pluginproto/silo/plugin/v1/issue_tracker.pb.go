@@ -1313,7 +1313,8 @@ type SetTrackerIssueStatusResponse struct {
 	// finished issue as it is (an automated tracker's failed repair, say)
 	// answers "done" to a close and reports the status it kept. The host then
 	// takes that status as what the tracker shows, so reading it later is no
-	// change. Empty means the requested status.
+	// change. A tracker that reports status generations still records this
+	// generation as taken. Empty means the requested status.
 	Status        string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -381,7 +381,8 @@ message SetTrackerIssueStatusResponse {
   // finished issue as it is (an automated tracker's failed repair, say)
   // answers "done" to a close and reports the status it kept. The host then
   // takes that status as what the tracker shows, so reading it later is no
-  // change. Empty means the requested status.
+  // change. A tracker that reports status generations still records this
+  // generation as taken. Empty means the requested status.
   string status = 4;
 }
 
