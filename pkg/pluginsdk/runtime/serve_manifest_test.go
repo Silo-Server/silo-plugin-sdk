@@ -198,6 +198,16 @@ func TestManifestServeConfigRejectsConnectionTestWithoutChecks(t *testing.T) {
 	}
 }
 
+// Silo's required re-checks of an account's groups go through CheckAccount.
+func TestManifestServeConfigRejectsGroupMembershipWithoutChecks(t *testing.T) {
+	m := authManifest(false)
+	m.GetCapabilities()[0].GetMetadata().GetFields()["group_membership"] = structpb.NewBoolValue(true)
+	_, err := manifestServeConfig(m, CapabilityServers{AuthProvider: onlyAuthProvider{}})
+	if err == nil || !strings.Contains(err.Error(), "WithAuthProviderChecks") {
+		t.Fatalf("manifestServeConfig = %v, want an error naming WithAuthProviderChecks", err)
+	}
+}
+
 func TestManifestServeConfigAllowsMissingChecksWithoutConnectionTest(t *testing.T) {
 	if _, err := manifestServeConfig(authManifest(false), CapabilityServers{AuthProvider: onlyAuthProvider{}}); err != nil {
 		t.Fatalf("manifestServeConfig = %v, want nil", err)

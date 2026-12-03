@@ -57,6 +57,12 @@ const (
 // must be a boolean.
 const AuthProviderConnectionTestKey = "connection_test"
 
+// AuthProviderGroupMembershipKey is the auth_provider.v1 capability metadata
+// key that declares the plugin sets AuthenticateResponse.group_membership
+// under that field's rules and honors
+// CheckAccountRequest.group_membership_required. Its value must be a boolean.
+const AuthProviderGroupMembershipKey = "group_membership"
+
 // EpisodeOrdersKey is the metadata_provider.v1 capability metadata key that
 // declares support for the EpisodeOrders service and for the ordering field
 // of GetSeasonsRequest and GetEpisodesRequest. Its value must be a boolean.
@@ -468,8 +474,10 @@ func validateAuthProviderCapability(descriptor *pluginv1.CapabilityDescriptor) e
 			}
 		}
 	}
-	if !optionalBool(descriptor.GetMetadata(), AuthProviderConnectionTestKey) {
-		return fmt.Errorf("plugin capability %q: metadata %q must be a boolean", descriptor.GetId(), AuthProviderConnectionTestKey)
+	for _, key := range []string{AuthProviderConnectionTestKey, AuthProviderGroupMembershipKey} {
+		if !optionalBool(descriptor.GetMetadata(), key) {
+			return fmt.Errorf("plugin capability %q: metadata %q must be a boolean", descriptor.GetId(), key)
+		}
 	}
 	return nil
 }
@@ -514,6 +522,19 @@ func AuthProviderSupportsConnectionTest(descriptor *pluginv1.CapabilityDescripto
 		return false
 	}
 	return descriptor.GetMetadata().GetFields()[AuthProviderConnectionTestKey].GetBoolValue()
+}
+
+// AuthProviderReportsGroupMembership reports whether an auth_provider.v1
+// capability declares "group_membership" metadata: the plugin sets
+// AuthenticateResponse.group_membership only when it read the complete
+// membership, and answers a CheckAccount that sets group_membership_required
+// with UNSUPPORTED or UNAVAILABLE rather than ACTIVE when it could not. Hosts
+// should base access decisions on group membership only when this is true.
+func AuthProviderReportsGroupMembership(descriptor *pluginv1.CapabilityDescriptor) bool {
+	if descriptor.GetType() != capability.AuthProvider {
+		return false
+	}
+	return descriptor.GetMetadata().GetFields()[AuthProviderGroupMembershipKey].GetBoolValue()
 }
 
 // MetadataProviderSupportsEpisodeOrders reports whether a metadata_provider.v1

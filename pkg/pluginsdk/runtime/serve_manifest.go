@@ -190,8 +190,8 @@ func ServeManifest(manifestBytes []byte, version string, servers CapabilityServe
 // ServeManifestWithOptions is ServeManifest plus options that add services or
 // a Configure callback introduced after the released CapabilityServers shape.
 // Besides manifest errors, it panics when an auth_provider.v1 capability
-// declares "connection_test": true but no AuthProviderChecks server would be
-// registered, or declares the "network" auth mode but no NetworkIdentityAuth
+// declares "connection_test": true or "group_membership": true but no
+// AuthProviderChecks server would be registered, or declares the "network" auth mode but no NetworkIdentityAuth
 // or no AuthProviderChecks server would be registered, and when the manifest
 // declares "configuration_check": true without WithConfigurationChecks. It
 // also panics when a watch_sync_provider.v1 capability sets
@@ -244,6 +244,7 @@ func manifestServeConfig(
 		service     string
 	}{
 		{hasChecks, manifest.AuthProviderSupportsConnectionTest, fmt.Sprintf("%q", manifest.AuthProviderConnectionTestKey), "AuthProviderChecks"},
+		{hasChecks, manifest.AuthProviderReportsGroupMembership, fmt.Sprintf("%q", manifest.AuthProviderGroupMembershipKey), "AuthProviderChecks"},
 		{hasChecks, manifest.AuthProviderUsesNetworkIdentity, networkMode, "AuthProviderChecks"},
 		{hasNetwork, manifest.AuthProviderUsesNetworkIdentity, networkMode, "NetworkIdentityAuth"},
 	} {
