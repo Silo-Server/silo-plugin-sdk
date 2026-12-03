@@ -17,13 +17,15 @@
       "description": "Keeps issues on a board stored on the Silo server. For trying the issue tracker capability; it has no outside service.",
       "issue_tracker": {
         "api_key_optional": true,
-        "base_url_optional": true
+        "base_url_optional": true,
+        "relays_messages": true,
+        "reports_status_generations": true
       },
       "config_schema": [
         {
           "key": "connection",
           "title": "Hello board",
-          "json_schema": "{\"type\":\"object\",\"properties\":{\"board\":{\"type\":\"string\",\"pattern\":\"^[a-z0-9][a-z0-9-]{0,31}$\"},\"auto_resolve_minutes\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":10080}},\"required\":[\"board\"],\"additionalProperties\":false}",
+          "json_schema": "{\"type\":\"object\",\"properties\":{\"board\":{\"type\":\"string\",\"pattern\":\"^[a-z0-9][a-z0-9-]{0,31}$\"},\"auto_resolve_minutes\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":10080},\"auto_reply\":{\"type\":\"boolean\"}},\"required\":[\"board\"],\"additionalProperties\":false}",
           "admin_form": {
             "fields": [
               {
@@ -40,6 +42,13 @@
                 "description": "Marks an open issue resolved this many minutes after it was filed or reopened. 0 never does.",
                 "control": "ADMIN_FORM_CONTROL_NUMBER",
                 "default_value": 0
+              },
+              {
+                "key": "auto_reply",
+                "label": "Answer relayed comments",
+                "description": "Replies to every comment Silo shares with the board, with a message written for the reporters.",
+                "control": "ADMIN_FORM_CONTROL_SWITCH",
+                "default_value": false
               }
             ]
           }

@@ -7,7 +7,8 @@
 // the connection's tracker namespace: renaming it points the connection at a
 // different set of issues. A board can resolve its issues on its own after a
 // number of minutes, which stands in for an administrator fixing them in a
-// real tracker.
+// real tracker, and can answer every comment Silo relays, which stands in for
+// a person or an automated worker replying.
 package main
 
 import (
@@ -20,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	sdkruntime "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtime"
@@ -34,8 +37,11 @@ var version string
 // A board is one instance-state value, at most 256 KiB. With titles cut to
 // maxTitleRunes, maxIssuesPerBoard issues stay well under that.
 const (
-	maxIssuesPerBoard = 300
-	maxTitleRunes     = 80
+	maxIssuesPerBoard   = 300
+	maxTitleRunes       = 80
+	maxMessagesPerIssue = 20
+	maxMessageRunes     = 200
+	maxMessagePage      = 100
 )
 
 var boardPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
@@ -70,15 +76,34 @@ func (hostStore) update(ctx context.Context, key string, update func([]byte, boo
 }
 
 type storedIssue struct {
-	SiloIssueID string    `json:"silo_issue_id"`
-	Title       string    `json:"title"`
-	Category    string    `json:"category"`
-	Status      string    `json:"status"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	SiloIssueID string `json:"silo_issue_id"`
+	// FilingRef is the host's idempotency key for the create that filed the
+	// issue; empty from hosts that predate it.
+	FilingRef string    `json:"filing_ref,omitempty"`
+	Title     string    `json:"title"`
+	Category  string    `json:"category"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 	// ResolveAt is when an open issue resolves itself, from the board's
 	// auto-resolve setting when it was filed or reopened.
 	ResolveAt *time.Time `json:"resolve_at,omitempty"`
+	// StatusGeneration is the newest status change generation the board
+	// accepted from Silo.
+	StatusGeneration int64           `json:"status_generation,omitempty"`
+	Messages         []storedMessage `json:"messages,omitempty"`
+	NextMessage      int             `json:"next_message,omitempty"`
+}
+
+// storedMessage is one message on an issue: a comment Silo relayed
+// (SiloMessageID set) or the board's own reply.
+type storedMessage struct {
+	ID              string    `json:"id"`
+	SiloMessageID   string    `json:"silo_message_id,omitempty"`
+	Author          string    `json:"author"`
+	Body            string    `json:"body"`
+	ReporterVisible bool      `json:"reporter_visible,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 type board struct {
@@ -104,6 +129,7 @@ func decodeBoard(value []byte, found bool) (*board, error) {
 type connectionSettings struct {
 	board       string
 	autoResolve time.Duration
+	autoReply   bool
 	fieldErrors map[string]string
 }
 
@@ -116,6 +142,7 @@ func readSettings(conn *pluginv1.TrackerConnection) connectionSettings {
 	if !boardPattern.MatchString(s.board) {
 		s.fieldErrors["board"] = "Use 1 to 32 lowercase letters, digits and hyphens, starting with a letter or digit."
 	}
+	s.autoReply = fields["auto_reply"].GetBoolValue()
 	if v, ok := fields["auto_resolve_minutes"]; ok {
 		minutes := v.GetNumberValue()
 		if minutes < 0 || minutes > 7*24*60 || minutes != float64(int(minutes)) {
@@ -129,10 +156,18 @@ func readSettings(conn *pluginv1.TrackerConnection) connectionSettings {
 
 func boardKey(name string) string { return "board:" + name }
 
-// filed returns the issue filed for a Silo issue id, if the board has one.
-func (b *board) filed(siloIssueID string) (string, *storedIssue) {
+// filed returns the issue filed for a create, if the board has one. A create
+// is known by its filing_ref, or by its Silo issue id from a host that sends
+// no filing_ref.
+func (b *board) filed(issue *pluginv1.TrackerIssue) (string, *storedIssue) {
 	for id, stored := range b.Issues {
-		if stored.SiloIssueID == siloIssueID {
+		if issue.GetFilingRef() != "" {
+			if stored.FilingRef == issue.GetFilingRef() {
+				return id, stored
+			}
+			continue
+		}
+		if stored.SiloIssueID == issue.GetSiloIssueId() {
 			return id, stored
 		}
 	}
@@ -180,9 +215,9 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 		if err != nil {
 			return nil, err
 		}
-		// Idempotent on silo_issue_id: a repeated create finds the issue,
+		// Idempotent on filing_ref: a repeated create finds the issue,
 		// whatever else the request says.
-		if id, stored := b.filed(issue.GetSiloIssueId()); stored != nil {
+		if id, stored := b.filed(issue); stored != nil {
 			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored)}
 			return current, nil
 		}
@@ -203,7 +238,7 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 		id := s.board + "-" + strconv.Itoa(b.Next)
 		now := t.now().UTC()
 		b.Issues[id] = &storedIssue{
-			SiloIssueID: issue.GetSiloIssueId(), Title: truncate(issue.GetTitle(), maxTitleRunes),
+			SiloIssueID: issue.GetSiloIssueId(), FilingRef: issue.GetFilingRef(), Title: truncate(issue.GetTitle(), maxTitleRunes),
 			Category: issue.GetCategory(), Status: "open", CreatedAt: now, UpdatedAt: now,
 			ResolveAt: s.resolveAt(now),
 		}
@@ -232,7 +267,7 @@ func (t *tracker) FindIssue(ctx context.Context, req *pluginv1.FindTrackerIssueR
 	}
 	// The board is the tracker itself, so an issue it doesn't hold was never
 	// filed: not_found is confirmed.
-	if id, stored := b.filed(req.GetIssue().GetSiloIssueId()); stored != nil {
+	if id, stored := b.filed(req.GetIssue()); stored != nil {
 		return &pluginv1.FindTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored)}, nil
 	}
 	return &pluginv1.FindTrackerIssueResponse{Outcome: "not_found"}, nil
@@ -263,7 +298,8 @@ func (t *tracker) GetIssues(ctx context.Context, req *pluginv1.GetTrackerIssuesR
 			resp.States = append(resp.States, &pluginv1.TrackerIssueState{ExternalId: id, Outcome: "missing"})
 			continue
 		}
-		resp.States = append(resp.States, &pluginv1.TrackerIssueState{ExternalId: id, Outcome: "found", Status: t.status(stored)})
+		resp.States = append(resp.States, &pluginv1.TrackerIssueState{ExternalId: id, Outcome: "found", Status: t.status(stored),
+			StatusGeneration: stored.StatusGeneration})
 	}
 	return resp, nil
 }
@@ -289,6 +325,14 @@ func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIs
 			outcome = "missing"
 			return current, nil
 		}
+		// A change older than one the board already took landed late: the
+		// newer one stands.
+		if gen := req.GetGeneration(); gen > 0 {
+			if gen < stored.StatusGeneration {
+				return current, nil
+			}
+			stored.StatusGeneration = gen
+		}
 		now := t.now().UTC()
 		stored.Status, stored.UpdatedAt, stored.ResolveAt = status, now, nil
 		if status == "open" {
@@ -300,6 +344,102 @@ func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIs
 		return nil, err
 	}
 	return &pluginv1.SetTrackerIssueStatusResponse{Outcome: outcome}, nil
+}
+
+// PostMessage adds a relayed Silo comment to the issue, once per
+// silo_message_id. With auto-reply on, the board answers it with a message
+// written for the reporters.
+func (t *tracker) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMessageRequest) (*pluginv1.PostTrackerMessageResponse, error) {
+	s := readSettings(req.GetConnection())
+	if len(s.fieldErrors) > 0 {
+		return &pluginv1.PostTrackerMessageResponse{Outcome: "retry", Message: "The connection's settings are invalid."}, nil
+	}
+	msg := req.GetMessage()
+	if msg.GetSiloMessageId() == "" {
+		return nil, errors.New("silo_message_id is required")
+	}
+	var resp *pluginv1.PostTrackerMessageResponse
+	err := t.store.update(ctx, boardKey(s.board), func(current []byte, found bool) ([]byte, error) {
+		resp = nil
+		b, err := decodeBoard(current, found)
+		if err != nil {
+			return nil, err
+		}
+		stored, ok := b.Issues[req.GetExternalId()]
+		if !ok {
+			resp = &pluginv1.PostTrackerMessageResponse{Outcome: "missing"}
+			return current, nil
+		}
+		for _, m := range stored.Messages {
+			if m.SiloMessageID == msg.GetSiloMessageId() {
+				resp = &pluginv1.PostTrackerMessageResponse{Outcome: "found", ExternalMessageId: m.ID}
+				return current, nil
+			}
+		}
+		if len(stored.Messages) >= maxMessagesPerIssue {
+			resp = &pluginv1.PostTrackerMessageResponse{Outcome: "rejected",
+				Message: "The issue holds at most " + strconv.Itoa(maxMessagesPerIssue) + " messages."}
+			return current, nil
+		}
+		now := t.now().UTC()
+		posted := stored.addMessage(req.GetExternalId(), storedMessage{SiloMessageID: msg.GetSiloMessageId(),
+			Author: msg.GetAuthorRole() + ":" + truncate(msg.GetAuthorDisplayName(), maxTitleRunes),
+			Body:   truncate(msg.GetBody(), maxMessageRunes), CreatedAt: now})
+		if s.autoReply && len(stored.Messages) < maxMessagesPerIssue {
+			stored.addMessage(req.GetExternalId(), storedMessage{Author: "board", ReporterVisible: true, CreatedAt: now,
+				Body: "Thanks, the board got your note: " + truncate(msg.GetBody(), 60)})
+		}
+		stored.UpdatedAt = now
+		resp = &pluginv1.PostTrackerMessageResponse{Outcome: "posted", ExternalMessageId: posted}
+		return json.Marshal(b)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
+func (s *storedIssue) addMessage(issueID string, m storedMessage) string {
+	s.NextMessage++
+	m.ID = issueID + "-m" + strconv.Itoa(s.NextMessage)
+	s.Messages = append(s.Messages, m)
+	return m.ID
+}
+
+// GetMessages pages through the issue's messages. The cursor is the number
+// of messages already read; the board never drops one, so it never expires.
+func (t *tracker) GetMessages(ctx context.Context, req *pluginv1.GetTrackerMessagesRequest) (*pluginv1.GetTrackerMessagesResponse, error) {
+	s := readSettings(req.GetConnection())
+	if len(s.fieldErrors) > 0 {
+		return &pluginv1.GetTrackerMessagesResponse{Outcome: "retry", Message: "The connection's settings are invalid."}, nil
+	}
+	b, err := t.readBoard(ctx, s.board)
+	if err != nil {
+		return nil, err
+	}
+	stored, ok := b.Issues[req.GetExternalId()]
+	if !ok {
+		return &pluginv1.GetTrackerMessagesResponse{Outcome: "missing"}, nil
+	}
+	from := 0
+	if c := req.GetCursor(); c != "" {
+		if from, err = strconv.Atoi(c); err != nil || from < 0 || from > len(stored.Messages) {
+			return &pluginv1.GetTrackerMessagesResponse{Outcome: "cursor_expired", ResumeCursor: "0"}, nil
+		}
+	}
+	limit := int(req.GetLimit())
+	if limit <= 0 || limit > maxMessagePage {
+		limit = maxMessagePage
+	}
+	to := min(from+limit, len(stored.Messages))
+	resp := &pluginv1.GetTrackerMessagesResponse{Outcome: "ok", NextCursor: strconv.Itoa(to)}
+	for _, m := range stored.Messages[from:to] {
+		resp.Messages = append(resp.Messages, &pluginv1.TrackerInboundMessage{
+			ExternalMessageId: m.ID, Body: m.Body, CreatedAt: timestamppb.New(m.CreatedAt),
+			AuthorLabel: m.Author, ReporterVisible: m.ReporterVisible, SiloMessageId: m.SiloMessageID,
+		})
+	}
+	return resp, nil
 }
 
 // status is the issue's status, counting auto-resolve: an open issue reads as
