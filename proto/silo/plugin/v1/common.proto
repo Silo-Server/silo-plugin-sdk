@@ -5,6 +5,7 @@ package silo.plugin.v1;
 option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1";
 
 import "google/protobuf/struct.proto";
+import "silo/plugin/v1/issue_tracker.proto";
 import "silo/plugin/v1/network_access_provider.proto";
 import "silo/plugin/v1/request_router.proto";
 import "silo/plugin/v1/watch_sync_provider.proto";
@@ -169,6 +170,11 @@ message CapabilityDescriptor {
   // refuse to install or start a plugin that sets it (see
   // docs/scheduled-task.md).
   ScheduledTaskDescriptor scheduled_task = 14;
+
+  // Typed issue-tracker contract metadata. Optional, and only meaningful on
+  // capabilities of type "issue_tracker.v1". An absent descriptor declares no
+  // optional issue-tracker features.
+  IssueTrackerDescriptor issue_tracker = 15;
 }
 
 // NotificationChannelDescriptor declares the kind of destination a

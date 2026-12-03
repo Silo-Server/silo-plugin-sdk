@@ -110,10 +110,42 @@ as "not supported". A network provider cannot fall back that way: without
 signed in until the session's absolute age limit, so `ServeManifestWithOptions`
 refuses to start a plugin that declares the `network` mode without it.
 
+`WatchSyncCustomListService` (v0.36.0) is declared by
+`WatchSyncProviderDescriptor.provides_custom_lists`, a plain `bool`, so absent
+and `false` both mean the plugin has no lists to offer. Hosts call the service
+only for a capability that sets the flag, and `ServeManifestWithOptions`
+refuses to start a plugin whose flag and server do not come together. A host
+built on an older SDK installs and starts a plugin that sets the flag, drops
+the field, and never calls the service, as long as it includes
+Silo-Server/silo-server#2502; an older host refuses to install such a plugin
+as a bare binary. Hosts read the flag from the capability metadata stored when
+the plugin was installed or updated, so it takes effect after the plugin is
+next updated on a host that reads it. A host on an SDK older than v0.13.1
+decodes that stored metadata strictly, so it could reject metadata a newer
+host stored with the flag; such a host must upgrade before plugins set it.
+
 `ConfigurationChecks` (v0.32.0) is declared by the manifest metadata key
 `"configuration_check": true`. Hosts call it only for plugins that declare the
 key, so a host that predates the service ignores the key, and a plugin built
 before it keeps the host's built-in probes.
+
+`EpisodeOrders` (v0.37.0) is declared by the `metadata_provider.v1` capability metadata
+key `"episode_orders": true`. Hosts call `ListEpisodeOrders`, and set
+`GetSeasonsRequest.ordering` and `GetEpisodesRequest.ordering`, only for
+capabilities that declare it: an older plugin ignores `ordering` and would
+answer with its default order. The key lives in the capability's free-form
+`metadata`, which `convert.CapabilityRecordsFromManifest` and
+`convert.DecodeCapability` have carried whole since v0.4.0, so a host that
+predates `EpisodeOrders` keeps it unchanged wherever it reads a manifest (a
+binary's, an archive's, the startup comparison and stored capabilities) and
+never acts on it. `ServeManifestWithOptions` refuses to start a
+plugin that declares the key without `WithEpisodeOrders`. `EpisodeOrder.kind`
+is an open vocabulary (`aired`, `dvd`, `absolute`, `digital`, `story_arc`,
+`production`, `tv`, `alternate`); hosts treat a kind they do not recognize
+like `alternate`. A plugin answers `NOT_FOUND` for an `ordering` it does not
+recognize, so a host can fall back to the default order when a provider drops
+an order. `EpisodeRecord.absolute_number`, `default_season_number` and
+`default_episode_number` are `optional` because season 0 holds specials.
 
 ## Presence-Sensitive Optional Fields
 
@@ -285,10 +317,10 @@ never stops idle plugins, it changes nothing.
 Manifest validation refuses a capability type its SDK doesn't know, and it
 refuses the whole plugin, not only that capability: an older host fails to
 install or load it with `plugin capability "<id>": unknown type "<type>"`.
-A plugin that declares a newer type, such as `notification_channel.v1`,
-therefore needs a host built on an SDK that knows it. Ship a new capability
-type in its own plugin rather than adding it to one that must keep working
-on older hosts.
+A plugin that declares a newer type, such as `notification_channel.v1` or
+`issue_tracker.v1`, therefore needs a host built on an SDK that knows it. Ship
+a new capability type in its own plugin rather than adding it to one that must
+keep working on older hosts.
 
 ### Watch-sync batch size
 
