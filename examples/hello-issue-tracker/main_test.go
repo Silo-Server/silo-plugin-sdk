@@ -275,3 +275,31 @@ func TestFullBoardRefusesComments(t *testing.T) {
 		t.Fatalf("SetIssueStatus on a full board = %v", err)
 	}
 }
+
+// A create still in flight for a filing FindIssue already answered
+// "not_found" for files nothing, so the host's next filing, under a new
+// reference, is the only copy.
+func TestSettledFilingRefFilesNothing(t *testing.T) {
+	ctx := context.Background()
+	tr := &tracker{store: &memoryStore{values: map[string][]byte{}}, now: time.Now}
+	conn := connection(t, map[string]any{"board": "main"})
+	issue := func(ref string) *pluginv1.TrackerIssue {
+		return &pluginv1.TrackerIssue{SiloIssueId: "1", FilingRef: ref, Ids: map[string]string{"tmdb": "1"}}
+	}
+	find, err := tr.FindIssue(ctx, &pluginv1.FindTrackerIssueRequest{Connection: conn, Issue: issue("ref-a")})
+	if err != nil || find.GetOutcome() != "not_found" {
+		t.Fatalf("FindIssue = %v, %v", find, err)
+	}
+	late, err := tr.CreateIssue(ctx, &pluginv1.CreateTrackerIssueRequest{Connection: conn, Issue: issue("ref-a")})
+	if err != nil || late.GetOutcome() != "retry" || !late.GetNothingFiled() {
+		t.Fatalf("late create = %v, %v; want retry with nothing filed", late, err)
+	}
+	next, err := tr.CreateIssue(ctx, &pluginv1.CreateTrackerIssueRequest{Connection: conn, Issue: issue("ref-b")})
+	if err != nil || next.GetOutcome() != "created" {
+		t.Fatalf("create under the new reference = %v, %v", next, err)
+	}
+	b, err := tr.readBoard(ctx, "main")
+	if err != nil || len(b.Issues) != 1 {
+		t.Fatalf("board holds %d issues, %v; want one", len(b.Issues), err)
+	}
+}

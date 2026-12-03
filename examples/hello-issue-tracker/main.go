@@ -45,6 +45,9 @@ const (
 	maxMessageRunes     = 2000
 	maxMessagePage      = 100
 	maxBoardBytes       = 240 << 10
+	// maxSettledRefs bounds the filing references the board remembers as
+	// settled; the oldest go first.
+	maxSettledRefs = 500
 )
 
 // errBoardFull means a write would take the board past maxBoardBytes.
@@ -130,6 +133,23 @@ type storedMessage struct {
 type board struct {
 	Next   int                     `json:"next"`
 	Issues map[string]*storedIssue `json:"issues"` // keyed by external id
+	// Settled are filing references FindIssue answered "not_found" for. The
+	// host never sends one again, so a create still in flight with one
+	// files nothing.
+	Settled []string `json:"settled,omitempty"`
+}
+
+// settle records ref as settled, keeping the newest maxSettledRefs, and
+// reports whether that changed the board.
+func (b *board) settle(ref string) bool {
+	if ref == "" || slices.Contains(b.Settled, ref) {
+		return false
+	}
+	b.Settled = append(b.Settled, ref)
+	if over := len(b.Settled) - maxSettledRefs; over > 0 {
+		b.Settled = slices.Delete(b.Settled, 0, over)
+	}
+	return true
 }
 
 func decodeBoard(value []byte, found bool) (*board, error) {
@@ -237,6 +257,13 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 		if err != nil {
 			return nil, err
 		}
+		// A create for a filing the board already told the host it doesn't
+		// hold arrived late: it files nothing.
+		if ref := issue.GetFilingRef(); ref != "" && slices.Contains(b.Settled, ref) {
+			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", NothingFiled: true,
+				Message: "This filing was already settled."}
+			return current, nil
+		}
 		// Idempotent on filing_ref: a repeated create finds the issue,
 		// whatever else the request says.
 		if id, stored := b.filed(issue); stored != nil {
@@ -278,8 +305,10 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 	return resp, nil
 }
 
-// FindIssue only reads: it answers whether the board holds the issue filed
-// for a Silo issue, and never files one.
+// FindIssue answers whether the board holds the issue filed for a Silo
+// issue, and never files one. Answering not_found also settles the filing
+// reference, in the same write, so a create for it still in flight can't
+// land afterwards.
 func (t *tracker) FindIssue(ctx context.Context, req *pluginv1.FindTrackerIssueRequest) (*pluginv1.FindTrackerIssueResponse, error) {
 	s := readSettings(req.GetConnection())
 	if len(s.fieldErrors) > 0 {
@@ -288,16 +317,34 @@ func (t *tracker) FindIssue(ctx context.Context, req *pluginv1.FindTrackerIssueR
 	if req.GetIssue().GetSiloIssueId() == "" {
 		return nil, errors.New("silo_issue_id is required")
 	}
-	b, err := t.readBoard(ctx, s.board)
+	var resp *pluginv1.FindTrackerIssueResponse
+	err := t.store.update(ctx, boardKey(s.board), func(current []byte, found bool) ([]byte, error) {
+		b, err := decodeBoard(current, found)
+		if err != nil {
+			return nil, err
+		}
+		if id, stored := b.filed(req.GetIssue()); stored != nil {
+			resp = &pluginv1.FindTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored)}
+			return current, nil
+		}
+		// The board is the tracker itself, so an issue it doesn't hold was
+		// never filed, and once the reference is settled it never will be.
+		resp = &pluginv1.FindTrackerIssueResponse{Outcome: "not_found"}
+		if !b.settle(req.GetIssue().GetFilingRef()) {
+			return current, nil
+		}
+		data, err := encodeBoard(b)
+		if errors.Is(err, errBoardFull) {
+			// Without the record, not_found wouldn't be safe to answer.
+			resp = &pluginv1.FindTrackerIssueResponse{Outcome: "retry", Message: "The board is full. Use another board."}
+			return current, nil
+		}
+		return data, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	// The board is the tracker itself, so an issue it doesn't hold was never
-	// filed: not_found is confirmed.
-	if id, stored := b.filed(req.GetIssue()); stored != nil {
-		return &pluginv1.FindTrackerIssueResponse{Outcome: "found", ExternalId: id, Status: t.status(stored)}, nil
-	}
-	return &pluginv1.FindTrackerIssueResponse{Outcome: "not_found"}, nil
+	return resp, nil
 }
 
 func (t *tracker) readBoard(ctx context.Context, name string) (*board, error) {
