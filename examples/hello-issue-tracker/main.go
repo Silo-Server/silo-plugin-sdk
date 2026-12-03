@@ -35,32 +35,33 @@ var manifestJSON []byte
 // version replaces the manifest version when set with -ldflags.
 var version string
 
-// A board is one instance-state value, which the host caps at 256 KiB. A
-// write that would take the board past maxBoardBytes is refused, so the board
-// fills up instead of becoming unwritable.
+// A board is one instance-state value, which the host caps at hostStateLimit.
+// New issues, messages and settled references may grow it to maxBoardBytes
+// and are refused past that, so the board fills up instead of becoming
+// unwritable. The rest is headroom for status changes, which can add a status
+// generation and a resolve time to every issue and are never refused for
+// space.
 const (
 	maxIssuesPerBoard   = 300
 	maxTitleRunes       = 80
 	maxMessagesPerIssue = 20
 	maxMessageRunes     = 2000
 	maxMessagePage      = 100
-	maxBoardBytes       = 240 << 10
-	// maxSettledRefs bounds the filing references the board remembers as
-	// settled; the oldest go first.
-	maxSettledRefs = 500
+	hostStateLimit      = 256 << 10
+	maxBoardBytes       = 224 << 10
 )
 
-// errBoardFull means a write would take the board past maxBoardBytes.
+// errBoardFull means a write would take the board past its limit.
 var errBoardFull = errors.New("the board is full")
 
-// encodeBoard encodes a board to store, or answers errBoardFull when it no
-// longer fits.
-func encodeBoard(b *board) ([]byte, error) {
+// encodeBoard encodes a board to store, or answers errBoardFull when it is
+// larger than limit.
+func encodeBoard(b *board, limit int) ([]byte, error) {
 	data, err := json.Marshal(b)
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > maxBoardBytes {
+	if len(data) > limit {
 		return nil, errBoardFull
 	}
 	return data, nil
@@ -135,20 +136,17 @@ type board struct {
 	Issues map[string]*storedIssue `json:"issues"` // keyed by external id
 	// Settled are filing references FindIssue answered "not_found" for. The
 	// host never sends one again, so a create still in flight with one
-	// files nothing.
+	// files nothing. None is ever dropped: a dropped one would let a late
+	// create land, so a board too full to add one answers "retry" instead.
 	Settled []string `json:"settled,omitempty"`
 }
 
-// settle records ref as settled, keeping the newest maxSettledRefs, and
-// reports whether that changed the board.
+// settle records ref as settled and reports whether that changed the board.
 func (b *board) settle(ref string) bool {
 	if ref == "" || slices.Contains(b.Settled, ref) {
 		return false
 	}
 	b.Settled = append(b.Settled, ref)
-	if over := len(b.Settled) - maxSettledRefs; over > 0 {
-		b.Settled = slices.Delete(b.Settled, 0, over)
-	}
 	return true
 }
 
@@ -291,7 +289,7 @@ func (t *tracker) CreateIssue(ctx context.Context, req *pluginv1.CreateTrackerIs
 			Category: issue.GetCategory(), Status: "open", CreatedAt: now, UpdatedAt: now,
 			ResolveAt: s.resolveAt(now),
 		}
-		data, err := encodeBoard(b)
+		data, err := encodeBoard(b, maxBoardBytes)
 		if errors.Is(err, errBoardFull) {
 			resp = &pluginv1.CreateTrackerIssueResponse{Outcome: "retry", Message: "The board is full. Use another board."}
 			return current, nil
@@ -333,7 +331,7 @@ func (t *tracker) FindIssue(ctx context.Context, req *pluginv1.FindTrackerIssueR
 		if !b.settle(req.GetIssue().GetFilingRef()) {
 			return current, nil
 		}
-		data, err := encodeBoard(b)
+		data, err := encodeBoard(b, maxBoardBytes)
 		if errors.Is(err, errBoardFull) {
 			// Without the record, not_found wouldn't be safe to answer.
 			resp = &pluginv1.FindTrackerIssueResponse{Outcome: "retry", Message: "The board is full. Use another board."}
@@ -387,23 +385,24 @@ func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIs
 	if status != "open" && status != "resolved" {
 		return nil, fmt.Errorf("unknown status %q", status)
 	}
-	outcome := "done"
+	var resp *pluginv1.SetTrackerIssueStatusResponse
 	err := t.store.update(ctx, boardKey(s.board), func(current []byte, found bool) ([]byte, error) {
-		outcome = "done"
+		resp = &pluginv1.SetTrackerIssueStatusResponse{Outcome: "done"}
 		b, err := decodeBoard(current, found)
 		if err != nil {
 			return nil, err
 		}
 		stored, ok := b.Issues[req.GetExternalId()]
 		if !ok {
-			outcome = "missing"
+			resp.Outcome = "missing"
 			return current, nil
 		}
 		// A change the board already took is a retry, and an older one
 		// landed late: either way the board's status stands, even when it
-		// resolved the issue on its own since.
+		// resolved the issue on its own since, and the answer says what it is.
 		if gen := req.GetGeneration(); gen > 0 {
 			if gen <= stored.StatusGeneration {
+				resp.Status = t.status(stored)
 				return current, nil
 			}
 			stored.StatusGeneration = gen
@@ -413,12 +412,17 @@ func (t *tracker) SetIssueStatus(ctx context.Context, req *pluginv1.SetTrackerIs
 		if status == "open" {
 			stored.ResolveAt = s.resolveAt(now)
 		}
-		return json.Marshal(b)
+		data, err := encodeBoard(b, hostStateLimit)
+		if errors.Is(err, errBoardFull) {
+			resp = &pluginv1.SetTrackerIssueStatusResponse{Outcome: "retry", Message: "The board is full. Use another board."}
+			return current, nil
+		}
+		return data, err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &pluginv1.SetTrackerIssueStatusResponse{Outcome: outcome}, nil
+	return resp, nil
 }
 
 // messages serves IssueTrackerMessages for the board, which declares
@@ -472,7 +476,7 @@ func (m *messages) PostMessage(ctx context.Context, req *pluginv1.PostTrackerMes
 				Body: "Thanks, the board got your note: " + truncate(msg.GetBody(), 60)})
 		}
 		stored.UpdatedAt = now
-		data, err := encodeBoard(b)
+		data, err := encodeBoard(b, maxBoardBytes)
 		if errors.Is(err, errBoardFull) {
 			resp = &pluginv1.PostTrackerMessageResponse{Outcome: "rejected", Message: "The board is full, so it can't take this comment."}
 			return current, nil

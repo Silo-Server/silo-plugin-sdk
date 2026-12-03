@@ -303,3 +303,78 @@ func TestSettledFilingRefFilesNothing(t *testing.T) {
 		t.Fatalf("board holds %d issues, %v; want one", len(b.Issues), err)
 	}
 }
+
+// A board filled to its growth limit by a full set of issues and comments
+// still takes a status change for every issue after auto-resolve is turned
+// on, which adds a generation and a resolve time to each, and stays within
+// the host's limit.
+func TestFullBoardStillTakesStatusChanges(t *testing.T) {
+	ctx := context.Background()
+	store := &memoryStore{values: map[string][]byte{}}
+	tr := &tracker{store: store, now: time.Now}
+	msgs := &messages{t: tr}
+	conn := connection(t, map[string]any{"board": "main"})
+	autoResolve := connection(t, map[string]any{"board": "main", "auto_resolve_minutes": 60})
+	title := strings.Repeat("t", maxTitleRunes)
+	var ids []string
+	for i := range maxIssuesPerBoard {
+		created, err := tr.CreateIssue(ctx, &pluginv1.CreateTrackerIssueRequest{Connection: conn, Issue: &pluginv1.TrackerIssue{
+			SiloIssueId: strconv.Itoa(i), FilingRef: "ref-" + strconv.Itoa(i), Title: title, Ids: map[string]string{"tmdb": "1"},
+		}})
+		if err != nil || created.GetOutcome() != "created" {
+			t.Fatalf("create %d = %v, %v", i, created, err)
+		}
+		ids = append(ids, created.GetExternalId())
+	}
+	body := strings.Repeat("x", maxMessageRunes)
+	for n := 0; ; n++ {
+		resp, err := msgs.PostMessage(ctx, &pluginv1.PostTrackerMessageRequest{Connection: conn, ExternalId: ids[n%len(ids)],
+			Message: &pluginv1.TrackerMessage{SiloMessageId: "m" + strconv.Itoa(n), Body: body}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.GetOutcome() == "rejected" {
+			break
+		}
+	}
+	for _, id := range ids {
+		for gen, status := range []string{"resolved", "open"} {
+			resp, err := tr.SetIssueStatus(ctx, &pluginv1.SetTrackerIssueStatusRequest{Connection: autoResolve, ExternalId: id,
+				Status: status, Generation: int64(gen + 1)})
+			if err != nil || resp.GetOutcome() != "done" {
+				t.Fatalf("SetIssueStatus %s %s = %v, %v; want done on a full board", id, status, resp, err)
+			}
+		}
+	}
+	if n := len(store.values[boardKey("main")]); n > hostStateLimit {
+		t.Fatalf("board is %d bytes, over the host's %d", n, hostStateLimit)
+	}
+}
+
+// A retried status change the board ignores answers with the status the
+// board shows, here one it resolved on its own since.
+func TestIgnoredStatusChangeAnswersTheBoardStatus(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now()
+	tr := &tracker{store: &memoryStore{values: map[string][]byte{}}, now: func() time.Time { return now }}
+	conn := connection(t, map[string]any{"board": "main", "auto_resolve_minutes": 5})
+	created, err := tr.CreateIssue(ctx, &pluginv1.CreateTrackerIssueRequest{Connection: conn, Issue: &pluginv1.TrackerIssue{
+		SiloIssueId: "1", FilingRef: "ref-1", Ids: map[string]string{"tmdb": "1"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func() *pluginv1.SetTrackerIssueStatusResponse {
+		resp, err := tr.SetIssueStatus(ctx, &pluginv1.SetTrackerIssueStatusRequest{Connection: conn, ExternalId: created.GetExternalId(),
+			Status: "open", Generation: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	set()
+	now = now.Add(10 * time.Minute)
+	if resp := set(); resp.GetOutcome() != "done" || resp.GetStatus() != "resolved" {
+		t.Fatalf("retried change = %v; want done with the board's resolved status", resp)
+	}
+}
