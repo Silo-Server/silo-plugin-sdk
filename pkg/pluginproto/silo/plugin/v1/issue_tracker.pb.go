@@ -259,8 +259,10 @@ type TrackerIssue struct {
 	// filing_ref is the idempotency key for CreateIssue and FindIssue: an id
 	// unique to one filing attempt of one host, at most 64 characters. The host
 	// keeps one filing_ref for a filing attempt, retries included, and replaces
-	// it only after FindIssue answered "not_found", so a fence the tracker wrote
-	// for an old filing_ref never blocks a new filing of the same Silo issue. A
+	// it only after the tracker confirmed the attempt left no copy (FindIssue
+	// answered "not_found", or CreateIssue answered "unsupported_target"), so a
+	// fence the tracker wrote for an old filing_ref never blocks a new filing of
+	// the same Silo issue. A
 	// host may derive it rather than draw it at random, so an attempt restored
 	// from a backup carries the filing_ref it was first sent with. Empty from
 	// older hosts; fall back to silo_issue_id then.
