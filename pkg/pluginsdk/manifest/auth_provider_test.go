@@ -103,6 +103,50 @@ func TestConnectionTestMetadataIgnoredOnOtherCapabilities(t *testing.T) {
 	}
 }
 
+func TestGroupMembershipMetadata(t *testing.T) {
+	cases := []struct {
+		name     string
+		metadata string
+		want     bool
+	}{
+		{"absent", ``, false},
+		{"true", `, "metadata": {"group_membership": true}`, true},
+		{"false", `, "metadata": {"group_membership": false}`, false},
+		{"connection test only", `, "metadata": {"connection_test": true}`, false},
+	}
+	for _, tc := range cases {
+		raw := authManifest(`{"type": "auth_provider.v1", "id": "main", "auth_modes": ["oauth2"]` + tc.metadata + `}`)
+		m, err := manifest.Load(raw)
+		if err != nil {
+			t.Fatalf("%s: Load = %v", tc.name, err)
+		}
+		if got := manifest.AuthProviderReportsGroupMembership(m.GetCapabilities()[0]); got != tc.want {
+			t.Errorf("%s: AuthProviderReportsGroupMembership = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestLoadRejectsNonBooleanGroupMembership(t *testing.T) {
+	for _, value := range []string{`"true"`, `1`, `null`, `{}`} {
+		raw := authManifest(`{"type": "auth_provider.v1", "id": "main", "metadata": {"group_membership": ` + value + `}}`)
+		_, err := manifest.Load(raw)
+		if err == nil || !strings.Contains(err.Error(), `"group_membership" must be a boolean`) {
+			t.Errorf("group_membership %s: Load = %v, want boolean error", value, err)
+		}
+	}
+}
+
+func TestGroupMembershipMetadataIgnoredOnOtherCapabilities(t *testing.T) {
+	raw := authManifest(`{"type": "http_routes.v1", "id": "ui", "metadata": {"group_membership": "yes"}}`)
+	m, err := manifest.Load(raw)
+	if err != nil {
+		t.Fatalf("Load = %v, want nil", err)
+	}
+	if manifest.AuthProviderReportsGroupMembership(m.GetCapabilities()[0]) {
+		t.Fatal("non-auth capability reported group membership")
+	}
+}
+
 const networkAccessCapability = `{"type": "network_access_provider.v1", "id": "overlay",
 	"network_access_provider": {"provider": "tailscale", "display_name": "Tailscale"}}`
 

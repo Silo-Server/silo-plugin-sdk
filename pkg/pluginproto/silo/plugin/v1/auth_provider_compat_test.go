@@ -82,6 +82,34 @@ func TestAuthenticateResponseFromLegacyPluginLeavesNewFieldsUnset(t *testing.T) 
 		len(got.GetGroups()) != 0 || got.GetDenialDetail() != "" {
 		t.Fatalf("new string fields set on legacy response: %v", &got)
 	}
+	if got.GetGroupMembership() != nil {
+		t.Fatalf("group_membership = %v, want unset", got.GetGroupMembership())
+	}
+}
+
+// Hosts read an unset group_membership as "unknown" and a present, empty one
+// as "in no group". The empty message must survive the wire as present, or a
+// plugin's verified "no groups" would arrive as "unknown".
+func TestAuthenticateResponseEmptyGroupMembershipIsPresent(t *testing.T) {
+	for name, codec := range map[string]struct {
+		marshal   func(proto.Message) ([]byte, error)
+		unmarshal func([]byte, proto.Message) error
+	}{
+		"binary": {proto.Marshal, proto.Unmarshal},
+		"json":   {protojson.Marshal, protojson.Unmarshal},
+	} {
+		data, err := codec.marshal(&pluginv1.AuthenticateResponse{GroupMembership: &pluginv1.AuthGroupMembership{}})
+		if err != nil {
+			t.Fatalf("%s marshal: %v", name, err)
+		}
+		got := &pluginv1.AuthenticateResponse{}
+		if err := codec.unmarshal(data, got); err != nil {
+			t.Fatalf("%s unmarshal: %v", name, err)
+		}
+		if got.GetGroupMembership() == nil {
+			t.Fatalf("%s: empty group_membership decoded as unset", name)
+		}
+	}
 }
 
 func TestAuthenticateResponseEmailVerifiedPresence(t *testing.T) {
@@ -126,6 +154,13 @@ func TestAuthenticateResponseNewFieldsRoundTrip(t *testing.T) {
 		PictureUrl:      "https://id.example/ada.png",
 		ManagedRole:     pluginv1.AuthManagedRole_AUTH_MANAGED_ROLE_ADMIN,
 		RefreshState:    refresh,
+		GroupMembership: &pluginv1.AuthGroupMembership{
+			Groups: []*pluginv1.AuthGroup{
+				{Id: "cn=media,ou=groups,dc=example,dc=com", Name: "media"},
+				{Id: "cn=admins,ou=groups,dc=example,dc=com", Name: "admins"},
+			},
+			Source: "3f2a",
+		},
 	}
 	for name, codec := range map[string]struct {
 		marshal   func(proto.Message) ([]byte, error)

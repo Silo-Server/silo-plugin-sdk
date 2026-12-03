@@ -167,6 +167,17 @@ email for account matching.
 the host stored for the account; an explicitly empty Struct clears it. The
 same rule applies to `CheckAccountResponse.account.refresh_state`.
 
+`AuthenticateResponse.group_membership` (added in v0.39.0) is a message field
+because `repeated string groups` can't tell "in no group" from "groups not
+read". Unset means the membership is unknown for this answer, including from
+every plugin built before v0.39.0; a present message with no groups means the
+plugin verified the person is in none. Check presence before acting on it, and
+never fall back to `groups` for an access decision.
+`CheckAccountRequest.group_membership_required` is a plain `bool`: hosts built
+before v0.39.0 never send it, and plugins that predate it ignore it, so hosts
+should rely on it only for plugins whose capability declares
+`"group_membership": true`.
+
 Watch-sync rating fields (`WatchSyncEvent.rating` and
 `WatchSyncRemoteRatingState.rating`) are deliberately plain `int32`. Valid
 ratings run from 1 to 10, so zero never carries a rating and no presence check

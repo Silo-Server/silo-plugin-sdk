@@ -35,6 +35,14 @@ Silo accounts, account linking, sessions, roles, and the login UI.
   `manifest.AuthProviderSupportsConnectionTest`. `ServeManifestWithOptions`
   panics at start when it is `true` but no `AuthProviderChecks` server is
   registered.
+- `metadata.group_membership` must be a boolean when present. `true` promises
+  the rules under [Group membership](#group-membership): the plugin sets
+  `group_membership` only from a complete read and honors
+  `group_membership_required` in `CheckAccount`. Hosts read it with
+  `manifest.AuthProviderReportsGroupMembership` and base access decisions on
+  group membership only when it is `true`. `runtime.ServeManifestWithOptions`
+  panics at start when it is `true` but no `AuthProviderChecks` server is
+  registered.
 - `icon_url` suits only an absolute URL of an externally hosted image. The
   manifest is embedded at build time and the host requires the installed copy
   to match it, so it cannot contain the installation id a plugin-served asset
@@ -114,7 +122,7 @@ Fields added in v0.22.0, all optional:
 | `issuer` | Who asserted the subject, such as an OIDC `iss` or an LDAP URL. Informational. |
 | `username` | Preferred login name; the base for a new Silo username. |
 | `email_verified` | Whether the provider verified `email`. Unset means the provider did not say; `false` is a real answer. Pass the provider's value through as-is. |
-| `groups` | Group names after the plugin's normalization. |
+| `groups` | Group display names after the plugin's normalization. For display only; hosts make access decisions from `group_membership` (v0.39.0). |
 | `picture_url` | Absolute `http` or `https` URL of the account picture. |
 | `managed_role` | `USER` or `ADMIN` when the plugin's group rules decide the Silo role. `UNSPECIFIED` leaves the role to the host. |
 | `refresh_state` | Opaque state for later `CheckAccount` calls, such as a refresh token. The host stores it encrypted and sends it back unchanged. Unset keeps the stored state; an empty Struct clears it. |
@@ -122,6 +130,47 @@ Fields added in v0.22.0, all optional:
 
 The `claims` Struct remains for provider-specific data. The host does not read
 it.
+
+### Group membership
+
+`group_membership` (v0.39.0) carries the person's complete group membership
+for this answer. A host can act on it, for example to put the account in the
+access group an operator mapped to one of the person's groups, so it has
+stricter rules than `groups`:
+
+- **Unset means unknown.** Leave it unset whenever the plugin could not
+  establish the complete membership this time: the groups claim was absent,
+  malformed, or replaced by an overage reference (Entra's `_claim_names`); the
+  service account could not see group data; a directory search failed; or a
+  group could not be given a stable id. Don't drop the one group you couldn't
+  read and send the rest: a host may grant by the first matching group, so a
+  partial list can grant the wrong thing.
+- **Empty means none.** Set it with no groups only when the plugin verified
+  that it can see group data and the person is in no group. For an LDAP
+  directory, an empty result alone doesn't show that: run a visibility check
+  first.
+- **`id`** is the group's stable identifier, unique within the source and
+  required. Hosts compare ids byte for byte, so normalize only where the
+  provider guarantees two forms name the same group, such as an LDAP DN whose
+  naming attributes the directory compares without case (`cn`, `ou`, `dc`).
+  Send an OIDC claim value exactly as the provider sent it, and for a group
+  sent as an object use its id field, not its label. Don't use a name that can repeat across
+  containers, such as a bare LDAP `cn`, unless the directory guarantees unique
+  group names.
+- **`name`** is what an operator reads, such as a `cn` or the last segment of
+  a path. It may repeat across groups. Empty means use `id`.
+- **`source`** fingerprints where the membership was read, such as a hash of
+  the OIDC issuer, client ID and groups claim path, or of the LDAP group source, base DN
+  and filter. Change it when the operator points the plugin at a different
+  group namespace, and never for anything else, such as a failover server, a
+  TLS setting, or the order of configured URLs. Hosts compare it for equality
+  to tell that ids from two sources can't be compared, and may suspend
+  group-based decisions until an operator confirms the change.
+
+Send `group_membership` from `Authenticate`, `ExchangeCode`, and `CheckAccount`
+alike, and keep sending `groups` for hosts that only display names. Declare
+`"group_membership": true` in the capability metadata once the plugin follows
+these rules.
 
 ### Denials
 
@@ -237,7 +286,14 @@ messages.
 The host calls `CheckAccount` to re-check an account that signed in through
 the plugin, without the person present.
 `CheckAccountRequest` carries `external_subject` and the latest
-`refresh_state`. Answer with a `status`:
+`refresh_state`. When it also sets `group_membership_required` (v0.39.0), the
+host bases access decisions on the account's groups: answer `ACTIVE` only
+with a `group_membership` in `account`. If you can't establish the complete
+membership, answer `UNAVAILABLE` when the cause is transient, such as a failed
+directory search, and `UNSUPPORTED` otherwise, such as a refresh that returned
+no groups claim. An `ACTIVE` without membership would keep the person's
+sessions sliding while the host can't confirm their groups. Answer with a
+`status`:
 
 | Status | Meaning |
 |---|---|
