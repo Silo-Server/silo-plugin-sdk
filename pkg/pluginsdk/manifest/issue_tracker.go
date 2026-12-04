@@ -21,7 +21,23 @@ func validateIssueTrackerCapability(descriptor *pluginv1.CapabilityDescriptor) e
 	if !watchSyncSlugPattern.MatchString(descriptor.GetId()) {
 		return fmt.Errorf("plugin capability %q: issue tracker capability id must be a path-safe lowercase slug", descriptor.GetId())
 	}
+	seen := make(map[string]struct{})
+	for _, category := range descriptor.GetIssueTracker().GetCategories() {
+		if _, ok := issueCategories[category]; !ok {
+			return fmt.Errorf("plugin capability %q: unknown issue category %q", descriptor.GetId(), category)
+		}
+		if _, dup := seen[category]; dup {
+			return fmt.Errorf("plugin capability %q: duplicate issue category %q", descriptor.GetId(), category)
+		}
+		seen[category] = struct{}{}
+	}
 	return nil
+}
+
+// issueCategories are the TrackerIssue.category values a tracker may list in
+// IssueTrackerDescriptor.categories.
+var issueCategories = map[string]struct{}{
+	"video": {}, "audio": {}, "subtitles": {}, "metadata": {}, "version": {}, "other": {},
 }
 
 // validateIssueTrackerIDs refuses two issue_tracker.v1 capabilities with one

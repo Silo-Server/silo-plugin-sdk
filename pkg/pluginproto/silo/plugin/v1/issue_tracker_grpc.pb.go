@@ -38,16 +38,19 @@ const (
 // plugin files the issue in the outside tracker, reads its status back, and
 // changes its status there when an admin acts in Silo.
 //
-// Only status is mirrored. Comments stay in Silo.
+// Status is mirrored both ways. A tracker that declares
+// IssueTrackerDescriptor.relays_messages also serves IssueTrackerMessages,
+// which exchanges comments.
 //
 // Connections are passed on every call; the plugin stores no credentials. One
 // server answers for every issue_tracker.v1 capability in the manifest, and
 // each request names its capability_id. See docs/issue-tracker.md.
 type IssueTrackerClient interface {
 	// CreateIssue files an issue, or finds the one already filed for the same
-	// Silo issue. It must be idempotent on TrackerIssue.silo_issue_id: when the
-	// tracker already holds an issue filed for that id, return it with outcome
-	// "found" instead of filing a second one.
+	// filing. It must be idempotent on TrackerIssue.filing_ref (silo_issue_id
+	// from a host that sends none): when the tracker already holds an issue
+	// filed for it, return it with outcome "found" instead of filing a second
+	// one.
 	CreateIssue(ctx context.Context, in *CreateTrackerIssueRequest, opts ...grpc.CallOption) (*CreateTrackerIssueResponse, error)
 	// FindIssue looks up the issue filed earlier for a Silo issue and never
 	// files one. The host calls it to settle a CreateIssue whose answer it
@@ -145,16 +148,19 @@ func (c *issueTrackerClient) Validate(ctx context.Context, in *ValidateTrackerCo
 // plugin files the issue in the outside tracker, reads its status back, and
 // changes its status there when an admin acts in Silo.
 //
-// Only status is mirrored. Comments stay in Silo.
+// Status is mirrored both ways. A tracker that declares
+// IssueTrackerDescriptor.relays_messages also serves IssueTrackerMessages,
+// which exchanges comments.
 //
 // Connections are passed on every call; the plugin stores no credentials. One
 // server answers for every issue_tracker.v1 capability in the manifest, and
 // each request names its capability_id. See docs/issue-tracker.md.
 type IssueTrackerServer interface {
 	// CreateIssue files an issue, or finds the one already filed for the same
-	// Silo issue. It must be idempotent on TrackerIssue.silo_issue_id: when the
-	// tracker already holds an issue filed for that id, return it with outcome
-	// "found" instead of filing a second one.
+	// filing. It must be idempotent on TrackerIssue.filing_ref (silo_issue_id
+	// from a host that sends none): when the tracker already holds an issue
+	// filed for it, return it with outcome "found" instead of filing a second
+	// one.
 	CreateIssue(context.Context, *CreateTrackerIssueRequest) (*CreateTrackerIssueResponse, error)
 	// FindIssue looks up the issue filed earlier for a Silo issue and never
 	// files one. The host calls it to settle a CreateIssue whose answer it
@@ -356,6 +362,166 @@ var IssueTracker_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Validate",
 			Handler:    _IssueTracker_Validate_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "silo/plugin/v1/issue_tracker.proto",
+}
+
+const (
+	IssueTrackerMessages_PostMessage_FullMethodName = "/silo.plugin.v1.IssueTrackerMessages/PostMessage"
+	IssueTrackerMessages_GetMessages_FullMethodName = "/silo.plugin.v1.IssueTrackerMessages/GetMessages"
+)
+
+// IssueTrackerMessagesClient is the client API for IssueTrackerMessages service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// IssueTrackerMessages exchanges comments with a tracker that declares
+// IssueTrackerDescriptor.relays_messages: the host posts the comments
+// administrators chose to share, and reads the tracker's messages back onto
+// the Silo issue. It is a service of its own, beside IssueTracker, so
+// plugins built before it keep compiling; the host calls it only for a
+// capability that sets the flag. One server answers for every such
+// capability in the manifest, and each request names its capability_id.
+type IssueTrackerMessagesClient interface {
+	// PostMessage adds a Silo comment to an issue the host filed earlier. It
+	// must be idempotent on TrackerMessage.silo_message_id.
+	PostMessage(ctx context.Context, in *PostTrackerMessageRequest, opts ...grpc.CallOption) (*PostTrackerMessageResponse, error)
+	// GetMessages reads the tracker's messages on an issue after a cursor.
+	GetMessages(ctx context.Context, in *GetTrackerMessagesRequest, opts ...grpc.CallOption) (*GetTrackerMessagesResponse, error)
+}
+
+type issueTrackerMessagesClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewIssueTrackerMessagesClient(cc grpc.ClientConnInterface) IssueTrackerMessagesClient {
+	return &issueTrackerMessagesClient{cc}
+}
+
+func (c *issueTrackerMessagesClient) PostMessage(ctx context.Context, in *PostTrackerMessageRequest, opts ...grpc.CallOption) (*PostTrackerMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PostTrackerMessageResponse)
+	err := c.cc.Invoke(ctx, IssueTrackerMessages_PostMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *issueTrackerMessagesClient) GetMessages(ctx context.Context, in *GetTrackerMessagesRequest, opts ...grpc.CallOption) (*GetTrackerMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTrackerMessagesResponse)
+	err := c.cc.Invoke(ctx, IssueTrackerMessages_GetMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// IssueTrackerMessagesServer is the server API for IssueTrackerMessages service.
+// All implementations should embed UnimplementedIssueTrackerMessagesServer
+// for forward compatibility.
+//
+// IssueTrackerMessages exchanges comments with a tracker that declares
+// IssueTrackerDescriptor.relays_messages: the host posts the comments
+// administrators chose to share, and reads the tracker's messages back onto
+// the Silo issue. It is a service of its own, beside IssueTracker, so
+// plugins built before it keep compiling; the host calls it only for a
+// capability that sets the flag. One server answers for every such
+// capability in the manifest, and each request names its capability_id.
+type IssueTrackerMessagesServer interface {
+	// PostMessage adds a Silo comment to an issue the host filed earlier. It
+	// must be idempotent on TrackerMessage.silo_message_id.
+	PostMessage(context.Context, *PostTrackerMessageRequest) (*PostTrackerMessageResponse, error)
+	// GetMessages reads the tracker's messages on an issue after a cursor.
+	GetMessages(context.Context, *GetTrackerMessagesRequest) (*GetTrackerMessagesResponse, error)
+}
+
+// UnimplementedIssueTrackerMessagesServer should be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedIssueTrackerMessagesServer struct{}
+
+func (UnimplementedIssueTrackerMessagesServer) PostMessage(context.Context, *PostTrackerMessageRequest) (*PostTrackerMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PostMessage not implemented")
+}
+func (UnimplementedIssueTrackerMessagesServer) GetMessages(context.Context, *GetTrackerMessagesRequest) (*GetTrackerMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessages not implemented")
+}
+func (UnimplementedIssueTrackerMessagesServer) testEmbeddedByValue() {}
+
+// UnsafeIssueTrackerMessagesServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to IssueTrackerMessagesServer will
+// result in compilation errors.
+type UnsafeIssueTrackerMessagesServer interface {
+	mustEmbedUnimplementedIssueTrackerMessagesServer()
+}
+
+func RegisterIssueTrackerMessagesServer(s grpc.ServiceRegistrar, srv IssueTrackerMessagesServer) {
+	// If the following call panics, it indicates UnimplementedIssueTrackerMessagesServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&IssueTrackerMessages_ServiceDesc, srv)
+}
+
+func _IssueTrackerMessages_PostMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PostTrackerMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IssueTrackerMessagesServer).PostMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IssueTrackerMessages_PostMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IssueTrackerMessagesServer).PostMessage(ctx, req.(*PostTrackerMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IssueTrackerMessages_GetMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTrackerMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IssueTrackerMessagesServer).GetMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IssueTrackerMessages_GetMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IssueTrackerMessagesServer).GetMessages(ctx, req.(*GetTrackerMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// IssueTrackerMessages_ServiceDesc is the grpc.ServiceDesc for IssueTrackerMessages service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var IssueTrackerMessages_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "silo.plugin.v1.IssueTrackerMessages",
+	HandlerType: (*IssueTrackerMessagesServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "PostMessage",
+			Handler:    _IssueTrackerMessages_PostMessage_Handler,
+		},
+		{
+			MethodName: "GetMessages",
+			Handler:    _IssueTrackerMessages_GetMessages_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

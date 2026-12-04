@@ -14,16 +14,19 @@ import "google/protobuf/timestamp.proto";
 // plugin files the issue in the outside tracker, reads its status back, and
 // changes its status there when an admin acts in Silo.
 //
-// Only status is mirrored. Comments stay in Silo.
+// Status is mirrored both ways. A tracker that declares
+// IssueTrackerDescriptor.relays_messages also serves IssueTrackerMessages,
+// which exchanges comments.
 //
 // Connections are passed on every call; the plugin stores no credentials. One
 // server answers for every issue_tracker.v1 capability in the manifest, and
 // each request names its capability_id. See docs/issue-tracker.md.
 service IssueTracker {
   // CreateIssue files an issue, or finds the one already filed for the same
-  // Silo issue. It must be idempotent on TrackerIssue.silo_issue_id: when the
-  // tracker already holds an issue filed for that id, return it with outcome
-  // "found" instead of filing a second one.
+  // filing. It must be idempotent on TrackerIssue.filing_ref (silo_issue_id
+  // from a host that sends none): when the tracker already holds an issue
+  // filed for it, return it with outcome "found" instead of filing a second
+  // one.
   rpc CreateIssue(CreateTrackerIssueRequest) returns (CreateTrackerIssueResponse);
   // FindIssue looks up the issue filed earlier for a Silo issue and never
   // files one. The host calls it to settle a CreateIssue whose answer it
@@ -40,6 +43,21 @@ service IssueTracker {
   // Validate checks a connection's settings before the host saves them,
   // without contacting the tracker.
   rpc Validate(ValidateTrackerConnectionRequest) returns (ValidateTrackerConnectionResponse);
+}
+
+// IssueTrackerMessages exchanges comments with a tracker that declares
+// IssueTrackerDescriptor.relays_messages: the host posts the comments
+// administrators chose to share, and reads the tracker's messages back onto
+// the Silo issue. It is a service of its own, beside IssueTracker, so
+// plugins built before it keep compiling; the host calls it only for a
+// capability that sets the flag. One server answers for every such
+// capability in the manifest, and each request names its capability_id.
+service IssueTrackerMessages {
+  // PostMessage adds a Silo comment to an issue the host filed earlier. It
+  // must be idempotent on TrackerMessage.silo_message_id.
+  rpc PostMessage(PostTrackerMessageRequest) returns (PostTrackerMessageResponse);
+  // GetMessages reads the tracker's messages on an issue after a cursor.
+  rpc GetMessages(GetTrackerMessagesRequest) returns (GetTrackerMessagesResponse);
 }
 
 // IssueTrackerDescriptor is typed issue_tracker.v1 contract metadata that the
@@ -60,6 +78,20 @@ message IssueTrackerDescriptor {
   // email addresses with this tracker, and only while it is on does
   // TrackerReporter.email carry one.
   bool matches_reporters_by_email = 3;
+  // categories lists the issue categories this tracker takes, from the
+  // TrackerIssue.category set. Empty takes every category. The host keeps an
+  // issue in any other category in Silo and never sends it.
+  repeated string categories = 4;
+  // relays_messages declares PostMessage and GetMessages. Only then does the
+  // host offer administrators the switches that share comments with the
+  // tracker and show its messages to reporters.
+  bool relays_messages = 5;
+  // reports_status_generations declares that GetIssues reports
+  // TrackerIssueState.status_generation for every issue it finds, 0 for one
+  // that took no status change from the host yet. The host then settles
+  // lost pushes by generation, and takes a status reported with a generation
+  // older than its last change as older than that change.
+  bool reports_status_generations = 6;
 }
 
 // TrackerConnection is one configured tracker the host passes on every call.
@@ -77,11 +109,12 @@ message TrackerConnection {
 
 // TrackerIssue is the issue the host asks the plugin to file.
 message TrackerIssue {
-  // silo_issue_id is the host's id for the issue, and the idempotency key for
-  // CreateIssue. message ends with the line "Silo issue <silo_issue_id>" (the
+  // silo_issue_id is the host's id for the issue. CreateIssue is idempotent
+  // on filing_ref, falling back to this id from a host that sends no
+  // filing_ref. message ends with the line "Silo issue <silo_issue_id>" (the
   // host removes any such line from the reporter's text), so a tracker that
   // stores the message can be searched for its last line; one that doesn't
-  // needs the id kept somewhere else it can search.
+  // needs the filing_ref kept somewhere else it can search.
   string silo_issue_id = 1;
   // target_kind is what the issue is about: "movie", "series", "season" or
   // "episode".
@@ -123,6 +156,58 @@ message TrackerIssue {
   string message = 14;
   TrackerReporter reporter = 15;
   google.protobuf.Timestamp created_at = 16;
+  // filing_ref is the idempotency key for CreateIssue and FindIssue: an id
+  // unique to one filing attempt of one host, at most 64 characters. The host
+  // keeps one filing_ref for a filing attempt, retries included, and replaces
+  // it only after the tracker confirmed the attempt left no copy (FindIssue
+  // answered "not_found", or CreateIssue answered "unsupported_target"), so a
+  // fence the tracker wrote for an old filing_ref never blocks a new filing of
+  // the same Silo issue. A
+  // host may derive it rather than draw it at random, so an attempt restored
+  // from a backup carries the filing_ref it was first sent with. Empty from
+  // older hosts; fall back to silo_issue_id then.
+  string filing_ref = 17;
+  // version describes the version the issue is about, for a tracker that
+  // routes by quality. Absent when the issue is about all versions.
+  // version_label stays the text to show.
+  TrackerVersion version = 18;
+  // filing_unconfirmed is true when the host sent a create with this
+  // filing_ref before and got no definite answer (the plugin didn't respond,
+  // or answered "retry" without nothing_filed), so the tracker may already
+  // hold the issue. A tracker whose create is idempotent on filing_ref can
+  // ignore it. One that isn't must not create again on its own: answer
+  // "found" if it can find the earlier copy, otherwise "held" with a
+  // message, and the host fails the issue for an administrator, whose Retry
+  // clears the flag.
+  bool filing_unconfirmed = 19;
+}
+
+// TrackerVersion is what the host knows about one version (file). Each field
+// is empty or zero when unknown.
+message TrackerVersion {
+  // resolution is the resolution class: "4320p", "2160p", "1080p", "720p"
+  // or "480p".
+  string resolution = 1;
+  int32 width = 2;
+  int32 height = 3;
+  // dynamic_range is "sdr", "hdr10", "hdr10_plus", "hlg" or "dolby_vision".
+  string dynamic_range = 4;
+  // video_codec is the codec name, such as "hevc" or "h264".
+  string video_codec = 5;
+  // edition is the edition label, such as "Director's Cut".
+  string edition = 6;
+  // library_id and library_name name the library the file is in, so a
+  // plugin can route by library (an administrator's mapping of libraries to
+  // the tracker's own groups, say). Meant for the plugin's own decisions:
+  // send a library's name to a tracker only when the administrator chose to.
+  string library_id = 7;
+  string library_name = 8;
+  // library_root is the library folder (one of the library's configured
+  // paths, as the administrator entered it) that holds the file, for a
+  // library whose folders map to different groups in the tracker. Empty when
+  // the host doesn't know it. A server path: use it for the plugin's own
+  // decisions and never send it to the tracker.
+  string library_root = 9;
 }
 
 // TrackerReporter is the person whose report the host files first.
@@ -145,12 +230,19 @@ message CreateTrackerIssueRequest {
 message CreateTrackerIssueResponse {
   // outcome is one of:
   //   "created"            filed now.
-  //   "found"              an issue filed for this silo_issue_id already
+  //   "found"              an issue filed for this filing_ref already
   //                        exists; external_id names it.
   //   "unsupported_target" this tracker cannot take this title (for example,
-  //                        Seerr has no media row for it). The host keeps the
-  //                        issue in Silo and may ask again later.
+  //                        Seerr has no media row for it) and filed nothing.
+  //                        The host keeps the issue in Silo and may ask again
+  //                        later, with a new filing_ref.
   //   "retry"              a temporary failure; the host tries again later.
+  //   "held"               the tracker can't take it now and the host must
+  //                        not send it again on its own, such as a create
+  //                        that may have filed already, or one the tracker
+  //                        refuses while another of its issues on the title
+  //                        is open. The host fails the issue at once, with
+  //                        the message, for an administrator's Retry.
   // An error returned from the RPC counts as "retry".
   string outcome = 1;
   // external_id is the tracker's id for the issue, set for "created" and
@@ -165,23 +257,37 @@ message CreateTrackerIssueResponse {
   // message explains "unsupported_target" or "retry" to an administrator.
   // Plain text, one sentence, no credentials.
   string message = 5;
+  // retry_after_seconds is how long the tracker asked the host to wait
+  // before trying again, for "retry".
+  int32 retry_after_seconds = 6;
+  // nothing_filed, with "retry" or "held", says the tracker certainly holds
+  // nothing from this attempt (it refused the request, or the request never
+  // reached it), so the next create is not unconfirmed. Leave it false when
+  // the request may have reached the tracker, such as a timeout. It never
+  // settles an earlier unconfirmed send: a create that arrived with
+  // filing_unconfirmed stays unconfirmed until an administrator's Retry.
+  bool nothing_filed = 7;
 }
 
 message FindTrackerIssueRequest {
   string capability_id = 1;
   TrackerConnection connection = 2;
   // issue is the issue as CreateIssue would send it. Find the one filed for
-  // issue.silo_issue_id; the rest says where to look.
+  // issue.filing_ref (issue.silo_issue_id when it is empty); the rest says
+  // where to look. A tracker that can't otherwise tell a create still in
+  // flight from none may record that this filing_ref is settled, so a late
+  // create with it files nothing: the host never sends that filing_ref
+  // again once FindIssue answered "not_found".
   TrackerIssue issue = 3;
 }
 
 message FindTrackerIssueResponse {
   // outcome is one of:
   //   "found"      external_id names the issue filed for this
-  //                silo_issue_id.
+  //                filing_ref.
   //   "not_found"  the tracker holds no such issue, including when it can't
   //                take this title at all, and no earlier CreateIssue for
-  //                this silo_issue_id can still file one (settle a create
+  //                this filing_ref can still file one (settle a create
   //                you are still working on first). Answer this only on
   //                positive evidence, never because a lookup failed: the
   //                host then forgets the earlier create.
@@ -196,6 +302,9 @@ message FindTrackerIssueResponse {
   // message explains "retry" to an administrator. Plain text, one sentence,
   // no credentials.
   string message = 5;
+  // retry_after_seconds is how long the tracker asked the host to wait
+  // before trying again, for "retry".
+  int32 retry_after_seconds = 6;
 }
 
 message GetTrackerIssuesRequest {
@@ -220,6 +329,18 @@ message TrackerIssueState {
   google.protobuf.Timestamp updated_at = 4;
   // message explains "error" to an administrator. Optional.
   string message = 5;
+  // status_generation is the newest SetTrackerIssueStatusRequest.generation
+  // the tracker accepted for the issue, no-ops included, for a tracker that
+  // declares IssueTrackerDescriptor.reports_status_generations (0 when it
+  // took none yet); ignored otherwise. With it the host tells a status change
+  // it made from one made in the tracker without guessing from timing.
+  int64 status_generation = 6;
+  // note is the tracker's current note on the issue for administrators, such
+  // as what an automated worker did and its own state ("Marked resolved:
+  // re-searched the release"). Plain text, at most 2,000 characters. The host
+  // adds it to the issue's administrator timeline when it changes; reporters
+  // never see it. Empty when there is nothing to say.
+  string note = 7;
 }
 
 message GetTrackerIssuesResponse {
@@ -235,14 +356,135 @@ message SetTrackerIssueStatusRequest {
   // status is "open" or "resolved". The host maps its own states to these:
   // a dismissed issue is "resolved" in the tracker.
   string status = 4;
+  // generation increases with every status change Silo makes to the issue.
+  // A tracker that can order operations applies only the newest, and reports
+  // it back as TrackerIssueState.status_generation.
+  int64 generation = 5;
+  // operation_id names this status change; retries of the same change reuse
+  // it.
+  string operation_id = 6;
 }
 
 message SetTrackerIssueStatusResponse {
-  // outcome is "done" when the tracker now has the requested status, or
-  // "missing" when the plugin has confirmed the issue no longer exists (the
-  // same evidence rule as TrackerIssueState.outcome). An error returned from
-  // the RPC means the host tries again later.
+  // outcome is one of:
+  //   "done"     the tracker now has the requested status, or has already
+  //              moved past this generation.
+  //   "missing"  the plugin has confirmed the issue no longer exists (the
+  //              same evidence rule as TrackerIssueState.outcome).
+  //   "retry"    a temporary refusal, such as a rate limit; the host tries
+  //              again after retry_after_seconds when set.
+  // An error returned from the RPC counts as "retry".
   string outcome = 1;
+  // message explains "retry" to an administrator. Plain text, one sentence,
+  // no credentials.
+  string message = 2;
+  // retry_after_seconds is how long the tracker asked the host to wait.
+  int32 retry_after_seconds = 3;
+  // status is the issue's status in the tracker after "done", "open" or
+  // "resolved", when it isn't the one requested: a tracker that keeps a
+  // finished issue as it is (an automated tracker's failed repair, say)
+  // answers "done" to a close and reports the status it kept. The host then
+  // takes that status as what the tracker shows, so reading it later is no
+  // change. A tracker that reports status generations still records this
+  // generation as taken. Empty means the requested status.
+  string status = 4;
+}
+
+// TrackerMessage is a Silo comment the host relays to the tracker.
+message TrackerMessage {
+  // silo_message_id is the host's id for this relayed comment, and the
+  // idempotency key for PostMessage.
+  string silo_message_id = 1;
+  // seq orders the issue's relayed comments, increasing. A message posted
+  // late after a retry belongs at its seq, not at the end.
+  int64 seq = 2;
+  // author_role is "reporter" or "admin".
+  string author_role = 3;
+  // author_display_name is the author's name on the Silo server.
+  string author_display_name = 4;
+  // body is plain text, at most 2000 characters.
+  string body = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message PostTrackerMessageRequest {
+  string capability_id = 1;
+  TrackerConnection connection = 2;
+  // external_id is the issue's id from an earlier CreateIssue answer.
+  string external_id = 3;
+  TrackerMessage message = 4;
+}
+
+message PostTrackerMessageResponse {
+  // outcome is one of:
+  //   "posted"    added now.
+  //   "found"     a message with this silo_message_id was already posted.
+  //   "missing"   the plugin has confirmed the issue no longer exists (the
+  //               same evidence rule as TrackerIssueState.outcome).
+  //   "rejected"  the tracker refuses this message for good, such as for its
+  //               length; the host stops sending it.
+  //   "retry"     a temporary failure; the host tries again later.
+  // An error returned from the RPC counts as "retry".
+  string outcome = 1;
+  // external_message_id is the tracker's id for the message, for "posted"
+  // and "found".
+  string external_message_id = 2;
+  // message explains "rejected" or "retry" to an administrator. Plain text,
+  // one sentence, no credentials.
+  string message = 3;
+  int32 retry_after_seconds = 4;
+}
+
+message GetTrackerMessagesRequest {
+  string capability_id = 1;
+  TrackerConnection connection = 2;
+  string external_id = 3;
+  // cursor is the next_cursor of the previous answer for this issue; empty
+  // reads from the oldest message.
+  string cursor = 4;
+  // limit is the most messages to return, at most 100.
+  int32 limit = 5;
+}
+
+// TrackerInboundMessage is one message the tracker holds on an issue.
+message TrackerInboundMessage {
+  // external_message_id is the tracker's id for the message; the host
+  // records each once.
+  string external_message_id = 1;
+  // body is plain text. The host cleans it and keeps at most 2000
+  // characters.
+  string body = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // author_label says who wrote it in the tracker, such as "worker"; shown
+  // to administrators only.
+  string author_label = 4;
+  // reporter_visible is true when the tracker wrote the message for the
+  // people who reported the issue, rather than for administrators.
+  bool reporter_visible = 5;
+  // silo_message_id is set when the message is one the host posted with
+  // PostMessage, so the host can skip its own comments.
+  string silo_message_id = 6;
+}
+
+message GetTrackerMessagesResponse {
+  // outcome is one of:
+  //   "ok"              messages holds the next page, oldest first.
+  //   "missing"         the plugin has confirmed the issue no longer exists.
+  //   "cursor_expired"  the tracker no longer has messages that far back;
+  //                     read again from resume_cursor.
+  //   "retry"           a temporary failure; the host tries again later.
+  // An error returned from the RPC counts as "retry".
+  string outcome = 1;
+  repeated TrackerInboundMessage messages = 2;
+  // next_cursor reads the messages after this page. When there are no more,
+  // it is the cursor to use next time.
+  string next_cursor = 3;
+  // resume_cursor is set with "cursor_expired".
+  string resume_cursor = 4;
+  // message explains "retry" to an administrator. Plain text, one sentence,
+  // no credentials.
+  string message = 5;
+  int32 retry_after_seconds = 6;
 }
 
 message TestTrackerConnectionRequest {

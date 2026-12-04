@@ -42,8 +42,22 @@ type IssueTrackerDescriptor struct {
 	// email addresses with this tracker, and only while it is on does
 	// TrackerReporter.email carry one.
 	MatchesReportersByEmail bool `protobuf:"varint,3,opt,name=matches_reporters_by_email,json=matchesReportersByEmail,proto3" json:"matches_reporters_by_email,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// categories lists the issue categories this tracker takes, from the
+	// TrackerIssue.category set. Empty takes every category. The host keeps an
+	// issue in any other category in Silo and never sends it.
+	Categories []string `protobuf:"bytes,4,rep,name=categories,proto3" json:"categories,omitempty"`
+	// relays_messages declares PostMessage and GetMessages. Only then does the
+	// host offer administrators the switches that share comments with the
+	// tracker and show its messages to reporters.
+	RelaysMessages bool `protobuf:"varint,5,opt,name=relays_messages,json=relaysMessages,proto3" json:"relays_messages,omitempty"`
+	// reports_status_generations declares that GetIssues reports
+	// TrackerIssueState.status_generation for every issue it finds, 0 for one
+	// that took no status change from the host yet. The host then settles
+	// lost pushes by generation, and takes a status reported with a generation
+	// older than its last change as older than that change.
+	ReportsStatusGenerations bool `protobuf:"varint,6,opt,name=reports_status_generations,json=reportsStatusGenerations,proto3" json:"reports_status_generations,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *IssueTrackerDescriptor) Reset() {
@@ -93,6 +107,27 @@ func (x *IssueTrackerDescriptor) GetBaseUrlOptional() bool {
 func (x *IssueTrackerDescriptor) GetMatchesReportersByEmail() bool {
 	if x != nil {
 		return x.MatchesReportersByEmail
+	}
+	return false
+}
+
+func (x *IssueTrackerDescriptor) GetCategories() []string {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
+}
+
+func (x *IssueTrackerDescriptor) GetRelaysMessages() bool {
+	if x != nil {
+		return x.RelaysMessages
+	}
+	return false
+}
+
+func (x *IssueTrackerDescriptor) GetReportsStatusGenerations() bool {
+	if x != nil {
+		return x.ReportsStatusGenerations
 	}
 	return false
 }
@@ -174,11 +209,12 @@ func (x *TrackerConnection) GetConfig() *structpb.Struct {
 // TrackerIssue is the issue the host asks the plugin to file.
 type TrackerIssue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// silo_issue_id is the host's id for the issue, and the idempotency key for
-	// CreateIssue. message ends with the line "Silo issue <silo_issue_id>" (the
+	// silo_issue_id is the host's id for the issue. CreateIssue is idempotent
+	// on filing_ref, falling back to this id from a host that sends no
+	// filing_ref. message ends with the line "Silo issue <silo_issue_id>" (the
 	// host removes any such line from the reporter's text), so a tracker that
 	// stores the message can be searched for its last line; one that doesn't
-	// needs the id kept somewhere else it can search.
+	// needs the filing_ref kept somewhere else it can search.
 	SiloIssueId string `protobuf:"bytes,1,opt,name=silo_issue_id,json=siloIssueId,proto3" json:"silo_issue_id,omitempty"`
 	// target_kind is what the issue is about: "movie", "series", "season" or
 	// "episode".
@@ -217,11 +253,35 @@ type TrackerIssue struct {
 	// description, where in playback the issue is, the version, and a short
 	// technical line, ending with the line "Silo issue <silo_issue_id>". Post it
 	// as the issue's text; it already names the reporter and the target.
-	Message       string                 `protobuf:"bytes,14,opt,name=message,proto3" json:"message,omitempty"`
-	Reporter      *TrackerReporter       `protobuf:"bytes,15,opt,name=reporter,proto3" json:"reporter,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Message   string                 `protobuf:"bytes,14,opt,name=message,proto3" json:"message,omitempty"`
+	Reporter  *TrackerReporter       `protobuf:"bytes,15,opt,name=reporter,proto3" json:"reporter,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// filing_ref is the idempotency key for CreateIssue and FindIssue: an id
+	// unique to one filing attempt of one host, at most 64 characters. The host
+	// keeps one filing_ref for a filing attempt, retries included, and replaces
+	// it only after the tracker confirmed the attempt left no copy (FindIssue
+	// answered "not_found", or CreateIssue answered "unsupported_target"), so a
+	// fence the tracker wrote for an old filing_ref never blocks a new filing of
+	// the same Silo issue. A
+	// host may derive it rather than draw it at random, so an attempt restored
+	// from a backup carries the filing_ref it was first sent with. Empty from
+	// older hosts; fall back to silo_issue_id then.
+	FilingRef string `protobuf:"bytes,17,opt,name=filing_ref,json=filingRef,proto3" json:"filing_ref,omitempty"`
+	// version describes the version the issue is about, for a tracker that
+	// routes by quality. Absent when the issue is about all versions.
+	// version_label stays the text to show.
+	Version *TrackerVersion `protobuf:"bytes,18,opt,name=version,proto3" json:"version,omitempty"`
+	// filing_unconfirmed is true when the host sent a create with this
+	// filing_ref before and got no definite answer (the plugin didn't respond,
+	// or answered "retry" without nothing_filed), so the tracker may already
+	// hold the issue. A tracker whose create is idempotent on filing_ref can
+	// ignore it. One that isn't must not create again on its own: answer
+	// "found" if it can find the earlier copy, otherwise "held" with a
+	// message, and the host fails the issue for an administrator, whose Retry
+	// clears the flag.
+	FilingUnconfirmed bool `protobuf:"varint,19,opt,name=filing_unconfirmed,json=filingUnconfirmed,proto3" json:"filing_unconfirmed,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *TrackerIssue) Reset() {
@@ -366,6 +426,151 @@ func (x *TrackerIssue) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *TrackerIssue) GetFilingRef() string {
+	if x != nil {
+		return x.FilingRef
+	}
+	return ""
+}
+
+func (x *TrackerIssue) GetVersion() *TrackerVersion {
+	if x != nil {
+		return x.Version
+	}
+	return nil
+}
+
+func (x *TrackerIssue) GetFilingUnconfirmed() bool {
+	if x != nil {
+		return x.FilingUnconfirmed
+	}
+	return false
+}
+
+// TrackerVersion is what the host knows about one version (file). Each field
+// is empty or zero when unknown.
+type TrackerVersion struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// resolution is the resolution class: "4320p", "2160p", "1080p", "720p"
+	// or "480p".
+	Resolution string `protobuf:"bytes,1,opt,name=resolution,proto3" json:"resolution,omitempty"`
+	Width      int32  `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height     int32  `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	// dynamic_range is "sdr", "hdr10", "hdr10_plus", "hlg" or "dolby_vision".
+	DynamicRange string `protobuf:"bytes,4,opt,name=dynamic_range,json=dynamicRange,proto3" json:"dynamic_range,omitempty"`
+	// video_codec is the codec name, such as "hevc" or "h264".
+	VideoCodec string `protobuf:"bytes,5,opt,name=video_codec,json=videoCodec,proto3" json:"video_codec,omitempty"`
+	// edition is the edition label, such as "Director's Cut".
+	Edition string `protobuf:"bytes,6,opt,name=edition,proto3" json:"edition,omitempty"`
+	// library_id and library_name name the library the file is in, so a
+	// plugin can route by library (an administrator's mapping of libraries to
+	// the tracker's own groups, say). Meant for the plugin's own decisions:
+	// send a library's name to a tracker only when the administrator chose to.
+	LibraryId   string `protobuf:"bytes,7,opt,name=library_id,json=libraryId,proto3" json:"library_id,omitempty"`
+	LibraryName string `protobuf:"bytes,8,opt,name=library_name,json=libraryName,proto3" json:"library_name,omitempty"`
+	// library_root is the library folder (one of the library's configured
+	// paths, as the administrator entered it) that holds the file, for a
+	// library whose folders map to different groups in the tracker. Empty when
+	// the host doesn't know it. A server path: use it for the plugin's own
+	// decisions and never send it to the tracker.
+	LibraryRoot   string `protobuf:"bytes,9,opt,name=library_root,json=libraryRoot,proto3" json:"library_root,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrackerVersion) Reset() {
+	*x = TrackerVersion{}
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrackerVersion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrackerVersion) ProtoMessage() {}
+
+func (x *TrackerVersion) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrackerVersion.ProtoReflect.Descriptor instead.
+func (*TrackerVersion) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *TrackerVersion) GetResolution() string {
+	if x != nil {
+		return x.Resolution
+	}
+	return ""
+}
+
+func (x *TrackerVersion) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *TrackerVersion) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *TrackerVersion) GetDynamicRange() string {
+	if x != nil {
+		return x.DynamicRange
+	}
+	return ""
+}
+
+func (x *TrackerVersion) GetVideoCodec() string {
+	if x != nil {
+		return x.VideoCodec
+	}
+	return ""
+}
+
+func (x *TrackerVersion) GetEdition() string {
+	if x != nil {
+		return x.Edition
+	}
+	return ""
+}
+
+func (x *TrackerVersion) GetLibraryId() string {
+	if x != nil {
+		return x.LibraryId
+	}
+	return ""
+}
+
+func (x *TrackerVersion) GetLibraryName() string {
+	if x != nil {
+		return x.LibraryName
+	}
+	return ""
+}
+
+func (x *TrackerVersion) GetLibraryRoot() string {
+	if x != nil {
+		return x.LibraryRoot
+	}
+	return ""
+}
+
 // TrackerReporter is the person whose report the host files first.
 type TrackerReporter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -382,7 +587,7 @@ type TrackerReporter struct {
 
 func (x *TrackerReporter) Reset() {
 	*x = TrackerReporter{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[3]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -394,7 +599,7 @@ func (x *TrackerReporter) String() string {
 func (*TrackerReporter) ProtoMessage() {}
 
 func (x *TrackerReporter) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[3]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -407,7 +612,7 @@ func (x *TrackerReporter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackerReporter.ProtoReflect.Descriptor instead.
 func (*TrackerReporter) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{3}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TrackerReporter) GetDisplayName() string {
@@ -435,7 +640,7 @@ type CreateTrackerIssueRequest struct {
 
 func (x *CreateTrackerIssueRequest) Reset() {
 	*x = CreateTrackerIssueRequest{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[4]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -447,7 +652,7 @@ func (x *CreateTrackerIssueRequest) String() string {
 func (*CreateTrackerIssueRequest) ProtoMessage() {}
 
 func (x *CreateTrackerIssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[4]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -460,7 +665,7 @@ func (x *CreateTrackerIssueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTrackerIssueRequest.ProtoReflect.Descriptor instead.
 func (*CreateTrackerIssueRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{4}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateTrackerIssueRequest) GetCapabilityId() string {
@@ -489,12 +694,19 @@ type CreateTrackerIssueResponse struct {
 	// outcome is one of:
 	//
 	//	"created"            filed now.
-	//	"found"              an issue filed for this silo_issue_id already
+	//	"found"              an issue filed for this filing_ref already
 	//	                     exists; external_id names it.
 	//	"unsupported_target" this tracker cannot take this title (for example,
-	//	                     Seerr has no media row for it). The host keeps the
-	//	                     issue in Silo and may ask again later.
+	//	                     Seerr has no media row for it) and filed nothing.
+	//	                     The host keeps the issue in Silo and may ask again
+	//	                     later, with a new filing_ref.
 	//	"retry"              a temporary failure; the host tries again later.
+	//	"held"               the tracker can't take it now and the host must
+	//	                     not send it again on its own, such as a create
+	//	                     that may have filed already, or one the tracker
+	//	                     refuses while another of its issues on the title
+	//	                     is open. The host fails the issue at once, with
+	//	                     the message, for an administrator's Retry.
 	//
 	// An error returned from the RPC counts as "retry".
 	Outcome string `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
@@ -509,14 +721,24 @@ type CreateTrackerIssueResponse struct {
 	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
 	// message explains "unsupported_target" or "retry" to an administrator.
 	// Plain text, one sentence, no credentials.
-	Message       string `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	Message string `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	// retry_after_seconds is how long the tracker asked the host to wait
+	// before trying again, for "retry".
+	RetryAfterSeconds int32 `protobuf:"varint,6,opt,name=retry_after_seconds,json=retryAfterSeconds,proto3" json:"retry_after_seconds,omitempty"`
+	// nothing_filed, with "retry" or "held", says the tracker certainly holds
+	// nothing from this attempt (it refused the request, or the request never
+	// reached it), so the next create is not unconfirmed. Leave it false when
+	// the request may have reached the tracker, such as a timeout. It never
+	// settles an earlier unconfirmed send: a create that arrived with
+	// filing_unconfirmed stays unconfirmed until an administrator's Retry.
+	NothingFiled  bool `protobuf:"varint,7,opt,name=nothing_filed,json=nothingFiled,proto3" json:"nothing_filed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateTrackerIssueResponse) Reset() {
 	*x = CreateTrackerIssueResponse{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -528,7 +750,7 @@ func (x *CreateTrackerIssueResponse) String() string {
 func (*CreateTrackerIssueResponse) ProtoMessage() {}
 
 func (x *CreateTrackerIssueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -541,7 +763,7 @@ func (x *CreateTrackerIssueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTrackerIssueResponse.ProtoReflect.Descriptor instead.
 func (*CreateTrackerIssueResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{5}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateTrackerIssueResponse) GetOutcome() string {
@@ -579,12 +801,30 @@ func (x *CreateTrackerIssueResponse) GetMessage() string {
 	return ""
 }
 
+func (x *CreateTrackerIssueResponse) GetRetryAfterSeconds() int32 {
+	if x != nil {
+		return x.RetryAfterSeconds
+	}
+	return 0
+}
+
+func (x *CreateTrackerIssueResponse) GetNothingFiled() bool {
+	if x != nil {
+		return x.NothingFiled
+	}
+	return false
+}
+
 type FindTrackerIssueRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	CapabilityId string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
 	Connection   *TrackerConnection     `protobuf:"bytes,2,opt,name=connection,proto3" json:"connection,omitempty"`
 	// issue is the issue as CreateIssue would send it. Find the one filed for
-	// issue.silo_issue_id; the rest says where to look.
+	// issue.filing_ref (issue.silo_issue_id when it is empty); the rest says
+	// where to look. A tracker that can't otherwise tell a create still in
+	// flight from none may record that this filing_ref is settled, so a late
+	// create with it files nothing: the host never sends that filing_ref
+	// again once FindIssue answered "not_found".
 	Issue         *TrackerIssue `protobuf:"bytes,3,opt,name=issue,proto3" json:"issue,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -592,7 +832,7 @@ type FindTrackerIssueRequest struct {
 
 func (x *FindTrackerIssueRequest) Reset() {
 	*x = FindTrackerIssueRequest{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -604,7 +844,7 @@ func (x *FindTrackerIssueRequest) String() string {
 func (*FindTrackerIssueRequest) ProtoMessage() {}
 
 func (x *FindTrackerIssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -617,7 +857,7 @@ func (x *FindTrackerIssueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindTrackerIssueRequest.ProtoReflect.Descriptor instead.
 func (*FindTrackerIssueRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{6}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FindTrackerIssueRequest) GetCapabilityId() string {
@@ -646,10 +886,10 @@ type FindTrackerIssueResponse struct {
 	// outcome is one of:
 	//
 	//	"found"      external_id names the issue filed for this
-	//	             silo_issue_id.
+	//	             filing_ref.
 	//	"not_found"  the tracker holds no such issue, including when it can't
 	//	             take this title at all, and no earlier CreateIssue for
-	//	             this silo_issue_id can still file one (settle a create
+	//	             this filing_ref can still file one (settle a create
 	//	             you are still working on first). Answer this only on
 	//	             positive evidence, never because a lookup failed: the
 	//	             host then forgets the earlier create.
@@ -664,14 +904,17 @@ type FindTrackerIssueResponse struct {
 	Status      string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
 	// message explains "retry" to an administrator. Plain text, one sentence,
 	// no credentials.
-	Message       string `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Message string `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	// retry_after_seconds is how long the tracker asked the host to wait
+	// before trying again, for "retry".
+	RetryAfterSeconds int32 `protobuf:"varint,6,opt,name=retry_after_seconds,json=retryAfterSeconds,proto3" json:"retry_after_seconds,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *FindTrackerIssueResponse) Reset() {
 	*x = FindTrackerIssueResponse{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -683,7 +926,7 @@ func (x *FindTrackerIssueResponse) String() string {
 func (*FindTrackerIssueResponse) ProtoMessage() {}
 
 func (x *FindTrackerIssueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -696,7 +939,7 @@ func (x *FindTrackerIssueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindTrackerIssueResponse.ProtoReflect.Descriptor instead.
 func (*FindTrackerIssueResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{7}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *FindTrackerIssueResponse) GetOutcome() string {
@@ -734,6 +977,13 @@ func (x *FindTrackerIssueResponse) GetMessage() string {
 	return ""
 }
 
+func (x *FindTrackerIssueResponse) GetRetryAfterSeconds() int32 {
+	if x != nil {
+		return x.RetryAfterSeconds
+	}
+	return 0
+}
+
 type GetTrackerIssuesRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	CapabilityId string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
@@ -746,7 +996,7 @@ type GetTrackerIssuesRequest struct {
 
 func (x *GetTrackerIssuesRequest) Reset() {
 	*x = GetTrackerIssuesRequest{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -758,7 +1008,7 @@ func (x *GetTrackerIssuesRequest) String() string {
 func (*GetTrackerIssuesRequest) ProtoMessage() {}
 
 func (x *GetTrackerIssuesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -771,7 +1021,7 @@ func (x *GetTrackerIssuesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrackerIssuesRequest.ProtoReflect.Descriptor instead.
 func (*GetTrackerIssuesRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{8}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetTrackerIssuesRequest) GetCapabilityId() string {
@@ -811,14 +1061,26 @@ type TrackerIssueState struct {
 	// updated_at is when the tracker last changed the issue, when it says.
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// message explains "error" to an administrator. Optional.
-	Message       string `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	Message string `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	// status_generation is the newest SetTrackerIssueStatusRequest.generation
+	// the tracker accepted for the issue, no-ops included, for a tracker that
+	// declares IssueTrackerDescriptor.reports_status_generations (0 when it
+	// took none yet); ignored otherwise. With it the host tells a status change
+	// it made from one made in the tracker without guessing from timing.
+	StatusGeneration int64 `protobuf:"varint,6,opt,name=status_generation,json=statusGeneration,proto3" json:"status_generation,omitempty"`
+	// note is the tracker's current note on the issue for administrators, such
+	// as what an automated worker did and its own state ("Marked resolved:
+	// re-searched the release"). Plain text, at most 2,000 characters. The host
+	// adds it to the issue's administrator timeline when it changes; reporters
+	// never see it. Empty when there is nothing to say.
+	Note          string `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TrackerIssueState) Reset() {
 	*x = TrackerIssueState{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -830,7 +1092,7 @@ func (x *TrackerIssueState) String() string {
 func (*TrackerIssueState) ProtoMessage() {}
 
 func (x *TrackerIssueState) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -843,7 +1105,7 @@ func (x *TrackerIssueState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackerIssueState.ProtoReflect.Descriptor instead.
 func (*TrackerIssueState) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{9}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TrackerIssueState) GetExternalId() string {
@@ -881,6 +1143,20 @@ func (x *TrackerIssueState) GetMessage() string {
 	return ""
 }
 
+func (x *TrackerIssueState) GetStatusGeneration() int64 {
+	if x != nil {
+		return x.StatusGeneration
+	}
+	return 0
+}
+
+func (x *TrackerIssueState) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
 type GetTrackerIssuesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// states holds one entry per requested id, in any order. An id left out
@@ -892,7 +1168,7 @@ type GetTrackerIssuesResponse struct {
 
 func (x *GetTrackerIssuesResponse) Reset() {
 	*x = GetTrackerIssuesResponse{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -904,7 +1180,7 @@ func (x *GetTrackerIssuesResponse) String() string {
 func (*GetTrackerIssuesResponse) ProtoMessage() {}
 
 func (x *GetTrackerIssuesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -917,7 +1193,7 @@ func (x *GetTrackerIssuesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrackerIssuesResponse.ProtoReflect.Descriptor instead.
 func (*GetTrackerIssuesResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{10}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetTrackerIssuesResponse) GetStates() []*TrackerIssueState {
@@ -934,14 +1210,21 @@ type SetTrackerIssueStatusRequest struct {
 	ExternalId   string                 `protobuf:"bytes,3,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"`
 	// status is "open" or "resolved". The host maps its own states to these:
 	// a dismissed issue is "resolved" in the tracker.
-	Status        string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	// generation increases with every status change Silo makes to the issue.
+	// A tracker that can order operations applies only the newest, and reports
+	// it back as TrackerIssueState.status_generation.
+	Generation int64 `protobuf:"varint,5,opt,name=generation,proto3" json:"generation,omitempty"`
+	// operation_id names this status change; retries of the same change reuse
+	// it.
+	OperationId   string `protobuf:"bytes,6,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetTrackerIssueStatusRequest) Reset() {
 	*x = SetTrackerIssueStatusRequest{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -953,7 +1236,7 @@ func (x *SetTrackerIssueStatusRequest) String() string {
 func (*SetTrackerIssueStatusRequest) ProtoMessage() {}
 
 func (x *SetTrackerIssueStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -966,7 +1249,7 @@ func (x *SetTrackerIssueStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTrackerIssueStatusRequest.ProtoReflect.Descriptor instead.
 func (*SetTrackerIssueStatusRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{11}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetTrackerIssueStatusRequest) GetCapabilityId() string {
@@ -997,20 +1280,53 @@ func (x *SetTrackerIssueStatusRequest) GetStatus() string {
 	return ""
 }
 
+func (x *SetTrackerIssueStatusRequest) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *SetTrackerIssueStatusRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
 type SetTrackerIssueStatusResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// outcome is "done" when the tracker now has the requested status, or
-	// "missing" when the plugin has confirmed the issue no longer exists (the
-	// same evidence rule as TrackerIssueState.outcome). An error returned from
-	// the RPC means the host tries again later.
-	Outcome       string `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// outcome is one of:
+	//
+	//	"done"     the tracker now has the requested status, or has already
+	//	           moved past this generation.
+	//	"missing"  the plugin has confirmed the issue no longer exists (the
+	//	           same evidence rule as TrackerIssueState.outcome).
+	//	"retry"    a temporary refusal, such as a rate limit; the host tries
+	//	           again after retry_after_seconds when set.
+	//
+	// An error returned from the RPC counts as "retry".
+	Outcome string `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// message explains "retry" to an administrator. Plain text, one sentence,
+	// no credentials.
+	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// retry_after_seconds is how long the tracker asked the host to wait.
+	RetryAfterSeconds int32 `protobuf:"varint,3,opt,name=retry_after_seconds,json=retryAfterSeconds,proto3" json:"retry_after_seconds,omitempty"`
+	// status is the issue's status in the tracker after "done", "open" or
+	// "resolved", when it isn't the one requested: a tracker that keeps a
+	// finished issue as it is (an automated tracker's failed repair, say)
+	// answers "done" to a close and reports the status it kept. The host then
+	// takes that status as what the tracker shows, so reading it later is no
+	// change. A tracker that reports status generations still records this
+	// generation as taken. Empty means the requested status.
+	Status        string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetTrackerIssueStatusResponse) Reset() {
 	*x = SetTrackerIssueStatusResponse{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1022,7 +1338,7 @@ func (x *SetTrackerIssueStatusResponse) String() string {
 func (*SetTrackerIssueStatusResponse) ProtoMessage() {}
 
 func (x *SetTrackerIssueStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1035,7 +1351,7 @@ func (x *SetTrackerIssueStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTrackerIssueStatusResponse.ProtoReflect.Descriptor instead.
 func (*SetTrackerIssueStatusResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{12}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetTrackerIssueStatusResponse) GetOutcome() string {
@@ -1043,6 +1359,543 @@ func (x *SetTrackerIssueStatusResponse) GetOutcome() string {
 		return x.Outcome
 	}
 	return ""
+}
+
+func (x *SetTrackerIssueStatusResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *SetTrackerIssueStatusResponse) GetRetryAfterSeconds() int32 {
+	if x != nil {
+		return x.RetryAfterSeconds
+	}
+	return 0
+}
+
+func (x *SetTrackerIssueStatusResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+// TrackerMessage is a Silo comment the host relays to the tracker.
+type TrackerMessage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// silo_message_id is the host's id for this relayed comment, and the
+	// idempotency key for PostMessage.
+	SiloMessageId string `protobuf:"bytes,1,opt,name=silo_message_id,json=siloMessageId,proto3" json:"silo_message_id,omitempty"`
+	// seq orders the issue's relayed comments, increasing. A message posted
+	// late after a retry belongs at its seq, not at the end.
+	Seq int64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	// author_role is "reporter" or "admin".
+	AuthorRole string `protobuf:"bytes,3,opt,name=author_role,json=authorRole,proto3" json:"author_role,omitempty"`
+	// author_display_name is the author's name on the Silo server.
+	AuthorDisplayName string `protobuf:"bytes,4,opt,name=author_display_name,json=authorDisplayName,proto3" json:"author_display_name,omitempty"`
+	// body is plain text, at most 2000 characters.
+	Body          string                 `protobuf:"bytes,5,opt,name=body,proto3" json:"body,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrackerMessage) Reset() {
+	*x = TrackerMessage{}
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrackerMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrackerMessage) ProtoMessage() {}
+
+func (x *TrackerMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrackerMessage.ProtoReflect.Descriptor instead.
+func (*TrackerMessage) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *TrackerMessage) GetSiloMessageId() string {
+	if x != nil {
+		return x.SiloMessageId
+	}
+	return ""
+}
+
+func (x *TrackerMessage) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *TrackerMessage) GetAuthorRole() string {
+	if x != nil {
+		return x.AuthorRole
+	}
+	return ""
+}
+
+func (x *TrackerMessage) GetAuthorDisplayName() string {
+	if x != nil {
+		return x.AuthorDisplayName
+	}
+	return ""
+}
+
+func (x *TrackerMessage) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *TrackerMessage) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type PostTrackerMessageRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	CapabilityId string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
+	Connection   *TrackerConnection     `protobuf:"bytes,2,opt,name=connection,proto3" json:"connection,omitempty"`
+	// external_id is the issue's id from an earlier CreateIssue answer.
+	ExternalId    string          `protobuf:"bytes,3,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"`
+	Message       *TrackerMessage `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PostTrackerMessageRequest) Reset() {
+	*x = PostTrackerMessageRequest{}
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PostTrackerMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PostTrackerMessageRequest) ProtoMessage() {}
+
+func (x *PostTrackerMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PostTrackerMessageRequest.ProtoReflect.Descriptor instead.
+func (*PostTrackerMessageRequest) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PostTrackerMessageRequest) GetCapabilityId() string {
+	if x != nil {
+		return x.CapabilityId
+	}
+	return ""
+}
+
+func (x *PostTrackerMessageRequest) GetConnection() *TrackerConnection {
+	if x != nil {
+		return x.Connection
+	}
+	return nil
+}
+
+func (x *PostTrackerMessageRequest) GetExternalId() string {
+	if x != nil {
+		return x.ExternalId
+	}
+	return ""
+}
+
+func (x *PostTrackerMessageRequest) GetMessage() *TrackerMessage {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+type PostTrackerMessageResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// outcome is one of:
+	//
+	//	"posted"    added now.
+	//	"found"     a message with this silo_message_id was already posted.
+	//	"missing"   the plugin has confirmed the issue no longer exists (the
+	//	            same evidence rule as TrackerIssueState.outcome).
+	//	"rejected"  the tracker refuses this message for good, such as for its
+	//	            length; the host stops sending it.
+	//	"retry"     a temporary failure; the host tries again later.
+	//
+	// An error returned from the RPC counts as "retry".
+	Outcome string `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// external_message_id is the tracker's id for the message, for "posted"
+	// and "found".
+	ExternalMessageId string `protobuf:"bytes,2,opt,name=external_message_id,json=externalMessageId,proto3" json:"external_message_id,omitempty"`
+	// message explains "rejected" or "retry" to an administrator. Plain text,
+	// one sentence, no credentials.
+	Message           string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	RetryAfterSeconds int32  `protobuf:"varint,4,opt,name=retry_after_seconds,json=retryAfterSeconds,proto3" json:"retry_after_seconds,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *PostTrackerMessageResponse) Reset() {
+	*x = PostTrackerMessageResponse{}
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PostTrackerMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PostTrackerMessageResponse) ProtoMessage() {}
+
+func (x *PostTrackerMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PostTrackerMessageResponse.ProtoReflect.Descriptor instead.
+func (*PostTrackerMessageResponse) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PostTrackerMessageResponse) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *PostTrackerMessageResponse) GetExternalMessageId() string {
+	if x != nil {
+		return x.ExternalMessageId
+	}
+	return ""
+}
+
+func (x *PostTrackerMessageResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *PostTrackerMessageResponse) GetRetryAfterSeconds() int32 {
+	if x != nil {
+		return x.RetryAfterSeconds
+	}
+	return 0
+}
+
+type GetTrackerMessagesRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	CapabilityId string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
+	Connection   *TrackerConnection     `protobuf:"bytes,2,opt,name=connection,proto3" json:"connection,omitempty"`
+	ExternalId   string                 `protobuf:"bytes,3,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"`
+	// cursor is the next_cursor of the previous answer for this issue; empty
+	// reads from the oldest message.
+	Cursor string `protobuf:"bytes,4,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// limit is the most messages to return, at most 100.
+	Limit         int32 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTrackerMessagesRequest) Reset() {
+	*x = GetTrackerMessagesRequest{}
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTrackerMessagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTrackerMessagesRequest) ProtoMessage() {}
+
+func (x *GetTrackerMessagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTrackerMessagesRequest.ProtoReflect.Descriptor instead.
+func (*GetTrackerMessagesRequest) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetTrackerMessagesRequest) GetCapabilityId() string {
+	if x != nil {
+		return x.CapabilityId
+	}
+	return ""
+}
+
+func (x *GetTrackerMessagesRequest) GetConnection() *TrackerConnection {
+	if x != nil {
+		return x.Connection
+	}
+	return nil
+}
+
+func (x *GetTrackerMessagesRequest) GetExternalId() string {
+	if x != nil {
+		return x.ExternalId
+	}
+	return ""
+}
+
+func (x *GetTrackerMessagesRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *GetTrackerMessagesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+// TrackerInboundMessage is one message the tracker holds on an issue.
+type TrackerInboundMessage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// external_message_id is the tracker's id for the message; the host
+	// records each once.
+	ExternalMessageId string `protobuf:"bytes,1,opt,name=external_message_id,json=externalMessageId,proto3" json:"external_message_id,omitempty"`
+	// body is plain text. The host cleans it and keeps at most 2000
+	// characters.
+	Body      string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// author_label says who wrote it in the tracker, such as "worker"; shown
+	// to administrators only.
+	AuthorLabel string `protobuf:"bytes,4,opt,name=author_label,json=authorLabel,proto3" json:"author_label,omitempty"`
+	// reporter_visible is true when the tracker wrote the message for the
+	// people who reported the issue, rather than for administrators.
+	ReporterVisible bool `protobuf:"varint,5,opt,name=reporter_visible,json=reporterVisible,proto3" json:"reporter_visible,omitempty"`
+	// silo_message_id is set when the message is one the host posted with
+	// PostMessage, so the host can skip its own comments.
+	SiloMessageId string `protobuf:"bytes,6,opt,name=silo_message_id,json=siloMessageId,proto3" json:"silo_message_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrackerInboundMessage) Reset() {
+	*x = TrackerInboundMessage{}
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrackerInboundMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrackerInboundMessage) ProtoMessage() {}
+
+func (x *TrackerInboundMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrackerInboundMessage.ProtoReflect.Descriptor instead.
+func (*TrackerInboundMessage) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *TrackerInboundMessage) GetExternalMessageId() string {
+	if x != nil {
+		return x.ExternalMessageId
+	}
+	return ""
+}
+
+func (x *TrackerInboundMessage) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *TrackerInboundMessage) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *TrackerInboundMessage) GetAuthorLabel() string {
+	if x != nil {
+		return x.AuthorLabel
+	}
+	return ""
+}
+
+func (x *TrackerInboundMessage) GetReporterVisible() bool {
+	if x != nil {
+		return x.ReporterVisible
+	}
+	return false
+}
+
+func (x *TrackerInboundMessage) GetSiloMessageId() string {
+	if x != nil {
+		return x.SiloMessageId
+	}
+	return ""
+}
+
+type GetTrackerMessagesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// outcome is one of:
+	//
+	//	"ok"              messages holds the next page, oldest first.
+	//	"missing"         the plugin has confirmed the issue no longer exists.
+	//	"cursor_expired"  the tracker no longer has messages that far back;
+	//	                  read again from resume_cursor.
+	//	"retry"           a temporary failure; the host tries again later.
+	//
+	// An error returned from the RPC counts as "retry".
+	Outcome  string                   `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Messages []*TrackerInboundMessage `protobuf:"bytes,2,rep,name=messages,proto3" json:"messages,omitempty"`
+	// next_cursor reads the messages after this page. When there are no more,
+	// it is the cursor to use next time.
+	NextCursor string `protobuf:"bytes,3,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	// resume_cursor is set with "cursor_expired".
+	ResumeCursor string `protobuf:"bytes,4,opt,name=resume_cursor,json=resumeCursor,proto3" json:"resume_cursor,omitempty"`
+	// message explains "retry" to an administrator. Plain text, one sentence,
+	// no credentials.
+	Message           string `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	RetryAfterSeconds int32  `protobuf:"varint,6,opt,name=retry_after_seconds,json=retryAfterSeconds,proto3" json:"retry_after_seconds,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GetTrackerMessagesResponse) Reset() {
+	*x = GetTrackerMessagesResponse{}
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTrackerMessagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTrackerMessagesResponse) ProtoMessage() {}
+
+func (x *GetTrackerMessagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTrackerMessagesResponse.ProtoReflect.Descriptor instead.
+func (*GetTrackerMessagesResponse) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetTrackerMessagesResponse) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *GetTrackerMessagesResponse) GetMessages() []*TrackerInboundMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
+func (x *GetTrackerMessagesResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
+}
+
+func (x *GetTrackerMessagesResponse) GetResumeCursor() string {
+	if x != nil {
+		return x.ResumeCursor
+	}
+	return ""
+}
+
+func (x *GetTrackerMessagesResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *GetTrackerMessagesResponse) GetRetryAfterSeconds() int32 {
+	if x != nil {
+		return x.RetryAfterSeconds
+	}
+	return 0
 }
 
 type TestTrackerConnectionRequest struct {
@@ -1055,7 +1908,7 @@ type TestTrackerConnectionRequest struct {
 
 func (x *TestTrackerConnectionRequest) Reset() {
 	*x = TestTrackerConnectionRequest{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1067,7 +1920,7 @@ func (x *TestTrackerConnectionRequest) String() string {
 func (*TestTrackerConnectionRequest) ProtoMessage() {}
 
 func (x *TestTrackerConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1080,7 +1933,7 @@ func (x *TestTrackerConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestTrackerConnectionRequest.ProtoReflect.Descriptor instead.
 func (*TestTrackerConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{13}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *TestTrackerConnectionRequest) GetCapabilityId() string {
@@ -1108,7 +1961,7 @@ type TestTrackerConnectionResponse struct {
 
 func (x *TestTrackerConnectionResponse) Reset() {
 	*x = TestTrackerConnectionResponse{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[14]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1120,7 +1973,7 @@ func (x *TestTrackerConnectionResponse) String() string {
 func (*TestTrackerConnectionResponse) ProtoMessage() {}
 
 func (x *TestTrackerConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[14]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1133,7 +1986,7 @@ func (x *TestTrackerConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestTrackerConnectionResponse.ProtoReflect.Descriptor instead.
 func (*TestTrackerConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{14}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *TestTrackerConnectionResponse) GetOk() bool {
@@ -1160,7 +2013,7 @@ type ValidateTrackerConnectionRequest struct {
 
 func (x *ValidateTrackerConnectionRequest) Reset() {
 	*x = ValidateTrackerConnectionRequest{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[15]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1172,7 +2025,7 @@ func (x *ValidateTrackerConnectionRequest) String() string {
 func (*ValidateTrackerConnectionRequest) ProtoMessage() {}
 
 func (x *ValidateTrackerConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[15]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1185,7 +2038,7 @@ func (x *ValidateTrackerConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTrackerConnectionRequest.ProtoReflect.Descriptor instead.
 func (*ValidateTrackerConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{15}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ValidateTrackerConnectionRequest) GetCapabilityId() string {
@@ -1221,7 +2074,7 @@ type ValidateTrackerConnectionResponse struct {
 
 func (x *ValidateTrackerConnectionResponse) Reset() {
 	*x = ValidateTrackerConnectionResponse{}
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[16]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1233,7 +2086,7 @@ func (x *ValidateTrackerConnectionResponse) String() string {
 func (*ValidateTrackerConnectionResponse) ProtoMessage() {}
 
 func (x *ValidateTrackerConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[16]
+	mi := &file_silo_plugin_v1_issue_tracker_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1246,7 +2099,7 @@ func (x *ValidateTrackerConnectionResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ValidateTrackerConnectionResponse.ProtoReflect.Descriptor instead.
 func (*ValidateTrackerConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{16}
+	return file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ValidateTrackerConnectionResponse) GetFieldErrors() map[string]string {
@@ -1274,16 +2127,21 @@ var File_silo_plugin_v1_issue_tracker_proto protoreflect.FileDescriptor
 
 const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\n" +
-	"\"silo/plugin/v1/issue_tracker.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xab\x01\n" +
+	"\"silo/plugin/v1/issue_tracker.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb2\x02\n" +
 	"\x16IssueTrackerDescriptor\x12(\n" +
 	"\x10api_key_optional\x18\x01 \x01(\bR\x0eapiKeyOptional\x12*\n" +
 	"\x11base_url_optional\x18\x02 \x01(\bR\x0fbaseUrlOptional\x12;\n" +
-	"\x1amatches_reporters_by_email\x18\x03 \x01(\bR\x17matchesReportersByEmail\"\x88\x01\n" +
+	"\x1amatches_reporters_by_email\x18\x03 \x01(\bR\x17matchesReportersByEmail\x12\x1e\n" +
+	"\n" +
+	"categories\x18\x04 \x03(\tR\n" +
+	"categories\x12'\n" +
+	"\x0frelays_messages\x18\x05 \x01(\bR\x0erelaysMessages\x12<\n" +
+	"\x1areports_status_generations\x18\x06 \x01(\bR\x18reportsStatusGenerations\"\x88\x01\n" +
 	"\x11TrackerConnection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\x12\x17\n" +
 	"\aapi_key\x18\x03 \x01(\tR\x06apiKey\x12/\n" +
-	"\x06config\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x06config\"\xb7\x06\n" +
+	"\x06config\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x06config\"\xbf\a\n" +
 	"\fTrackerIssue\x12\"\n" +
 	"\rsilo_issue_id\x18\x01 \x01(\tR\vsiloIssueId\x12\x1f\n" +
 	"\vtarget_kind\x18\x02 \x01(\tR\n" +
@@ -1304,7 +2162,11 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\amessage\x18\x0e \x01(\tR\amessage\x12;\n" +
 	"\breporter\x18\x0f \x01(\v2\x1f.silo.plugin.v1.TrackerReporterR\breporter\x129\n" +
 	"\n" +
-	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x1a6\n" +
+	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"filing_ref\x18\x11 \x01(\tR\tfilingRef\x128\n" +
+	"\aversion\x18\x12 \x01(\v2\x1e.silo.plugin.v1.TrackerVersionR\aversion\x12-\n" +
+	"\x12filing_unconfirmed\x18\x13 \x01(\bR\x11filingUnconfirmed\x1a6\n" +
 	"\bIdsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a=\n" +
@@ -1312,7 +2174,21 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x10\n" +
 	"\x0e_season_numberB\x11\n" +
-	"\x0f_episode_number\"J\n" +
+	"\x0f_episode_number\"\xa3\x02\n" +
+	"\x0eTrackerVersion\x12\x1e\n" +
+	"\n" +
+	"resolution\x18\x01 \x01(\tR\n" +
+	"resolution\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\x05R\x06height\x12#\n" +
+	"\rdynamic_range\x18\x04 \x01(\tR\fdynamicRange\x12\x1f\n" +
+	"\vvideo_codec\x18\x05 \x01(\tR\n" +
+	"videoCodec\x12\x18\n" +
+	"\aedition\x18\x06 \x01(\tR\aedition\x12\x1d\n" +
+	"\n" +
+	"library_id\x18\a \x01(\tR\tlibraryId\x12!\n" +
+	"\flibrary_name\x18\b \x01(\tR\vlibraryName\x12!\n" +
+	"\flibrary_root\x18\t \x01(\tR\vlibraryRoot\"J\n" +
 	"\x0fTrackerReporter\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\"\xb7\x01\n" +
@@ -1321,33 +2197,36 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\n" +
 	"connection\x18\x02 \x01(\v2!.silo.plugin.v1.TrackerConnectionR\n" +
 	"connection\x122\n" +
-	"\x05issue\x18\x03 \x01(\v2\x1c.silo.plugin.v1.TrackerIssueR\x05issue\"\xac\x01\n" +
+	"\x05issue\x18\x03 \x01(\v2\x1c.silo.plugin.v1.TrackerIssueR\x05issue\"\x81\x02\n" +
 	"\x1aCreateTrackerIssueResponse\x12\x18\n" +
 	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x1f\n" +
 	"\vexternal_id\x18\x02 \x01(\tR\n" +
 	"externalId\x12!\n" +
 	"\fexternal_url\x18\x03 \x01(\tR\vexternalUrl\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12\x18\n" +
-	"\amessage\x18\x05 \x01(\tR\amessage\"\xb5\x01\n" +
+	"\amessage\x18\x05 \x01(\tR\amessage\x12.\n" +
+	"\x13retry_after_seconds\x18\x06 \x01(\x05R\x11retryAfterSeconds\x12#\n" +
+	"\rnothing_filed\x18\a \x01(\bR\fnothingFiled\"\xb5\x01\n" +
 	"\x17FindTrackerIssueRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12A\n" +
 	"\n" +
 	"connection\x18\x02 \x01(\v2!.silo.plugin.v1.TrackerConnectionR\n" +
 	"connection\x122\n" +
-	"\x05issue\x18\x03 \x01(\v2\x1c.silo.plugin.v1.TrackerIssueR\x05issue\"\xaa\x01\n" +
+	"\x05issue\x18\x03 \x01(\v2\x1c.silo.plugin.v1.TrackerIssueR\x05issue\"\xda\x01\n" +
 	"\x18FindTrackerIssueResponse\x12\x18\n" +
 	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x1f\n" +
 	"\vexternal_id\x18\x02 \x01(\tR\n" +
 	"externalId\x12!\n" +
 	"\fexternal_url\x18\x03 \x01(\tR\vexternalUrl\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12\x18\n" +
-	"\amessage\x18\x05 \x01(\tR\amessage\"\xa4\x01\n" +
+	"\amessage\x18\x05 \x01(\tR\amessage\x12.\n" +
+	"\x13retry_after_seconds\x18\x06 \x01(\x05R\x11retryAfterSeconds\"\xa4\x01\n" +
 	"\x17GetTrackerIssuesRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12A\n" +
 	"\n" +
 	"connection\x18\x02 \x01(\v2!.silo.plugin.v1.TrackerConnectionR\n" +
 	"connection\x12!\n" +
-	"\fexternal_ids\x18\x03 \x03(\tR\vexternalIds\"\xbb\x01\n" +
+	"\fexternal_ids\x18\x03 \x03(\tR\vexternalIds\"\xfc\x01\n" +
 	"\x11TrackerIssueState\x12\x1f\n" +
 	"\vexternal_id\x18\x01 \x01(\tR\n" +
 	"externalId\x12\x18\n" +
@@ -1355,9 +2234,11 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x129\n" +
 	"\n" +
 	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x18\n" +
-	"\amessage\x18\x05 \x01(\tR\amessage\"U\n" +
+	"\amessage\x18\x05 \x01(\tR\amessage\x12+\n" +
+	"\x11status_generation\x18\x06 \x01(\x03R\x10statusGeneration\x12\x12\n" +
+	"\x04note\x18\a \x01(\tR\x04note\"U\n" +
 	"\x18GetTrackerIssuesResponse\x129\n" +
-	"\x06states\x18\x01 \x03(\v2!.silo.plugin.v1.TrackerIssueStateR\x06states\"\xbf\x01\n" +
+	"\x06states\x18\x01 \x03(\v2!.silo.plugin.v1.TrackerIssueStateR\x06states\"\x82\x02\n" +
 	"\x1cSetTrackerIssueStatusRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12A\n" +
 	"\n" +
@@ -1365,9 +2246,63 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"connection\x12\x1f\n" +
 	"\vexternal_id\x18\x03 \x01(\tR\n" +
 	"externalId\x12\x16\n" +
-	"\x06status\x18\x04 \x01(\tR\x06status\"9\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x05 \x01(\x03R\n" +
+	"generation\x12!\n" +
+	"\foperation_id\x18\x06 \x01(\tR\voperationId\"\x9b\x01\n" +
 	"\x1dSetTrackerIssueStatusResponse\x12\x18\n" +
-	"\aoutcome\x18\x01 \x01(\tR\aoutcome\"\x86\x01\n" +
+	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12.\n" +
+	"\x13retry_after_seconds\x18\x03 \x01(\x05R\x11retryAfterSeconds\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\"\xea\x01\n" +
+	"\x0eTrackerMessage\x12&\n" +
+	"\x0fsilo_message_id\x18\x01 \x01(\tR\rsiloMessageId\x12\x10\n" +
+	"\x03seq\x18\x02 \x01(\x03R\x03seq\x12\x1f\n" +
+	"\vauthor_role\x18\x03 \x01(\tR\n" +
+	"authorRole\x12.\n" +
+	"\x13author_display_name\x18\x04 \x01(\tR\x11authorDisplayName\x12\x12\n" +
+	"\x04body\x18\x05 \x01(\tR\x04body\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xde\x01\n" +
+	"\x19PostTrackerMessageRequest\x12#\n" +
+	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12A\n" +
+	"\n" +
+	"connection\x18\x02 \x01(\v2!.silo.plugin.v1.TrackerConnectionR\n" +
+	"connection\x12\x1f\n" +
+	"\vexternal_id\x18\x03 \x01(\tR\n" +
+	"externalId\x128\n" +
+	"\amessage\x18\x04 \x01(\v2\x1e.silo.plugin.v1.TrackerMessageR\amessage\"\xb0\x01\n" +
+	"\x1aPostTrackerMessageResponse\x12\x18\n" +
+	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12.\n" +
+	"\x13external_message_id\x18\x02 \x01(\tR\x11externalMessageId\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12.\n" +
+	"\x13retry_after_seconds\x18\x04 \x01(\x05R\x11retryAfterSeconds\"\xd2\x01\n" +
+	"\x19GetTrackerMessagesRequest\x12#\n" +
+	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12A\n" +
+	"\n" +
+	"connection\x18\x02 \x01(\v2!.silo.plugin.v1.TrackerConnectionR\n" +
+	"connection\x12\x1f\n" +
+	"\vexternal_id\x18\x03 \x01(\tR\n" +
+	"externalId\x12\x16\n" +
+	"\x06cursor\x18\x04 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x05 \x01(\x05R\x05limit\"\x8c\x02\n" +
+	"\x15TrackerInboundMessage\x12.\n" +
+	"\x13external_message_id\x18\x01 \x01(\tR\x11externalMessageId\x12\x12\n" +
+	"\x04body\x18\x02 \x01(\tR\x04body\x129\n" +
+	"\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12!\n" +
+	"\fauthor_label\x18\x04 \x01(\tR\vauthorLabel\x12)\n" +
+	"\x10reporter_visible\x18\x05 \x01(\bR\x0freporterVisible\x12&\n" +
+	"\x0fsilo_message_id\x18\x06 \x01(\tR\rsiloMessageId\"\x89\x02\n" +
+	"\x1aGetTrackerMessagesResponse\x12\x18\n" +
+	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12A\n" +
+	"\bmessages\x18\x02 \x03(\v2%.silo.plugin.v1.TrackerInboundMessageR\bmessages\x12\x1f\n" +
+	"\vnext_cursor\x18\x03 \x01(\tR\n" +
+	"nextCursor\x12#\n" +
+	"\rresume_cursor\x18\x04 \x01(\tR\fresumeCursor\x12\x18\n" +
+	"\amessage\x18\x05 \x01(\tR\amessage\x12.\n" +
+	"\x13retry_after_seconds\x18\x06 \x01(\x05R\x11retryAfterSeconds\"\x86\x01\n" +
 	"\x1cTestTrackerConnectionRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12A\n" +
 	"\n" +
@@ -1395,7 +2330,10 @@ const file_silo_plugin_v1_issue_tracker_proto_rawDesc = "" +
 	"\tGetIssues\x12'.silo.plugin.v1.GetTrackerIssuesRequest\x1a(.silo.plugin.v1.GetTrackerIssuesResponse\x12m\n" +
 	"\x0eSetIssueStatus\x12,.silo.plugin.v1.SetTrackerIssueStatusRequest\x1a-.silo.plugin.v1.SetTrackerIssueStatusResponse\x12m\n" +
 	"\x0eTestConnection\x12,.silo.plugin.v1.TestTrackerConnectionRequest\x1a-.silo.plugin.v1.TestTrackerConnectionResponse\x12o\n" +
-	"\bValidate\x120.silo.plugin.v1.ValidateTrackerConnectionRequest\x1a1.silo.plugin.v1.ValidateTrackerConnectionResponseBPZNgithub.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1b\x06proto3"
+	"\bValidate\x120.silo.plugin.v1.ValidateTrackerConnectionRequest\x1a1.silo.plugin.v1.ValidateTrackerConnectionResponse2\xe2\x01\n" +
+	"\x14IssueTrackerMessages\x12d\n" +
+	"\vPostMessage\x12).silo.plugin.v1.PostTrackerMessageRequest\x1a*.silo.plugin.v1.PostTrackerMessageResponse\x12d\n" +
+	"\vGetMessages\x12).silo.plugin.v1.GetTrackerMessagesRequest\x1a*.silo.plugin.v1.GetTrackerMessagesResponseBPZNgithub.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1b\x06proto3"
 
 var (
 	file_silo_plugin_v1_issue_tracker_proto_rawDescOnce sync.Once
@@ -1409,65 +2347,83 @@ func file_silo_plugin_v1_issue_tracker_proto_rawDescGZIP() []byte {
 	return file_silo_plugin_v1_issue_tracker_proto_rawDescData
 }
 
-var file_silo_plugin_v1_issue_tracker_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_silo_plugin_v1_issue_tracker_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_silo_plugin_v1_issue_tracker_proto_goTypes = []any{
 	(*IssueTrackerDescriptor)(nil),            // 0: silo.plugin.v1.IssueTrackerDescriptor
 	(*TrackerConnection)(nil),                 // 1: silo.plugin.v1.TrackerConnection
 	(*TrackerIssue)(nil),                      // 2: silo.plugin.v1.TrackerIssue
-	(*TrackerReporter)(nil),                   // 3: silo.plugin.v1.TrackerReporter
-	(*CreateTrackerIssueRequest)(nil),         // 4: silo.plugin.v1.CreateTrackerIssueRequest
-	(*CreateTrackerIssueResponse)(nil),        // 5: silo.plugin.v1.CreateTrackerIssueResponse
-	(*FindTrackerIssueRequest)(nil),           // 6: silo.plugin.v1.FindTrackerIssueRequest
-	(*FindTrackerIssueResponse)(nil),          // 7: silo.plugin.v1.FindTrackerIssueResponse
-	(*GetTrackerIssuesRequest)(nil),           // 8: silo.plugin.v1.GetTrackerIssuesRequest
-	(*TrackerIssueState)(nil),                 // 9: silo.plugin.v1.TrackerIssueState
-	(*GetTrackerIssuesResponse)(nil),          // 10: silo.plugin.v1.GetTrackerIssuesResponse
-	(*SetTrackerIssueStatusRequest)(nil),      // 11: silo.plugin.v1.SetTrackerIssueStatusRequest
-	(*SetTrackerIssueStatusResponse)(nil),     // 12: silo.plugin.v1.SetTrackerIssueStatusResponse
-	(*TestTrackerConnectionRequest)(nil),      // 13: silo.plugin.v1.TestTrackerConnectionRequest
-	(*TestTrackerConnectionResponse)(nil),     // 14: silo.plugin.v1.TestTrackerConnectionResponse
-	(*ValidateTrackerConnectionRequest)(nil),  // 15: silo.plugin.v1.ValidateTrackerConnectionRequest
-	(*ValidateTrackerConnectionResponse)(nil), // 16: silo.plugin.v1.ValidateTrackerConnectionResponse
-	nil,                           // 17: silo.plugin.v1.TrackerIssue.IdsEntry
-	nil,                           // 18: silo.plugin.v1.TrackerIssue.EpisodeIdsEntry
-	nil,                           // 19: silo.plugin.v1.ValidateTrackerConnectionResponse.FieldErrorsEntry
-	(*structpb.Struct)(nil),       // 20: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
+	(*TrackerVersion)(nil),                    // 3: silo.plugin.v1.TrackerVersion
+	(*TrackerReporter)(nil),                   // 4: silo.plugin.v1.TrackerReporter
+	(*CreateTrackerIssueRequest)(nil),         // 5: silo.plugin.v1.CreateTrackerIssueRequest
+	(*CreateTrackerIssueResponse)(nil),        // 6: silo.plugin.v1.CreateTrackerIssueResponse
+	(*FindTrackerIssueRequest)(nil),           // 7: silo.plugin.v1.FindTrackerIssueRequest
+	(*FindTrackerIssueResponse)(nil),          // 8: silo.plugin.v1.FindTrackerIssueResponse
+	(*GetTrackerIssuesRequest)(nil),           // 9: silo.plugin.v1.GetTrackerIssuesRequest
+	(*TrackerIssueState)(nil),                 // 10: silo.plugin.v1.TrackerIssueState
+	(*GetTrackerIssuesResponse)(nil),          // 11: silo.plugin.v1.GetTrackerIssuesResponse
+	(*SetTrackerIssueStatusRequest)(nil),      // 12: silo.plugin.v1.SetTrackerIssueStatusRequest
+	(*SetTrackerIssueStatusResponse)(nil),     // 13: silo.plugin.v1.SetTrackerIssueStatusResponse
+	(*TrackerMessage)(nil),                    // 14: silo.plugin.v1.TrackerMessage
+	(*PostTrackerMessageRequest)(nil),         // 15: silo.plugin.v1.PostTrackerMessageRequest
+	(*PostTrackerMessageResponse)(nil),        // 16: silo.plugin.v1.PostTrackerMessageResponse
+	(*GetTrackerMessagesRequest)(nil),         // 17: silo.plugin.v1.GetTrackerMessagesRequest
+	(*TrackerInboundMessage)(nil),             // 18: silo.plugin.v1.TrackerInboundMessage
+	(*GetTrackerMessagesResponse)(nil),        // 19: silo.plugin.v1.GetTrackerMessagesResponse
+	(*TestTrackerConnectionRequest)(nil),      // 20: silo.plugin.v1.TestTrackerConnectionRequest
+	(*TestTrackerConnectionResponse)(nil),     // 21: silo.plugin.v1.TestTrackerConnectionResponse
+	(*ValidateTrackerConnectionRequest)(nil),  // 22: silo.plugin.v1.ValidateTrackerConnectionRequest
+	(*ValidateTrackerConnectionResponse)(nil), // 23: silo.plugin.v1.ValidateTrackerConnectionResponse
+	nil,                           // 24: silo.plugin.v1.TrackerIssue.IdsEntry
+	nil,                           // 25: silo.plugin.v1.TrackerIssue.EpisodeIdsEntry
+	nil,                           // 26: silo.plugin.v1.ValidateTrackerConnectionResponse.FieldErrorsEntry
+	(*structpb.Struct)(nil),       // 27: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 28: google.protobuf.Timestamp
 }
 var file_silo_plugin_v1_issue_tracker_proto_depIdxs = []int32{
-	20, // 0: silo.plugin.v1.TrackerConnection.config:type_name -> google.protobuf.Struct
-	17, // 1: silo.plugin.v1.TrackerIssue.ids:type_name -> silo.plugin.v1.TrackerIssue.IdsEntry
-	18, // 2: silo.plugin.v1.TrackerIssue.episode_ids:type_name -> silo.plugin.v1.TrackerIssue.EpisodeIdsEntry
-	3,  // 3: silo.plugin.v1.TrackerIssue.reporter:type_name -> silo.plugin.v1.TrackerReporter
-	21, // 4: silo.plugin.v1.TrackerIssue.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 5: silo.plugin.v1.CreateTrackerIssueRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
-	2,  // 6: silo.plugin.v1.CreateTrackerIssueRequest.issue:type_name -> silo.plugin.v1.TrackerIssue
-	1,  // 7: silo.plugin.v1.FindTrackerIssueRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
-	2,  // 8: silo.plugin.v1.FindTrackerIssueRequest.issue:type_name -> silo.plugin.v1.TrackerIssue
-	1,  // 9: silo.plugin.v1.GetTrackerIssuesRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
-	21, // 10: silo.plugin.v1.TrackerIssueState.updated_at:type_name -> google.protobuf.Timestamp
-	9,  // 11: silo.plugin.v1.GetTrackerIssuesResponse.states:type_name -> silo.plugin.v1.TrackerIssueState
-	1,  // 12: silo.plugin.v1.SetTrackerIssueStatusRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
-	1,  // 13: silo.plugin.v1.TestTrackerConnectionRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
-	1,  // 14: silo.plugin.v1.ValidateTrackerConnectionRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
-	19, // 15: silo.plugin.v1.ValidateTrackerConnectionResponse.field_errors:type_name -> silo.plugin.v1.ValidateTrackerConnectionResponse.FieldErrorsEntry
-	4,  // 16: silo.plugin.v1.IssueTracker.CreateIssue:input_type -> silo.plugin.v1.CreateTrackerIssueRequest
-	6,  // 17: silo.plugin.v1.IssueTracker.FindIssue:input_type -> silo.plugin.v1.FindTrackerIssueRequest
-	8,  // 18: silo.plugin.v1.IssueTracker.GetIssues:input_type -> silo.plugin.v1.GetTrackerIssuesRequest
-	11, // 19: silo.plugin.v1.IssueTracker.SetIssueStatus:input_type -> silo.plugin.v1.SetTrackerIssueStatusRequest
-	13, // 20: silo.plugin.v1.IssueTracker.TestConnection:input_type -> silo.plugin.v1.TestTrackerConnectionRequest
-	15, // 21: silo.plugin.v1.IssueTracker.Validate:input_type -> silo.plugin.v1.ValidateTrackerConnectionRequest
-	5,  // 22: silo.plugin.v1.IssueTracker.CreateIssue:output_type -> silo.plugin.v1.CreateTrackerIssueResponse
-	7,  // 23: silo.plugin.v1.IssueTracker.FindIssue:output_type -> silo.plugin.v1.FindTrackerIssueResponse
-	10, // 24: silo.plugin.v1.IssueTracker.GetIssues:output_type -> silo.plugin.v1.GetTrackerIssuesResponse
-	12, // 25: silo.plugin.v1.IssueTracker.SetIssueStatus:output_type -> silo.plugin.v1.SetTrackerIssueStatusResponse
-	14, // 26: silo.plugin.v1.IssueTracker.TestConnection:output_type -> silo.plugin.v1.TestTrackerConnectionResponse
-	16, // 27: silo.plugin.v1.IssueTracker.Validate:output_type -> silo.plugin.v1.ValidateTrackerConnectionResponse
-	22, // [22:28] is the sub-list for method output_type
-	16, // [16:22] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	27, // 0: silo.plugin.v1.TrackerConnection.config:type_name -> google.protobuf.Struct
+	24, // 1: silo.plugin.v1.TrackerIssue.ids:type_name -> silo.plugin.v1.TrackerIssue.IdsEntry
+	25, // 2: silo.plugin.v1.TrackerIssue.episode_ids:type_name -> silo.plugin.v1.TrackerIssue.EpisodeIdsEntry
+	4,  // 3: silo.plugin.v1.TrackerIssue.reporter:type_name -> silo.plugin.v1.TrackerReporter
+	28, // 4: silo.plugin.v1.TrackerIssue.created_at:type_name -> google.protobuf.Timestamp
+	3,  // 5: silo.plugin.v1.TrackerIssue.version:type_name -> silo.plugin.v1.TrackerVersion
+	1,  // 6: silo.plugin.v1.CreateTrackerIssueRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
+	2,  // 7: silo.plugin.v1.CreateTrackerIssueRequest.issue:type_name -> silo.plugin.v1.TrackerIssue
+	1,  // 8: silo.plugin.v1.FindTrackerIssueRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
+	2,  // 9: silo.plugin.v1.FindTrackerIssueRequest.issue:type_name -> silo.plugin.v1.TrackerIssue
+	1,  // 10: silo.plugin.v1.GetTrackerIssuesRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
+	28, // 11: silo.plugin.v1.TrackerIssueState.updated_at:type_name -> google.protobuf.Timestamp
+	10, // 12: silo.plugin.v1.GetTrackerIssuesResponse.states:type_name -> silo.plugin.v1.TrackerIssueState
+	1,  // 13: silo.plugin.v1.SetTrackerIssueStatusRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
+	28, // 14: silo.plugin.v1.TrackerMessage.created_at:type_name -> google.protobuf.Timestamp
+	1,  // 15: silo.plugin.v1.PostTrackerMessageRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
+	14, // 16: silo.plugin.v1.PostTrackerMessageRequest.message:type_name -> silo.plugin.v1.TrackerMessage
+	1,  // 17: silo.plugin.v1.GetTrackerMessagesRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
+	28, // 18: silo.plugin.v1.TrackerInboundMessage.created_at:type_name -> google.protobuf.Timestamp
+	18, // 19: silo.plugin.v1.GetTrackerMessagesResponse.messages:type_name -> silo.plugin.v1.TrackerInboundMessage
+	1,  // 20: silo.plugin.v1.TestTrackerConnectionRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
+	1,  // 21: silo.plugin.v1.ValidateTrackerConnectionRequest.connection:type_name -> silo.plugin.v1.TrackerConnection
+	26, // 22: silo.plugin.v1.ValidateTrackerConnectionResponse.field_errors:type_name -> silo.plugin.v1.ValidateTrackerConnectionResponse.FieldErrorsEntry
+	5,  // 23: silo.plugin.v1.IssueTracker.CreateIssue:input_type -> silo.plugin.v1.CreateTrackerIssueRequest
+	7,  // 24: silo.plugin.v1.IssueTracker.FindIssue:input_type -> silo.plugin.v1.FindTrackerIssueRequest
+	9,  // 25: silo.plugin.v1.IssueTracker.GetIssues:input_type -> silo.plugin.v1.GetTrackerIssuesRequest
+	12, // 26: silo.plugin.v1.IssueTracker.SetIssueStatus:input_type -> silo.plugin.v1.SetTrackerIssueStatusRequest
+	20, // 27: silo.plugin.v1.IssueTracker.TestConnection:input_type -> silo.plugin.v1.TestTrackerConnectionRequest
+	22, // 28: silo.plugin.v1.IssueTracker.Validate:input_type -> silo.plugin.v1.ValidateTrackerConnectionRequest
+	15, // 29: silo.plugin.v1.IssueTrackerMessages.PostMessage:input_type -> silo.plugin.v1.PostTrackerMessageRequest
+	17, // 30: silo.plugin.v1.IssueTrackerMessages.GetMessages:input_type -> silo.plugin.v1.GetTrackerMessagesRequest
+	6,  // 31: silo.plugin.v1.IssueTracker.CreateIssue:output_type -> silo.plugin.v1.CreateTrackerIssueResponse
+	8,  // 32: silo.plugin.v1.IssueTracker.FindIssue:output_type -> silo.plugin.v1.FindTrackerIssueResponse
+	11, // 33: silo.plugin.v1.IssueTracker.GetIssues:output_type -> silo.plugin.v1.GetTrackerIssuesResponse
+	13, // 34: silo.plugin.v1.IssueTracker.SetIssueStatus:output_type -> silo.plugin.v1.SetTrackerIssueStatusResponse
+	21, // 35: silo.plugin.v1.IssueTracker.TestConnection:output_type -> silo.plugin.v1.TestTrackerConnectionResponse
+	23, // 36: silo.plugin.v1.IssueTracker.Validate:output_type -> silo.plugin.v1.ValidateTrackerConnectionResponse
+	16, // 37: silo.plugin.v1.IssueTrackerMessages.PostMessage:output_type -> silo.plugin.v1.PostTrackerMessageResponse
+	19, // 38: silo.plugin.v1.IssueTrackerMessages.GetMessages:output_type -> silo.plugin.v1.GetTrackerMessagesResponse
+	31, // [31:39] is the sub-list for method output_type
+	23, // [23:31] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_issue_tracker_proto_init() }
@@ -1482,9 +2438,9 @@ func file_silo_plugin_v1_issue_tracker_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_silo_plugin_v1_issue_tracker_proto_rawDesc), len(file_silo_plugin_v1_issue_tracker_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   27,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_silo_plugin_v1_issue_tracker_proto_goTypes,
 		DependencyIndexes: file_silo_plugin_v1_issue_tracker_proto_depIdxs,

@@ -50,6 +50,7 @@ type serveManifestOptions struct {
 	notificationChannel          pluginv1.NotificationChannelServer
 	watchSyncCustomLists         pluginv1.WatchSyncCustomListServiceServer
 	issueTracker                 pluginv1.IssueTrackerServer
+	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
 	configure                    ConfigureFunc
 }
@@ -131,6 +132,16 @@ func WithIssueTracker(server pluginv1.IssueTrackerServer) ServeManifestOption {
 	}
 }
 
+// WithIssueTrackerMessages registers the separate IssueTrackerMessages
+// service (PostMessage, GetMessages) for a plugin whose issue_tracker.v1
+// capabilities set relays_messages. One server answers for every such
+// capability; each request names its capability_id.
+func WithIssueTrackerMessages(server pluginv1.IssueTrackerMessagesServer) ServeManifestOption {
+	return func(options *serveManifestOptions) {
+		options.issueTrackerMessages = server
+	}
+}
+
 // WithEpisodeOrders registers the EpisodeOrders service (v0.37.0), which lists
 // the episode orders a metadata provider can serve for a series. Declare it with
 // the metadata key "episode_orders": true on the metadata_provider.v1
@@ -186,8 +197,9 @@ func ServeManifest(manifestBytes []byte, version string, servers CapabilityServe
 // also panics when a watch_sync_provider.v1 capability sets
 // provides_custom_lists without WithWatchSyncCustomLists, when
 // WithWatchSyncCustomLists passes a server but no capability sets the flag,
-// and when a metadata_provider.v1 capability declares "episode_orders": true
-// without WithEpisodeOrders.
+// when a metadata_provider.v1 capability declares "episode_orders": true
+// without WithEpisodeOrders, and when an issue_tracker.v1 capability's
+// relays_messages and WithIssueTrackerMessages don't come together.
 func ServeManifestWithOptions(
 	manifestBytes []byte,
 	version string,
@@ -294,6 +306,12 @@ func manifestServeConfig(
 			}
 		}
 	}
+	if isNilServer(resolved.issueTrackerMessages) {
+		resolved.issueTrackerMessages = nil
+	}
+	if err := checkIssueTrackerMessages(m, resolved.issueTrackerMessages != nil); err != nil {
+		return ServeConfig{}, err
+	}
 	servers.Runtime = &manifestRuntime{manifest: m, configure: resolved.configure}
 	return ServeConfig{
 		Servers: servers,
@@ -305,6 +323,7 @@ func manifestServeConfig(
 			notificationChannel:          resolved.notificationChannel,
 			watchSyncCustomLists:         resolved.watchSyncCustomLists,
 			issueTracker:                 resolved.issueTracker,
+			issueTrackerMessages:         resolved.issueTrackerMessages,
 			episodeOrders:                resolved.episodeOrders,
 		}),
 	}, nil
@@ -329,6 +348,29 @@ func checkWatchSyncCustomLists(m *pluginv1.PluginManifest, registered bool) erro
 	if registered && !declared {
 		return fmt.Errorf("runtime.WithWatchSyncCustomLists registers WatchSyncCustomListService but no %s capability sets provides_custom_lists",
 			capability.WatchSyncProvider)
+	}
+	return nil
+}
+
+// checkIssueTrackerMessages requires the message server and the descriptor
+// flag to come together. Hosts call the service only for a capability that
+// sets relays_messages, so a flag without the server fails every relayed
+// comment, and a server without the flag is never called.
+func checkIssueTrackerMessages(m *pluginv1.PluginManifest, registered bool) error {
+	declared := false
+	for _, descriptor := range m.GetCapabilities() {
+		if descriptor.GetType() != capability.IssueTracker || !descriptor.GetIssueTracker().GetRelaysMessages() {
+			continue
+		}
+		if !registered {
+			return fmt.Errorf("plugin capability %q sets relays_messages but no IssueTrackerMessages server is registered; pass runtime.WithIssueTrackerMessages",
+				descriptor.GetId())
+		}
+		declared = true
+	}
+	if registered && !declared {
+		return fmt.Errorf("runtime.WithIssueTrackerMessages registers IssueTrackerMessages but no %s capability sets relays_messages",
+			capability.IssueTracker)
 	}
 	return nil
 }

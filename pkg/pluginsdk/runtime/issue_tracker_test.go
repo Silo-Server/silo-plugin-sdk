@@ -47,3 +47,55 @@ func TestManifestServeConfigRejectsIssueTrackerWithoutServer(t *testing.T) {
 		}
 	}
 }
+
+// trackerMessages answers PostMessage with the message it was sent, so a test
+// can tell the request reached it.
+type trackerMessages struct {
+	pluginv1.UnimplementedIssueTrackerMessagesServer
+}
+
+func (trackerMessages) PostMessage(_ context.Context, req *pluginv1.PostTrackerMessageRequest) (*pluginv1.PostTrackerMessageResponse, error) {
+	return &pluginv1.PostTrackerMessageResponse{Outcome: "posted", ExternalMessageId: "m-" + req.GetMessage().GetSiloMessageId()}, nil
+}
+
+func relayingTrackerManifest(relays bool) *pluginv1.PluginManifest {
+	m := issueTrackerManifest()
+	m.Capabilities[0].IssueTracker = &pluginv1.IssueTrackerDescriptor{RelaysMessages: relays}
+	return m
+}
+
+func TestManifestServeConfigServesIssueTrackerMessages(t *testing.T) {
+	cfg, err := manifestServeConfig(relayingTrackerManifest(true), CapabilityServers{},
+		WithIssueTracker(issueTracker{}), WithIssueTrackerMessages(trackerMessages{}))
+	if err != nil {
+		t.Fatalf("manifestServeConfig = %v", err)
+	}
+	resp, err := serveConfigClient(t, cfg).IssueTrackerMessages().PostMessage(context.Background(),
+		&pluginv1.PostTrackerMessageRequest{Message: &pluginv1.TrackerMessage{SiloMessageId: "7"}})
+	if err != nil || resp.GetExternalMessageId() != "m-7" {
+		t.Fatalf("PostMessage = %v, %v", resp, err)
+	}
+}
+
+// Hosts call the service only for a capability that sets relays_messages: the
+// flag without a server would fail every relayed comment, and a server
+// without the flag is never called.
+func TestManifestServeConfigRejectsMismatchedIssueTrackerMessages(t *testing.T) {
+	for name, tc := range map[string]struct {
+		relays bool
+		option ServeManifestOption
+		want   string
+	}{
+		"flag, no server": {true, nil, "WithIssueTrackerMessages"},
+		"flag, typed nil": {true, WithIssueTrackerMessages((*trackerMessages)(nil)), "WithIssueTrackerMessages"},
+		"server, no flag": {false, WithIssueTrackerMessages(trackerMessages{}), "relays_messages"},
+	} {
+		_, err := manifestServeConfig(relayingTrackerManifest(tc.relays), CapabilityServers{}, WithIssueTracker(issueTracker{}), tc.option)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: manifestServeConfig = %v, want an error naming %s", name, err, tc.want)
+		}
+	}
+	if _, err := manifestServeConfig(relayingTrackerManifest(false), CapabilityServers{}, WithIssueTracker(issueTracker{})); err != nil {
+		t.Fatalf("manifestServeConfig without the flag or a server = %v, want nil", err)
+	}
+}

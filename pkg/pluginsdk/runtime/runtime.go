@@ -98,6 +98,7 @@ type optionalServices struct {
 	notificationChannel          pluginv1.NotificationChannelServer
 	watchSyncCustomLists         pluginv1.WatchSyncCustomListServiceServer
 	issueTracker                 pluginv1.IssueTrackerServer
+	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
 }
 
@@ -107,7 +108,7 @@ func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalS
 	if optional.watchSyncDeviceAuthorization == nil && optional.authProviderChecks == nil &&
 		optional.networkIdentityAuth == nil && optional.configurationChecks == nil &&
 		optional.notificationChannel == nil && optional.watchSyncCustomLists == nil &&
-		optional.issueTracker == nil && optional.episodeOrders == nil {
+		optional.issueTracker == nil && optional.issueTrackerMessages == nil && optional.episodeOrders == nil {
 		return DefaultPluginSet(servers)
 	}
 	return plugin.PluginSet{
@@ -212,6 +213,13 @@ func (c *Client) IssueTracker() pluginv1.IssueTrackerClient {
 	return pluginv1.NewIssueTrackerClient(c.conn)
 }
 
+// IssueTrackerMessages returns the client for an issue tracker's message
+// relay. Call it only for a capability whose descriptor sets
+// relays_messages; other plugins answer Unimplemented.
+func (c *Client) IssueTrackerMessages() pluginv1.IssueTrackerMessagesClient {
+	return pluginv1.NewIssueTrackerMessagesClient(c.conn)
+}
+
 func (c *Client) HttpRoutes() pluginv1.HttpRoutesClient {
 	return pluginv1.NewHttpRoutesClient(c.conn)
 }
@@ -266,6 +274,9 @@ func (p *grpcPluginWithOptionalServices) GRPCServer(
 	}
 	if p.optional.issueTracker != nil {
 		pluginv1.RegisterIssueTrackerServer(server, p.optional.issueTracker)
+	}
+	if p.optional.issueTrackerMessages != nil {
+		pluginv1.RegisterIssueTrackerMessagesServer(server, p.optional.issueTrackerMessages)
 	}
 	if p.optional.episodeOrders != nil {
 		pluginv1.RegisterEpisodeOrdersServer(server, p.optional.episodeOrders)
