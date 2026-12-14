@@ -114,7 +114,7 @@ func ValidateDescription(d *v1.DescribeConnectionResponse) error {
 		}
 		seen[v.GetId()] = true
 	}
-	for _, fields := range [][]*v1.AdminFormField{d.GetRouteFields(), d.GetRequesterFields(), d.GetApproverFields()} {
+	for group, fields := range [][]*v1.AdminFormField{d.GetRouteFields(), d.GetRequesterFields(), d.GetApproverFields()} {
 		if len(fields) > MaxJobs {
 			return errors.New("too many form fields")
 		}
@@ -122,6 +122,9 @@ func ValidateDescription(d *v1.DescribeConnectionResponse) error {
 		for _, f := range fields {
 			if !id.MatchString(f.GetKey()) || keys[f.GetKey()] || !safeText(f.GetLabel()) || f.GetSecret() || f.GetControl() == v1.AdminFormControl_ADMIN_FORM_CONTROL_PASSWORD || len(f.GetOptions()) > 512 {
 				return errors.New("invalid or private fulfillment field")
+			}
+			if group != 0 && !validChoiceField(f) {
+				return errors.New("invalid request option")
 			}
 			keys[f.GetKey()] = true
 		}
@@ -132,6 +135,22 @@ func ValidateDescription(d *v1.DescribeConnectionResponse) error {
 		}
 	}
 	return nil
+}
+
+// Only string selects cross the requester and approver boundaries. Values
+// can contain private provider IDs or paths and must stay on the host.
+func validChoiceField(f *v1.AdminFormField) bool {
+	if f.Control != v1.AdminFormControl_ADMIN_FORM_CONTROL_SELECT || f.DefaultValue != nil && f.DefaultValue.GetStringValue() == "" {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, opt := range f.Options {
+		if opt.GetValue() == "" || seen[opt.Value] || opt.Label == "" || !safeText(opt.Label) {
+			return false
+		}
+		seen[opt.Value] = true
+	}
+	return true
 }
 
 // ValidateResults checks returned observations. Missing results do not imply

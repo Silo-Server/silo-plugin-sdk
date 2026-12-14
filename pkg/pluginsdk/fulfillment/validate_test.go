@@ -111,3 +111,27 @@ func TestOptionalOwnerOmission(t *testing.T) {
 		t.Fatal("required omission")
 	}
 }
+
+func TestChoiceDomains(t *testing.T) {
+	f := &v1.AdminFormField{Key: "profile", Label: "Quality", Control: v1.AdminFormControl_ADMIN_FORM_CONTROL_SELECT, Options: []*v1.AdminFormOption{{Value: "1", Label: "HD"}}, DefaultValue: structpb.NewStringValue("1")}
+	d := &v1.DescribeConnectionResponse{DisplayName: "Test", MediaTypes: []string{"movie"}, Variants: []*v1.FulfillmentVariant{{Id: "one"}}, RequesterFields: []*v1.AdminFormField{f}, ApproverFields: []*v1.AdminFormField{f}}
+	if err := fulfillment.ValidateDescription(d); err != nil {
+		t.Fatal(err)
+	}
+	for name, edit := range map[string]func(*v1.AdminFormField){
+		"numeric default": func(f *v1.AdminFormField) { f.DefaultValue = structpb.NewNumberValue(1) },
+		"duplicate": func(f *v1.AdminFormField) {
+			f.Options = append(f.Options, &v1.AdminFormOption{Value: "1", Label: "SD"})
+		},
+		"unsafe label": func(f *v1.AdminFormField) { f.Options[0].Label = "first\nsecond" },
+		"free text":    func(f *v1.AdminFormField) { f.Control = v1.AdminFormControl_ADMIN_FORM_CONTROL_TEXT },
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := proto.CloneOf(d)
+			edit(c.ApproverFields[0])
+			if fulfillment.ValidateDescription(c) == nil {
+				t.Fatal("invalid choice accepted")
+			}
+		})
+	}
+}

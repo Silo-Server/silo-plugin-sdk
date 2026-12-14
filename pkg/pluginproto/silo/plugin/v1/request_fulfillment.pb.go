@@ -301,11 +301,17 @@ func (x *FulfillmentVariant) GetIsDefault() bool {
 }
 
 type DescribeConnectionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CapabilityId  string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
-	Connection    *RouterConnection      `protobuf:"bytes,2,opt,name=connection,proto3" json:"connection,omitempty"`
-	Probe         bool                   `protobuf:"varint,3,opt,name=probe,proto3" json:"probe,omitempty"`
-	MediaType     string                 `protobuf:"bytes,4,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	CapabilityId string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
+	Connection   *RouterConnection      `protobuf:"bytes,2,opt,name=connection,proto3" json:"connection,omitempty"`
+	Probe        bool                   `protobuf:"varint,3,opt,name=probe,proto3" json:"probe,omitempty"`
+	MediaType    string                 `protobuf:"bytes,4,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	// With an action, resolve requester and approver choices for this exact
+	// destination, variant, and route. Without one, return field declarations
+	// without fetching per-title choices. Omit requester identity for discovery.
+	Action        *FulfillmentAction `protobuf:"bytes,5,opt,name=action,proto3" json:"action,omitempty"`
+	Request       *RequestDescriptor `protobuf:"bytes,6,opt,name=request,proto3" json:"request,omitempty"`
+	Source        string             `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"` // same routing mode as PlanRequest
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -368,6 +374,27 @@ func (x *DescribeConnectionRequest) GetMediaType() string {
 	return ""
 }
 
+func (x *DescribeConnectionRequest) GetAction() *FulfillmentAction {
+	if x != nil {
+		return x.Action
+	}
+	return nil
+}
+
+func (x *DescribeConnectionRequest) GetRequest() *RequestDescriptor {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+func (x *DescribeConnectionRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
 type DescribeConnectionResponse struct {
 	state              protoimpl.MessageState   `protogen:"open.v1"`
 	DisplayName        string                   `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
@@ -380,8 +407,10 @@ type DescribeConnectionResponse struct {
 	Diagnostics        []*FulfillmentDiagnostic `protobuf:"bytes,8,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
 	Revision           string                   `protobuf:"bytes,9,opt,name=revision,proto3" json:"revision,omitempty"`
 	ConnectionTypes    []string                 `protobuf:"bytes,10,rep,name=connection_types,json=connectionTypes,proto3" json:"connection_types,omitempty"`
-	RequesterFields    []*AdminFormField        `protobuf:"bytes,11,rep,name=requester_fields,json=requesterFields,proto3" json:"requester_fields,omitempty"`
-	ApproverFields     []*AdminFormField        `protobuf:"bytes,12,rep,name=approver_fields,json=approverFields,proto3" json:"approver_fields,omitempty"`
+	// Role-specific string selects. Default values describe the effective
+	// destination settings. Option values are private to the host and plugin.
+	RequesterFields []*AdminFormField `protobuf:"bytes,11,rep,name=requester_fields,json=requesterFields,proto3" json:"requester_fields,omitempty"`
+	ApproverFields  []*AdminFormField `protobuf:"bytes,12,rep,name=approver_fields,json=approverFields,proto3" json:"approver_fields,omitempty"`
 	// Nonsecret suggestions only. Never overwrite an existing value silently.
 	SuggestedConfig *structpb.Struct `protobuf:"bytes,13,opt,name=suggested_config,json=suggestedConfig,proto3" json:"suggested_config,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -510,14 +539,16 @@ func (x *DescribeConnectionResponse) GetSuggestedConfig() *structpb.Struct {
 }
 
 type FulfillmentAction struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ConnectionId        string                 `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"` // empty delegates within the supplied connections
-	VariantId           string                 `protobuf:"bytes,3,opt,name=variant_id,json=variantId,proto3" json:"variant_id,omitempty"`
-	Required            bool                   `protobuf:"varint,4,opt,name=required,proto3" json:"required,omitempty"`
-	Overrides           *structpb.Struct       `protobuf:"bytes,5,opt,name=overrides,proto3" json:"overrides,omitempty"`
-	Choices             *structpb.Struct       `protobuf:"bytes,6,opt,name=choices,proto3" json:"choices,omitempty"`
-	DescriptionRevision string                 `protobuf:"bytes,7,opt,name=description_revision,json=descriptionRevision,proto3" json:"description_revision,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ConnectionId string                 `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"` // empty delegates within the supplied connections
+	VariantId    string                 `protobuf:"bytes,3,opt,name=variant_id,json=variantId,proto3" json:"variant_id,omitempty"`
+	Required     bool                   `protobuf:"varint,4,opt,name=required,proto3" json:"required,omitempty"`
+	Overrides    *structpb.Struct       `protobuf:"bytes,5,opt,name=overrides,proto3" json:"overrides,omitempty"`
+	// Host-validated string selections for this action. The plugin checks
+	// membership against the effective destination and owns type conversion.
+	Choices             *structpb.Struct `protobuf:"bytes,6,opt,name=choices,proto3" json:"choices,omitempty"`
+	DescriptionRevision string           `protobuf:"bytes,7,opt,name=description_revision,json=descriptionRevision,proto3" json:"description_revision,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1473,7 +1504,7 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"attributes\x12\x13\n" +
 	"\x05is_4k\x18\x04 \x01(\bR\x04is4k\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x05 \x01(\bR\tisDefault\"\xb7\x01\n" +
+	"is_default\x18\x05 \x01(\bR\tisDefault\"\xc7\x02\n" +
 	"\x19DescribeConnectionRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12@\n" +
 	"\n" +
@@ -1481,7 +1512,10 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"connection\x12\x14\n" +
 	"\x05probe\x18\x03 \x01(\bR\x05probe\x12\x1d\n" +
 	"\n" +
-	"media_type\x18\x04 \x01(\tR\tmediaType\"\xca\x05\n" +
+	"media_type\x18\x04 \x01(\tR\tmediaType\x129\n" +
+	"\x06action\x18\x05 \x01(\v2!.silo.plugin.v1.FulfillmentActionR\x06action\x12;\n" +
+	"\arequest\x18\x06 \x01(\v2!.silo.plugin.v1.RequestDescriptorR\arequest\x12\x16\n" +
+	"\x06source\x18\a \x01(\tR\x06source\"\xca\x05\n" +
 	"\x1aDescribeConnectionResponse\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x1f\n" +
 	"\vmedia_types\x18\x02 \x03(\tR\n" +
@@ -1642,66 +1676,68 @@ var file_silo_plugin_v1_request_fulfillment_proto_goTypes = []any{
 	(*GetStatusResponse)(nil),           // 18: silo.plugin.v1.GetStatusResponse
 	nil,                                 // 19: silo.plugin.v1.ValidateDestinationResponse.FieldErrorsEntry
 	(*RouterConnection)(nil),            // 20: silo.plugin.v1.RouterConnection
-	(*AdminFormField)(nil),              // 21: silo.plugin.v1.AdminFormField
-	(*structpb.Struct)(nil),             // 22: google.protobuf.Struct
-	(*RequestDescriptor)(nil),           // 23: silo.plugin.v1.RequestDescriptor
+	(*RequestDescriptor)(nil),           // 21: silo.plugin.v1.RequestDescriptor
+	(*AdminFormField)(nil),              // 22: silo.plugin.v1.AdminFormField
+	(*structpb.Struct)(nil),             // 23: google.protobuf.Struct
 	(*DownloadProgress)(nil),            // 24: silo.plugin.v1.DownloadProgress
 	(*RequestStatusWording)(nil),        // 25: silo.plugin.v1.RequestStatusWording
 }
 var file_silo_plugin_v1_request_fulfillment_proto_depIdxs = []int32{
 	2,  // 0: silo.plugin.v1.FulfillmentVariant.attributes:type_name -> silo.plugin.v1.FulfillmentAttributes
 	20, // 1: silo.plugin.v1.DescribeConnectionRequest.connection:type_name -> silo.plugin.v1.RouterConnection
-	3,  // 2: silo.plugin.v1.DescribeConnectionResponse.variants:type_name -> silo.plugin.v1.FulfillmentVariant
-	21, // 3: silo.plugin.v1.DescribeConnectionResponse.route_fields:type_name -> silo.plugin.v1.AdminFormField
-	1,  // 4: silo.plugin.v1.DescribeConnectionResponse.diagnostics:type_name -> silo.plugin.v1.FulfillmentDiagnostic
-	21, // 5: silo.plugin.v1.DescribeConnectionResponse.requester_fields:type_name -> silo.plugin.v1.AdminFormField
-	21, // 6: silo.plugin.v1.DescribeConnectionResponse.approver_fields:type_name -> silo.plugin.v1.AdminFormField
-	22, // 7: silo.plugin.v1.DescribeConnectionResponse.suggested_config:type_name -> google.protobuf.Struct
-	22, // 8: silo.plugin.v1.FulfillmentAction.overrides:type_name -> google.protobuf.Struct
-	22, // 9: silo.plugin.v1.FulfillmentAction.choices:type_name -> google.protobuf.Struct
-	20, // 10: silo.plugin.v1.ValidateDestinationRequest.connection:type_name -> silo.plugin.v1.RouterConnection
-	6,  // 11: silo.plugin.v1.ValidateDestinationRequest.action:type_name -> silo.plugin.v1.FulfillmentAction
-	19, // 12: silo.plugin.v1.ValidateDestinationResponse.field_errors:type_name -> silo.plugin.v1.ValidateDestinationResponse.FieldErrorsEntry
-	1,  // 13: silo.plugin.v1.ValidateDestinationResponse.diagnostics:type_name -> silo.plugin.v1.FulfillmentDiagnostic
-	22, // 14: silo.plugin.v1.ValidateDestinationResponse.settings:type_name -> google.protobuf.Struct
-	22, // 15: silo.plugin.v1.ValidateDestinationResponse.suggestions:type_name -> google.protobuf.Struct
-	23, // 16: silo.plugin.v1.PlanRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	20, // 17: silo.plugin.v1.PlanRequest.connections:type_name -> silo.plugin.v1.RouterConnection
-	6,  // 18: silo.plugin.v1.PlanRequest.actions:type_name -> silo.plugin.v1.FulfillmentAction
-	13, // 19: silo.plugin.v1.PlanRequest.prior_operations:type_name -> silo.plugin.v1.FulfillmentOperation
-	2,  // 20: silo.plugin.v1.FulfillmentJob.attributes:type_name -> silo.plugin.v1.FulfillmentAttributes
-	22, // 21: silo.plugin.v1.FulfillmentJob.settings:type_name -> google.protobuf.Struct
-	1,  // 22: silo.plugin.v1.FulfillmentOmission.reason:type_name -> silo.plugin.v1.FulfillmentDiagnostic
-	10, // 23: silo.plugin.v1.PlanResponse.jobs:type_name -> silo.plugin.v1.FulfillmentJob
-	11, // 24: silo.plugin.v1.PlanResponse.omissions:type_name -> silo.plugin.v1.FulfillmentOmission
-	10, // 25: silo.plugin.v1.FulfillmentOperation.job:type_name -> silo.plugin.v1.FulfillmentJob
-	23, // 26: silo.plugin.v1.SubmitRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	20, // 27: silo.plugin.v1.SubmitRequest.connections:type_name -> silo.plugin.v1.RouterConnection
-	13, // 28: silo.plugin.v1.SubmitRequest.operations:type_name -> silo.plugin.v1.FulfillmentOperation
-	0,  // 29: silo.plugin.v1.FulfillmentResult.outcome:type_name -> silo.plugin.v1.FulfillmentOutcome
-	1,  // 30: silo.plugin.v1.FulfillmentResult.diagnostic:type_name -> silo.plugin.v1.FulfillmentDiagnostic
-	24, // 31: silo.plugin.v1.FulfillmentResult.progress:type_name -> silo.plugin.v1.DownloadProgress
-	25, // 32: silo.plugin.v1.FulfillmentResult.wording:type_name -> silo.plugin.v1.RequestStatusWording
-	15, // 33: silo.plugin.v1.SubmitResponse.results:type_name -> silo.plugin.v1.FulfillmentResult
-	23, // 34: silo.plugin.v1.GetStatusRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	20, // 35: silo.plugin.v1.GetStatusRequest.connections:type_name -> silo.plugin.v1.RouterConnection
-	13, // 36: silo.plugin.v1.GetStatusRequest.operations:type_name -> silo.plugin.v1.FulfillmentOperation
-	15, // 37: silo.plugin.v1.GetStatusResponse.results:type_name -> silo.plugin.v1.FulfillmentResult
-	4,  // 38: silo.plugin.v1.RequestFulfillment.DescribeConnection:input_type -> silo.plugin.v1.DescribeConnectionRequest
-	7,  // 39: silo.plugin.v1.RequestFulfillment.ValidateDestination:input_type -> silo.plugin.v1.ValidateDestinationRequest
-	9,  // 40: silo.plugin.v1.RequestFulfillment.Plan:input_type -> silo.plugin.v1.PlanRequest
-	14, // 41: silo.plugin.v1.RequestFulfillment.Submit:input_type -> silo.plugin.v1.SubmitRequest
-	17, // 42: silo.plugin.v1.RequestFulfillment.GetStatus:input_type -> silo.plugin.v1.GetStatusRequest
-	5,  // 43: silo.plugin.v1.RequestFulfillment.DescribeConnection:output_type -> silo.plugin.v1.DescribeConnectionResponse
-	8,  // 44: silo.plugin.v1.RequestFulfillment.ValidateDestination:output_type -> silo.plugin.v1.ValidateDestinationResponse
-	12, // 45: silo.plugin.v1.RequestFulfillment.Plan:output_type -> silo.plugin.v1.PlanResponse
-	16, // 46: silo.plugin.v1.RequestFulfillment.Submit:output_type -> silo.plugin.v1.SubmitResponse
-	18, // 47: silo.plugin.v1.RequestFulfillment.GetStatus:output_type -> silo.plugin.v1.GetStatusResponse
-	43, // [43:48] is the sub-list for method output_type
-	38, // [38:43] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	6,  // 2: silo.plugin.v1.DescribeConnectionRequest.action:type_name -> silo.plugin.v1.FulfillmentAction
+	21, // 3: silo.plugin.v1.DescribeConnectionRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	3,  // 4: silo.plugin.v1.DescribeConnectionResponse.variants:type_name -> silo.plugin.v1.FulfillmentVariant
+	22, // 5: silo.plugin.v1.DescribeConnectionResponse.route_fields:type_name -> silo.plugin.v1.AdminFormField
+	1,  // 6: silo.plugin.v1.DescribeConnectionResponse.diagnostics:type_name -> silo.plugin.v1.FulfillmentDiagnostic
+	22, // 7: silo.plugin.v1.DescribeConnectionResponse.requester_fields:type_name -> silo.plugin.v1.AdminFormField
+	22, // 8: silo.plugin.v1.DescribeConnectionResponse.approver_fields:type_name -> silo.plugin.v1.AdminFormField
+	23, // 9: silo.plugin.v1.DescribeConnectionResponse.suggested_config:type_name -> google.protobuf.Struct
+	23, // 10: silo.plugin.v1.FulfillmentAction.overrides:type_name -> google.protobuf.Struct
+	23, // 11: silo.plugin.v1.FulfillmentAction.choices:type_name -> google.protobuf.Struct
+	20, // 12: silo.plugin.v1.ValidateDestinationRequest.connection:type_name -> silo.plugin.v1.RouterConnection
+	6,  // 13: silo.plugin.v1.ValidateDestinationRequest.action:type_name -> silo.plugin.v1.FulfillmentAction
+	19, // 14: silo.plugin.v1.ValidateDestinationResponse.field_errors:type_name -> silo.plugin.v1.ValidateDestinationResponse.FieldErrorsEntry
+	1,  // 15: silo.plugin.v1.ValidateDestinationResponse.diagnostics:type_name -> silo.plugin.v1.FulfillmentDiagnostic
+	23, // 16: silo.plugin.v1.ValidateDestinationResponse.settings:type_name -> google.protobuf.Struct
+	23, // 17: silo.plugin.v1.ValidateDestinationResponse.suggestions:type_name -> google.protobuf.Struct
+	21, // 18: silo.plugin.v1.PlanRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	20, // 19: silo.plugin.v1.PlanRequest.connections:type_name -> silo.plugin.v1.RouterConnection
+	6,  // 20: silo.plugin.v1.PlanRequest.actions:type_name -> silo.plugin.v1.FulfillmentAction
+	13, // 21: silo.plugin.v1.PlanRequest.prior_operations:type_name -> silo.plugin.v1.FulfillmentOperation
+	2,  // 22: silo.plugin.v1.FulfillmentJob.attributes:type_name -> silo.plugin.v1.FulfillmentAttributes
+	23, // 23: silo.plugin.v1.FulfillmentJob.settings:type_name -> google.protobuf.Struct
+	1,  // 24: silo.plugin.v1.FulfillmentOmission.reason:type_name -> silo.plugin.v1.FulfillmentDiagnostic
+	10, // 25: silo.plugin.v1.PlanResponse.jobs:type_name -> silo.plugin.v1.FulfillmentJob
+	11, // 26: silo.plugin.v1.PlanResponse.omissions:type_name -> silo.plugin.v1.FulfillmentOmission
+	10, // 27: silo.plugin.v1.FulfillmentOperation.job:type_name -> silo.plugin.v1.FulfillmentJob
+	21, // 28: silo.plugin.v1.SubmitRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	20, // 29: silo.plugin.v1.SubmitRequest.connections:type_name -> silo.plugin.v1.RouterConnection
+	13, // 30: silo.plugin.v1.SubmitRequest.operations:type_name -> silo.plugin.v1.FulfillmentOperation
+	0,  // 31: silo.plugin.v1.FulfillmentResult.outcome:type_name -> silo.plugin.v1.FulfillmentOutcome
+	1,  // 32: silo.plugin.v1.FulfillmentResult.diagnostic:type_name -> silo.plugin.v1.FulfillmentDiagnostic
+	24, // 33: silo.plugin.v1.FulfillmentResult.progress:type_name -> silo.plugin.v1.DownloadProgress
+	25, // 34: silo.plugin.v1.FulfillmentResult.wording:type_name -> silo.plugin.v1.RequestStatusWording
+	15, // 35: silo.plugin.v1.SubmitResponse.results:type_name -> silo.plugin.v1.FulfillmentResult
+	21, // 36: silo.plugin.v1.GetStatusRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	20, // 37: silo.plugin.v1.GetStatusRequest.connections:type_name -> silo.plugin.v1.RouterConnection
+	13, // 38: silo.plugin.v1.GetStatusRequest.operations:type_name -> silo.plugin.v1.FulfillmentOperation
+	15, // 39: silo.plugin.v1.GetStatusResponse.results:type_name -> silo.plugin.v1.FulfillmentResult
+	4,  // 40: silo.plugin.v1.RequestFulfillment.DescribeConnection:input_type -> silo.plugin.v1.DescribeConnectionRequest
+	7,  // 41: silo.plugin.v1.RequestFulfillment.ValidateDestination:input_type -> silo.plugin.v1.ValidateDestinationRequest
+	9,  // 42: silo.plugin.v1.RequestFulfillment.Plan:input_type -> silo.plugin.v1.PlanRequest
+	14, // 43: silo.plugin.v1.RequestFulfillment.Submit:input_type -> silo.plugin.v1.SubmitRequest
+	17, // 44: silo.plugin.v1.RequestFulfillment.GetStatus:input_type -> silo.plugin.v1.GetStatusRequest
+	5,  // 45: silo.plugin.v1.RequestFulfillment.DescribeConnection:output_type -> silo.plugin.v1.DescribeConnectionResponse
+	8,  // 46: silo.plugin.v1.RequestFulfillment.ValidateDestination:output_type -> silo.plugin.v1.ValidateDestinationResponse
+	12, // 47: silo.plugin.v1.RequestFulfillment.Plan:output_type -> silo.plugin.v1.PlanResponse
+	16, // 48: silo.plugin.v1.RequestFulfillment.Submit:output_type -> silo.plugin.v1.SubmitResponse
+	18, // 49: silo.plugin.v1.RequestFulfillment.GetStatus:output_type -> silo.plugin.v1.GetStatusResponse
+	45, // [45:50] is the sub-list for method output_type
+	40, // [40:45] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_request_fulfillment_proto_init() }

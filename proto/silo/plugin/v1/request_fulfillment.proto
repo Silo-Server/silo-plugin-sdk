@@ -46,6 +46,12 @@ message DescribeConnectionRequest {
   RouterConnection connection = 2;
   bool probe = 3;
   string media_type = 4;
+  // With an action, resolve requester and approver choices for this exact
+  // destination, variant, and route. Without one, return field declarations
+  // without fetching per-title choices. Omit requester identity for discovery.
+  FulfillmentAction action = 5;
+  RequestDescriptor request = 6;
+  string source = 7; // same routing mode as PlanRequest
 }
 
 message DescribeConnectionResponse {
@@ -59,6 +65,8 @@ message DescribeConnectionResponse {
   repeated FulfillmentDiagnostic diagnostics = 8;
   string revision = 9;
   repeated string connection_types = 10;
+  // Role-specific string selects. Default values describe the effective
+  // destination settings. Option values are private to the host and plugin.
   repeated AdminFormField requester_fields = 11;
   repeated AdminFormField approver_fields = 12;
   // Nonsecret suggestions only. Never overwrite an existing value silently.
@@ -71,6 +79,8 @@ message FulfillmentAction {
   string variant_id = 3;
   bool required = 4;
   google.protobuf.Struct overrides = 5;
+  // Host-validated string selections for this action. The plugin checks
+  // membership against the effective destination and owns type conversion.
   google.protobuf.Struct choices = 6;
   string description_revision = 7;
 }
