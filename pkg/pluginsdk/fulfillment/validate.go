@@ -31,7 +31,17 @@ func validDiagnostic(d *v1.FulfillmentDiagnostic) bool {
 // ValidatePlan verifies that each action authorized by the host is accounted
 // for exactly once. An empty plan is never a successful fulfillment.
 func ValidatePlan(req *v1.PlanRequest, plan *v1.PlanResponse) error {
-	if len(plan.GetJobs()) == 0 || len(plan.GetJobs()) > MaxJobs || len(req.GetActions()) > MaxJobs || len(plan.GetOmissions()) > MaxJobs {
+	if len(plan.GetJobs()) == 0 {
+		return errors.New("empty fulfillment plan")
+	}
+	return ValidatePlanGroup(req, plan)
+}
+
+// ValidatePlanGroup checks one provider's part of a larger plan. A provider
+// with optional work only may explicitly omit every action. The host still
+// has to require actual work across the combined plan.
+func ValidatePlanGroup(req *v1.PlanRequest, plan *v1.PlanResponse) error {
+	if len(req.GetActions()) == 0 || len(plan.GetJobs()) > MaxJobs || len(req.GetActions()) > MaxJobs || len(plan.GetOmissions()) > MaxJobs {
 		return errors.New("invalid fulfillment job or action count")
 	}
 	connections := map[string]bool{}

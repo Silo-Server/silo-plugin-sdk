@@ -93,3 +93,21 @@ func TestOnlyExpectedObservations(t *testing.T) {
 		t.Fatal("foreign target")
 	}
 }
+
+func TestOptionalOwnerOmission(t *testing.T) {
+	r := &v1.PlanRequest{Actions: []*v1.FulfillmentAction{{Id: "dub"}}}
+	response := &v1.PlanResponse{Omissions: []*v1.FulfillmentOmission{{ActionId: "dub", Reason: &v1.FulfillmentDiagnostic{Code: "unavailable"}}}}
+	if err := fulfillment.ValidatePlanGroup(r, response); err != nil {
+		t.Fatal(err)
+	}
+	if err := fulfillment.ValidatePlan(r, response); err == nil {
+		t.Fatal("empty overall plan succeeded")
+	}
+	if err := fulfillment.ValidatePlanGroup(r, nil); err == nil {
+		t.Fatal("silent omission")
+	}
+	r.Actions[0].Required = true
+	if err := fulfillment.ValidatePlanGroup(r, response); err == nil {
+		t.Fatal("required omission")
+	}
+}
