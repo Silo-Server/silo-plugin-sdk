@@ -352,6 +352,9 @@ func validateRequestRouterCapability(descriptor *pluginv1.CapabilityDescriptor) 
 	if descriptor.GetType() != capability.RequestRouter && descriptor.GetRequestRouter() != nil {
 		return fmt.Errorf("plugin capability %q: request_router descriptor requires type %q", descriptor.GetId(), capability.RequestRouter)
 	}
+	if f := descriptor.GetRequestRouter().GetFulfillment(); f != nil && f.GetRevision() != 1 {
+		return fmt.Errorf("plugin capability %q: unsupported request fulfillment revision %d", descriptor.GetId(), f.GetRevision())
+	}
 	if err := ValidateRequestRouterWording(descriptor.GetRequestRouter().GetWording()); err != nil {
 		return fmt.Errorf("plugin capability %q: %w", descriptor.GetId(), err)
 	}

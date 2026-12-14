@@ -225,3 +225,13 @@ func TestValidateRequestStatusWording(t *testing.T) {
 		}
 	}
 }
+
+func TestFulfillmentRevision(t *testing.T) {
+	for _, v := range []string{"0", "1", "2"} {
+		raw := []byte(`{"plugin_id":"example.manual","version":"1.0.0","silo_api_version":"v1","capabilities":[{"type":"request_router.v1","id":"manual","display_name":"Manual","request_router":{"fulfillment":{"revision":` + v + `}}}]}`)
+		_, err := publicmanifest.Load(raw)
+		if (v == "1") != (err == nil) {
+			t.Errorf("revision %s: %v", v, err)
+		}
+	}
+}

@@ -1,0 +1,173 @@
+syntax = "proto3";
+
+package silo.plugin.v1;
+
+option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1";
+
+import "google/protobuf/struct.proto";
+import "silo/plugin/v1/common.proto";
+import "silo/plugin/v1/request_router.proto";
+
+// Only Submit may create work. A lost Submit reply must be reconciled via
+// GetStatus. Never switch to the legacy Fulfill method to retry it.
+service RequestFulfillment {
+  rpc DescribeConnection(DescribeConnectionRequest) returns (DescribeConnectionResponse);
+  rpc ValidateDestination(ValidateDestinationRequest) returns (ValidateDestinationResponse);
+  rpc Plan(PlanRequest) returns (PlanResponse);
+  rpc Submit(SubmitRequest) returns (SubmitResponse);
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+}
+
+message FulfillmentDiagnostic {
+  string code = 1;
+  string message = 2; // bounded, safe to display, never an upstream response
+  string field = 3;
+  bool retryable = 4;
+  uint32 retry_after_seconds = 5;
+}
+
+message FulfillmentAttributes {
+  int32 height = 1; // 0 indicates no exact resolution requirement
+  string audio_language = 2;
+  string edition = 3;
+  string dynamic_range = 4;
+}
+
+message FulfillmentVariant {
+  string id = 1;
+  string label = 2;
+  FulfillmentAttributes attributes = 3;
+  bool is_4k = 4;
+  bool is_default = 5;
+}
+
+message DescribeConnectionRequest {
+  string capability_id = 1;
+  RouterConnection connection = 2;
+  bool probe = 3;
+  string media_type = 4;
+}
+
+message DescribeConnectionResponse {
+  string display_name = 1;
+  repeated string media_types = 2;
+  repeated FulfillmentVariant variants = 3;
+  repeated string required_ids = 4;
+  bool supports_seasons = 5;
+  bool supports_delegation = 6;
+  repeated AdminFormField route_fields = 7;
+  repeated FulfillmentDiagnostic diagnostics = 8;
+  string revision = 9;
+  repeated string connection_types = 10;
+  repeated AdminFormField requester_fields = 11;
+  repeated AdminFormField approver_fields = 12;
+  // Nonsecret suggestions only. Never overwrite an existing value silently.
+  google.protobuf.Struct suggested_config = 13;
+}
+
+message FulfillmentAction {
+  string id = 1;
+  string connection_id = 2; // empty delegates within the supplied connections
+  string variant_id = 3;
+  bool required = 4;
+  google.protobuf.Struct overrides = 5;
+  google.protobuf.Struct choices = 6;
+  string description_revision = 7;
+}
+
+message ValidateDestinationRequest {
+  string capability_id = 1;
+  RouterConnection connection = 2;
+  FulfillmentAction action = 3;
+  string media_type = 4;
+}
+
+message ValidateDestinationResponse {
+  map<string, string> field_errors = 1;
+  repeated FulfillmentDiagnostic diagnostics = 2;
+  google.protobuf.Struct settings = 3;
+  google.protobuf.Struct suggestions = 4;
+}
+
+message PlanRequest {
+  string capability_id = 1;
+  RequestDescriptor request = 2;
+  repeated RouterConnection connections = 3;
+  repeated FulfillmentAction actions = 4;
+  string request_id = 5;
+  repeated FulfillmentOperation prior_operations = 6;
+  string source = 7;
+  bool exact_seasons = 8;
+}
+
+message FulfillmentJob {
+  string key = 1; // stable inside this capability and plan
+  string connection_id = 2;
+  string variant_id = 3;
+  repeated string action_ids = 4;
+  FulfillmentAttributes attributes = 5;
+  google.protobuf.Struct settings = 6; // non-secret effective execution settings
+  string label = 7;
+}
+
+message FulfillmentOmission {
+  string action_id = 1;
+  FulfillmentDiagnostic reason = 2;
+}
+
+message PlanResponse {
+  repeated FulfillmentJob jobs = 1;
+  repeated FulfillmentOmission omissions = 2;
+}
+
+message FulfillmentOperation {
+  string target_id = 1;
+  string operation_key = 2; // reused for recovery of the same upstream write
+  FulfillmentJob job = 3;
+  string external_id = 4;
+}
+
+message SubmitRequest {
+  string capability_id = 1;
+  RequestDescriptor request = 2;
+  repeated RouterConnection connections = 3;
+  repeated FulfillmentOperation operations = 4;
+  string request_id = 5;
+  int64 plan_revision = 6;
+}
+
+enum FulfillmentOutcome {
+  FULFILLMENT_OUTCOME_UNSPECIFIED = 0;
+  FULFILLMENT_OUTCOME_ACCEPTED = 1;
+  FULFILLMENT_OUTCOME_ALREADY_PRESENT = 2;
+  FULFILLMENT_OUTCOME_REJECTED = 3;
+  FULFILLMENT_OUTCOME_RETRYABLE = 4; // known not to have reached upstream
+  FULFILLMENT_OUTCOME_UNCERTAIN = 5;
+}
+
+message FulfillmentResult {
+  string target_id = 1;
+  FulfillmentOutcome outcome = 2;
+  string external_id = 3;
+  string status = 4; // queued, downloading, completed or failed
+  FulfillmentDiagnostic diagnostic = 5;
+  DownloadProgress progress = 6;
+  RequestStatusWording wording = 7;
+  uint32 poll_after_seconds = 8;
+}
+
+message SubmitResponse {
+  repeated FulfillmentResult results = 1;
+}
+
+message GetStatusRequest {
+  string capability_id = 1;
+  RequestDescriptor request = 2;
+  repeated RouterConnection connections = 3;
+  repeated FulfillmentOperation operations = 4;
+  string request_id = 5;
+}
+
+message GetStatusResponse {
+  repeated FulfillmentResult results = 1;
+}
