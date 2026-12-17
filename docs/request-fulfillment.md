@@ -39,11 +39,14 @@ represent either the manual order or two copies at the same resolution.
    Use `fulfillment.SingleJob` for a single explicit destination. Keep
    credentials out of job settings. Omit an optional action only with an
    explanation. The host rejects required omissions and unaccounted actions.
-   Validate the result with `fulfillment.ValidatePlan`. An explicit season
-   request must never expand to a whole series.
+   Use `fulfillment.ValidatePlanGroup` for one provider’s response. A
+   provider with only optional work may explain why it omitted every
+   action. The host still requires at least one job across all providers.
+   Use `fulfillment.ValidatePlan` when the response itself must contain
+   work. An explicit season request must never expand to a whole series.
 4. Keep these operations read-only. Running
    `fulfillmenttest.CheckPlan(t, client, request)` against a fixed test
-   upstream checks repeatability and coverage. Count calls at the upstream
+   upstream checks repeatability and coverage for a nonempty plan. Count calls at the upstream
    separately to detect writes during preview.
 
 ## Submission and recovery
