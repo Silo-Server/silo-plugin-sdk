@@ -7,11 +7,20 @@ SDK-specific workflow.
 
 ## Before you start
 
-Open an [issue](https://github.com/Silo-Server/silo-plugin-sdk/issues) before
-adding or changing a capability, protobuf contract, manifest field, runtime
-behavior, or public Go API. The SDK is a versioned contract consumed by
-`silo-server` and every plugin, so identify affected downstream repositories and
-the intended compatibility strategy before implementation.
+We accept pull requests from maintainers and eligible contributors. Contributors
+need a previous pull request merged in a Silo repository or a maintainer’s
+invitation.
+
+Bug fixes do not require a new issue. Describe the problem and how you verified
+the fix in the pull request. Link an existing issue if one covers the bug.
+
+For work beyond a bug fix, coordinate with maintainers before adding or
+changing a capability, protobuf contract, manifest field, runtime behavior, or
+public Go API.
+
+The SDK is a versioned contract consumed by `silo-server` and every plugin, so
+identify affected downstream repositories and the intended compatibility
+strategy before implementation.
 
 Host-only behavior belongs in
 [`silo-server`](https://github.com/Silo-Server/silo-server); provider-specific
