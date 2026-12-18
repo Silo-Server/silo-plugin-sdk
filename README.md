@@ -632,8 +632,8 @@ go test ./...
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and
 [docs/compatibility.md](docs/compatibility.md) before opening a pull request.
-Public Go, protobuf, runtime, and manifest changes should start as an issue and
-identify affected downstream repositories.
+Identify downstream repositories affected by public Go, protobuf, runtime
+or manifest changes. Bug fixes do not require a new issue.
 
 ## Naming and branding
 
