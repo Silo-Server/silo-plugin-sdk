@@ -14,6 +14,7 @@ func TestRequestRouterDescriptorRoundTrip(t *testing.T) {
 		name       string
 		descriptor *pluginv1.RequestRouterDescriptor
 	}{
+		{name: "planned", descriptor: &pluginv1.RequestRouterDescriptor{Fulfillment: &pluginv1.RequestFulfillmentDescriptor{Revision: 1}}},
 		{name: "seasons", descriptor: &pluginv1.RequestRouterDescriptor{SupportsSeasons: true}},
 		{name: "download progress", descriptor: &pluginv1.RequestRouterDescriptor{ReportsDownloadProgress: true}},
 		{name: "both", descriptor: &pluginv1.RequestRouterDescriptor{SupportsSeasons: true, ReportsDownloadProgress: true}},

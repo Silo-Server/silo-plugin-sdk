@@ -100,6 +100,7 @@ type optionalServices struct {
 	issueTracker                 pluginv1.IssueTrackerServer
 	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
+	requestFulfillment           pluginv1.RequestFulfillmentServer
 }
 
 func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalServices) plugin.PluginSet {
@@ -108,7 +109,7 @@ func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalS
 	if optional.watchSyncDeviceAuthorization == nil && optional.authProviderChecks == nil &&
 		optional.networkIdentityAuth == nil && optional.configurationChecks == nil &&
 		optional.notificationChannel == nil && optional.watchSyncCustomLists == nil &&
-		optional.issueTracker == nil && optional.issueTrackerMessages == nil && optional.episodeOrders == nil {
+		optional.issueTracker == nil && optional.issueTrackerMessages == nil && optional.episodeOrders == nil && optional.requestFulfillment == nil {
 		return DefaultPluginSet(servers)
 	}
 	return plugin.PluginSet{
@@ -277,6 +278,9 @@ func (p *grpcPluginWithOptionalServices) GRPCServer(
 	}
 	if p.optional.issueTrackerMessages != nil {
 		pluginv1.RegisterIssueTrackerMessagesServer(server, p.optional.issueTrackerMessages)
+	}
+	if p.optional.requestFulfillment != nil {
+		pluginv1.RegisterRequestFulfillmentServer(server, p.optional.requestFulfillment)
 	}
 	if p.optional.episodeOrders != nil {
 		pluginv1.RegisterEpisodeOrdersServer(server, p.optional.episodeOrders)

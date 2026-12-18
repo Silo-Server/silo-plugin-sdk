@@ -103,6 +103,8 @@ message RequestRouterDescriptor {
   // base_url_optional declares that the plugin works without a base URL. The
   // host's admin form then saves and tests a server without one.
   bool base_url_optional = 5;
+  // Field 6 is allocated to requester options. Absent means legacy only.
+  RequestFulfillmentDescriptor fulfillment = 7;
 }
 
 // RequestRouterWording names the part of a request that a request router
@@ -298,4 +300,11 @@ message ValidateRequest {
 message ValidateResponse {
   map<string, string> field_errors = 1; // keyed by config field; empty = no field errors
   string form_error = 2;                 // form-level error; empty = none
+}
+
+// An optional companion service. Standalone registration keeps the original
+// RequestRouter Go interface source-compatible with existing plugins.
+message RequestFulfillmentDescriptor {
+  uint32 revision = 1; // 1 for the initial protocol
+  repeated string features = 2;
 }

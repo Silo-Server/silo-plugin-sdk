@@ -35,7 +35,7 @@ The SDK ships protobuf contracts for every capability the host understands:
 - `event_consumer.v1`
 - `auth_provider.v1`
 - `http_routes.v1`
-- `request_router.v1`
+- `request_router.v1` (see [planned requests](docs/request-fulfillment.md))
 - `scan_source.v1`
 - `watch_sync_provider.v1`
 - `network_access_provider.v1`

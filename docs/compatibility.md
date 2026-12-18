@@ -160,6 +160,14 @@ recognize, so a host can fall back to the default order when a provider drops
 an order. `EpisodeRecord.absolute_number`, `default_season_number` and
 `default_episode_number` are `optional` because season 0 holds specials.
 
+The [request fulfillment companion](request-fulfillment.md) uses
+`RequestRouterDescriptor.fulfillment`. Hosts that understand revision 1
+can select the new service for a new request. An absent descriptor or a host
+that ignored it retains the legacy protocol. An operation that was already
+submitted must keep the original service through status checks and retries.
+A host that installed a plugin before it could store this descriptor needs
+to refresh the installation before using the companion.
+
 ## Presence-Sensitive Optional Fields
 
 Some contract fields use proto3 `optional` because absence and zero have
