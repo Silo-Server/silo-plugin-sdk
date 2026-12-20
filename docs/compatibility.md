@@ -168,6 +168,16 @@ submitted must keep the original service through status checks and retries.
 A host that installed a plugin before it could store this descriptor needs
 to refresh the installation before using the companion.
 
+Revision 1 plugins can optionally advertise `results.v1` in the fulfillment
+descriptor’s `features`. A supporting host sends a present `FulfillmentHost`
+when describing, validating, planning and submitting. An empty message
+advertises no file facts. Older hosts omit the message. The plugin must
+preserve safe original behavior for those callers. An upgraded host checks
+the installed feature declaration before using the extension, since an old
+binary may ignore unknown fields. If support disappears while work is pending,
+retain its result and recovery bindings and wait for a compatible provider.
+Never downgrade a saved operation to get it through dispatch.
+
 ## Presence-Sensitive Optional Fields
 
 Some contract fields use proto3 `optional` because absence and zero have

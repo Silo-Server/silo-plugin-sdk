@@ -156,19 +156,72 @@ func (x *FulfillmentDiagnostic) GetRetryAfterSeconds() uint32 {
 	return 0
 }
 
+// A host sends this only to a capability advertising results.v1. Absence
+// retains the original revision 1 protocol. An empty message means the host
+// can verify a matching title or season but no additional file requirements.
+type FulfillmentHost struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Supported facts include height, audio_language, edition, dynamic_range
+	// and any agreed namespaced property keys. Height covers exact and maximum.
+	Evidence      []string `protobuf:"bytes,1,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FulfillmentHost) Reset() {
+	*x = FulfillmentHost{}
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FulfillmentHost) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FulfillmentHost) ProtoMessage() {}
+
+func (x *FulfillmentHost) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FulfillmentHost.ProtoReflect.Descriptor instead.
+func (*FulfillmentHost) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *FulfillmentHost) GetEvidence() []string {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+// All constraints must hold on the same file. A missing fact cannot prove
+// a constraint. With results.v1, empty attributes accept any matching file.
 type FulfillmentAttributes struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Height        int32                  `protobuf:"varint,1,opt,name=height,proto3" json:"height,omitempty"` // 0 indicates no exact resolution requirement
 	AudioLanguage string                 `protobuf:"bytes,2,opt,name=audio_language,json=audioLanguage,proto3" json:"audio_language,omitempty"`
 	Edition       string                 `protobuf:"bytes,3,opt,name=edition,proto3" json:"edition,omitempty"`
 	DynamicRange  string                 `protobuf:"bytes,4,opt,name=dynamic_range,json=dynamicRange,proto3" json:"dynamic_range,omitempty"`
+	MaxHeight     int32                  `protobuf:"varint,5,opt,name=max_height,json=maxHeight,proto3" json:"max_height,omitempty"`                                                           // inclusive, zero for no ceiling, exclusive with height
+	Properties    map[string]string      `protobuf:"bytes,6,rep,name=properties,proto3" json:"properties,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // exact matches on negotiated, namespaced facts
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FulfillmentAttributes) Reset() {
 	*x = FulfillmentAttributes{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[1]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -180,7 +233,7 @@ func (x *FulfillmentAttributes) String() string {
 func (*FulfillmentAttributes) ProtoMessage() {}
 
 func (x *FulfillmentAttributes) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[1]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -193,7 +246,7 @@ func (x *FulfillmentAttributes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FulfillmentAttributes.ProtoReflect.Descriptor instead.
 func (*FulfillmentAttributes) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{1}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *FulfillmentAttributes) GetHeight() int32 {
@@ -224,20 +277,38 @@ func (x *FulfillmentAttributes) GetDynamicRange() string {
 	return ""
 }
 
+func (x *FulfillmentAttributes) GetMaxHeight() int32 {
+	if x != nil {
+		return x.MaxHeight
+	}
+	return 0
+}
+
+func (x *FulfillmentAttributes) GetProperties() map[string]string {
+	if x != nil {
+		return x.Properties
+	}
+	return nil
+}
+
 type FulfillmentVariant struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Attributes    *FulfillmentAttributes `protobuf:"bytes,3,opt,name=attributes,proto3" json:"attributes,omitempty"`
-	Is_4K         bool                   `protobuf:"varint,4,opt,name=is_4k,json=is4k,proto3" json:"is_4k,omitempty"`
-	IsDefault     bool                   `protobuf:"varint,5,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Label      string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Attributes *FulfillmentAttributes `protobuf:"bytes,3,opt,name=attributes,proto3" json:"attributes,omitempty"`
+	Is_4K      bool                   `protobuf:"varint,4,opt,name=is_4k,json=is4k,proto3" json:"is_4k,omitempty"` // for hosts without results.v1
+	IsDefault  bool                   `protobuf:"varint,5,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	// Stable result within the plugin and capability across connections,
+	// settings and retries. Distinct from the route variant and operation key.
+	ResultId      string `protobuf:"bytes,6,opt,name=result_id,json=resultId,proto3" json:"result_id,omitempty"`
+	Requestable   bool   `protobuf:"varint,7,opt,name=requestable,proto3" json:"requestable,omitempty"` // eligible for independent selection under host policy
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FulfillmentVariant) Reset() {
 	*x = FulfillmentVariant{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[2]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -249,7 +320,7 @@ func (x *FulfillmentVariant) String() string {
 func (*FulfillmentVariant) ProtoMessage() {}
 
 func (x *FulfillmentVariant) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[2]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -262,7 +333,7 @@ func (x *FulfillmentVariant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FulfillmentVariant.ProtoReflect.Descriptor instead.
 func (*FulfillmentVariant) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{2}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *FulfillmentVariant) GetId() string {
@@ -300,6 +371,20 @@ func (x *FulfillmentVariant) GetIsDefault() bool {
 	return false
 }
 
+func (x *FulfillmentVariant) GetResultId() string {
+	if x != nil {
+		return x.ResultId
+	}
+	return ""
+}
+
+func (x *FulfillmentVariant) GetRequestable() bool {
+	if x != nil {
+		return x.Requestable
+	}
+	return false
+}
+
 type DescribeConnectionRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	CapabilityId string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
@@ -312,13 +397,14 @@ type DescribeConnectionRequest struct {
 	Action        *FulfillmentAction `protobuf:"bytes,5,opt,name=action,proto3" json:"action,omitempty"`
 	Request       *RequestDescriptor `protobuf:"bytes,6,opt,name=request,proto3" json:"request,omitempty"`
 	Source        string             `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"` // same routing mode as PlanRequest
+	Host          *FulfillmentHost   `protobuf:"bytes,8,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DescribeConnectionRequest) Reset() {
 	*x = DescribeConnectionRequest{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[3]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -330,7 +416,7 @@ func (x *DescribeConnectionRequest) String() string {
 func (*DescribeConnectionRequest) ProtoMessage() {}
 
 func (x *DescribeConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[3]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -343,7 +429,7 @@ func (x *DescribeConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeConnectionRequest.ProtoReflect.Descriptor instead.
 func (*DescribeConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{3}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *DescribeConnectionRequest) GetCapabilityId() string {
@@ -395,6 +481,13 @@ func (x *DescribeConnectionRequest) GetSource() string {
 	return ""
 }
 
+func (x *DescribeConnectionRequest) GetHost() *FulfillmentHost {
+	if x != nil {
+		return x.Host
+	}
+	return nil
+}
+
 type DescribeConnectionResponse struct {
 	state              protoimpl.MessageState   `protogen:"open.v1"`
 	DisplayName        string                   `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
@@ -413,13 +506,16 @@ type DescribeConnectionResponse struct {
 	ApproverFields  []*AdminFormField `protobuf:"bytes,12,rep,name=approver_fields,json=approverFields,proto3" json:"approver_fields,omitempty"`
 	// Nonsecret suggestions only. Never overwrite an existing value silently.
 	SuggestedConfig *structpb.Struct `protobuf:"bytes,13,opt,name=suggested_config,json=suggestedConfig,proto3" json:"suggested_config,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Optional semantics for declared field keys. For example, profile or
+	// folder. Unknown roles are display hints and grant no permissions.
+	FieldRoles    map[string]string `protobuf:"bytes,14,rep,name=field_roles,json=fieldRoles,proto3" json:"field_roles,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DescribeConnectionResponse) Reset() {
 	*x = DescribeConnectionResponse{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[4]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -431,7 +527,7 @@ func (x *DescribeConnectionResponse) String() string {
 func (*DescribeConnectionResponse) ProtoMessage() {}
 
 func (x *DescribeConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[4]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -444,7 +540,7 @@ func (x *DescribeConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeConnectionResponse.ProtoReflect.Descriptor instead.
 func (*DescribeConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{4}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DescribeConnectionResponse) GetDisplayName() string {
@@ -538,6 +634,13 @@ func (x *DescribeConnectionResponse) GetSuggestedConfig() *structpb.Struct {
 	return nil
 }
 
+func (x *DescribeConnectionResponse) GetFieldRoles() map[string]string {
+	if x != nil {
+		return x.FieldRoles
+	}
+	return nil
+}
+
 type FulfillmentAction struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -549,13 +652,16 @@ type FulfillmentAction struct {
 	// membership against the effective destination and owns type conversion.
 	Choices             *structpb.Struct `protobuf:"bytes,6,opt,name=choices,proto3" json:"choices,omitempty"`
 	DescriptionRevision string           `protobuf:"bytes,7,opt,name=description_revision,json=descriptionRevision,proto3" json:"description_revision,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Copy the authorized result and requirements from the current variant.
+	ResultId      string                 `protobuf:"bytes,8,opt,name=result_id,json=resultId,proto3" json:"result_id,omitempty"`
+	Attributes    *FulfillmentAttributes `protobuf:"bytes,9,opt,name=attributes,proto3" json:"attributes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FulfillmentAction) Reset() {
 	*x = FulfillmentAction{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -567,7 +673,7 @@ func (x *FulfillmentAction) String() string {
 func (*FulfillmentAction) ProtoMessage() {}
 
 func (x *FulfillmentAction) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -580,7 +686,7 @@ func (x *FulfillmentAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FulfillmentAction.ProtoReflect.Descriptor instead.
 func (*FulfillmentAction) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{5}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *FulfillmentAction) GetId() string {
@@ -632,19 +738,34 @@ func (x *FulfillmentAction) GetDescriptionRevision() string {
 	return ""
 }
 
+func (x *FulfillmentAction) GetResultId() string {
+	if x != nil {
+		return x.ResultId
+	}
+	return ""
+}
+
+func (x *FulfillmentAction) GetAttributes() *FulfillmentAttributes {
+	if x != nil {
+		return x.Attributes
+	}
+	return nil
+}
+
 type ValidateDestinationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CapabilityId  string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
 	Connection    *RouterConnection      `protobuf:"bytes,2,opt,name=connection,proto3" json:"connection,omitempty"`
 	Action        *FulfillmentAction     `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
 	MediaType     string                 `protobuf:"bytes,4,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Host          *FulfillmentHost       `protobuf:"bytes,5,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ValidateDestinationRequest) Reset() {
 	*x = ValidateDestinationRequest{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +777,7 @@ func (x *ValidateDestinationRequest) String() string {
 func (*ValidateDestinationRequest) ProtoMessage() {}
 
 func (x *ValidateDestinationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +790,7 @@ func (x *ValidateDestinationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateDestinationRequest.ProtoReflect.Descriptor instead.
 func (*ValidateDestinationRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{6}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ValidateDestinationRequest) GetCapabilityId() string {
@@ -700,6 +821,13 @@ func (x *ValidateDestinationRequest) GetMediaType() string {
 	return ""
 }
 
+func (x *ValidateDestinationRequest) GetHost() *FulfillmentHost {
+	if x != nil {
+		return x.Host
+	}
+	return nil
+}
+
 type ValidateDestinationResponse struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	FieldErrors   map[string]string        `protobuf:"bytes,1,rep,name=field_errors,json=fieldErrors,proto3" json:"field_errors,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -712,7 +840,7 @@ type ValidateDestinationResponse struct {
 
 func (x *ValidateDestinationResponse) Reset() {
 	*x = ValidateDestinationResponse{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -724,7 +852,7 @@ func (x *ValidateDestinationResponse) String() string {
 func (*ValidateDestinationResponse) ProtoMessage() {}
 
 func (x *ValidateDestinationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -737,7 +865,7 @@ func (x *ValidateDestinationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateDestinationResponse.ProtoReflect.Descriptor instead.
 func (*ValidateDestinationResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{7}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ValidateDestinationResponse) GetFieldErrors() map[string]string {
@@ -778,13 +906,14 @@ type PlanRequest struct {
 	PriorOperations []*FulfillmentOperation `protobuf:"bytes,6,rep,name=prior_operations,json=priorOperations,proto3" json:"prior_operations,omitempty"`
 	Source          string                  `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
 	ExactSeasons    bool                    `protobuf:"varint,8,opt,name=exact_seasons,json=exactSeasons,proto3" json:"exact_seasons,omitempty"`
+	Host            *FulfillmentHost        `protobuf:"bytes,9,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PlanRequest) Reset() {
 	*x = PlanRequest{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -796,7 +925,7 @@ func (x *PlanRequest) String() string {
 func (*PlanRequest) ProtoMessage() {}
 
 func (x *PlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -809,7 +938,7 @@ func (x *PlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanRequest.ProtoReflect.Descriptor instead.
 func (*PlanRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{8}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PlanRequest) GetCapabilityId() string {
@@ -868,6 +997,67 @@ func (x *PlanRequest) GetExactSeasons() bool {
 	return false
 }
 
+func (x *PlanRequest) GetHost() *FulfillmentHost {
+	if x != nil {
+		return x.Host
+	}
+	return nil
+}
+
+// Freeze the effective owner before Submit. Never derive a replacement from
+// a later account mapping. This information is private to the host and plugin.
+type FulfillmentRecovery struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OwnerBinding  []byte                 `protobuf:"bytes,1,opt,name=owner_binding,json=ownerBinding,proto3" json:"owner_binding,omitempty"` // opaque nonsecret identifier, 1 to 512 bytes
+	ReplaySafe    bool                   `protobuf:"varint,2,opt,name=replay_safe,json=replaySafe,proto3" json:"replay_safe,omitempty"`      // durable deduplication by operation key, even after restart
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FulfillmentRecovery) Reset() {
+	*x = FulfillmentRecovery{}
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FulfillmentRecovery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FulfillmentRecovery) ProtoMessage() {}
+
+func (x *FulfillmentRecovery) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FulfillmentRecovery.ProtoReflect.Descriptor instead.
+func (*FulfillmentRecovery) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *FulfillmentRecovery) GetOwnerBinding() []byte {
+	if x != nil {
+		return x.OwnerBinding
+	}
+	return nil
+}
+
+func (x *FulfillmentRecovery) GetReplaySafe() bool {
+	if x != nil {
+		return x.ReplaySafe
+	}
+	return false
+}
+
 type FulfillmentJob struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"` // stable inside this capability and plan
@@ -877,13 +1067,15 @@ type FulfillmentJob struct {
 	Attributes    *FulfillmentAttributes `protobuf:"bytes,5,opt,name=attributes,proto3" json:"attributes,omitempty"`
 	Settings      *structpb.Struct       `protobuf:"bytes,6,opt,name=settings,proto3" json:"settings,omitempty"` // non-secret effective execution settings
 	Label         string                 `protobuf:"bytes,7,opt,name=label,proto3" json:"label,omitempty"`
+	ResultId      string                 `protobuf:"bytes,8,opt,name=result_id,json=resultId,proto3" json:"result_id,omitempty"`
+	Recovery      *FulfillmentRecovery   `protobuf:"bytes,9,opt,name=recovery,proto3" json:"recovery,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FulfillmentJob) Reset() {
 	*x = FulfillmentJob{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -895,7 +1087,7 @@ func (x *FulfillmentJob) String() string {
 func (*FulfillmentJob) ProtoMessage() {}
 
 func (x *FulfillmentJob) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -908,7 +1100,7 @@ func (x *FulfillmentJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FulfillmentJob.ProtoReflect.Descriptor instead.
 func (*FulfillmentJob) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{9}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FulfillmentJob) GetKey() string {
@@ -960,6 +1152,20 @@ func (x *FulfillmentJob) GetLabel() string {
 	return ""
 }
 
+func (x *FulfillmentJob) GetResultId() string {
+	if x != nil {
+		return x.ResultId
+	}
+	return ""
+}
+
+func (x *FulfillmentJob) GetRecovery() *FulfillmentRecovery {
+	if x != nil {
+		return x.Recovery
+	}
+	return nil
+}
+
 type FulfillmentOmission struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ActionId      string                 `protobuf:"bytes,1,opt,name=action_id,json=actionId,proto3" json:"action_id,omitempty"`
@@ -970,7 +1176,7 @@ type FulfillmentOmission struct {
 
 func (x *FulfillmentOmission) Reset() {
 	*x = FulfillmentOmission{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -982,7 +1188,7 @@ func (x *FulfillmentOmission) String() string {
 func (*FulfillmentOmission) ProtoMessage() {}
 
 func (x *FulfillmentOmission) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -995,7 +1201,7 @@ func (x *FulfillmentOmission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FulfillmentOmission.ProtoReflect.Descriptor instead.
 func (*FulfillmentOmission) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{10}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *FulfillmentOmission) GetActionId() string {
@@ -1022,7 +1228,7 @@ type PlanResponse struct {
 
 func (x *PlanResponse) Reset() {
 	*x = PlanResponse{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1240,7 @@ func (x *PlanResponse) String() string {
 func (*PlanResponse) ProtoMessage() {}
 
 func (x *PlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1253,7 @@ func (x *PlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanResponse.ProtoReflect.Descriptor instead.
 func (*PlanResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{11}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PlanResponse) GetJobs() []*FulfillmentJob {
@@ -1076,7 +1282,7 @@ type FulfillmentOperation struct {
 
 func (x *FulfillmentOperation) Reset() {
 	*x = FulfillmentOperation{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1088,7 +1294,7 @@ func (x *FulfillmentOperation) String() string {
 func (*FulfillmentOperation) ProtoMessage() {}
 
 func (x *FulfillmentOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,7 +1307,7 @@ func (x *FulfillmentOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FulfillmentOperation.ProtoReflect.Descriptor instead.
 func (*FulfillmentOperation) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{12}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *FulfillmentOperation) GetTargetId() string {
@@ -1140,13 +1346,14 @@ type SubmitRequest struct {
 	Operations    []*FulfillmentOperation `protobuf:"bytes,4,rep,name=operations,proto3" json:"operations,omitempty"`
 	RequestId     string                  `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	PlanRevision  int64                   `protobuf:"varint,6,opt,name=plan_revision,json=planRevision,proto3" json:"plan_revision,omitempty"`
+	Host          *FulfillmentHost        `protobuf:"bytes,7,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubmitRequest) Reset() {
 	*x = SubmitRequest{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1158,7 +1365,7 @@ func (x *SubmitRequest) String() string {
 func (*SubmitRequest) ProtoMessage() {}
 
 func (x *SubmitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1171,7 +1378,7 @@ func (x *SubmitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitRequest.ProtoReflect.Descriptor instead.
 func (*SubmitRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{13}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SubmitRequest) GetCapabilityId() string {
@@ -1216,6 +1423,13 @@ func (x *SubmitRequest) GetPlanRevision() int64 {
 	return 0
 }
 
+func (x *SubmitRequest) GetHost() *FulfillmentHost {
+	if x != nil {
+		return x.Host
+	}
+	return nil
+}
+
 type FulfillmentResult struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	TargetId         string                 `protobuf:"bytes,1,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
@@ -1226,13 +1440,16 @@ type FulfillmentResult struct {
 	Progress         *DownloadProgress      `protobuf:"bytes,6,opt,name=progress,proto3" json:"progress,omitempty"`
 	Wording          *RequestStatusWording  `protobuf:"bytes,7,opt,name=wording,proto3" json:"wording,omitempty"`
 	PollAfterSeconds uint32                 `protobuf:"varint,8,opt,name=poll_after_seconds,json=pollAfterSeconds,proto3" json:"poll_after_seconds,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Return the binding only after verifying the observation belongs to
+	// the original owner. Omit unproven observations.
+	OwnerBinding  []byte `protobuf:"bytes,9,opt,name=owner_binding,json=ownerBinding,proto3" json:"owner_binding,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FulfillmentResult) Reset() {
 	*x = FulfillmentResult{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[14]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +1461,7 @@ func (x *FulfillmentResult) String() string {
 func (*FulfillmentResult) ProtoMessage() {}
 
 func (x *FulfillmentResult) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[14]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +1474,7 @@ func (x *FulfillmentResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FulfillmentResult.ProtoReflect.Descriptor instead.
 func (*FulfillmentResult) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{14}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *FulfillmentResult) GetTargetId() string {
@@ -1316,6 +1533,13 @@ func (x *FulfillmentResult) GetPollAfterSeconds() uint32 {
 	return 0
 }
 
+func (x *FulfillmentResult) GetOwnerBinding() []byte {
+	if x != nil {
+		return x.OwnerBinding
+	}
+	return nil
+}
+
 type SubmitResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Results       []*FulfillmentResult   `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
@@ -1325,7 +1549,7 @@ type SubmitResponse struct {
 
 func (x *SubmitResponse) Reset() {
 	*x = SubmitResponse{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[15]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1337,7 +1561,7 @@ func (x *SubmitResponse) String() string {
 func (*SubmitResponse) ProtoMessage() {}
 
 func (x *SubmitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[15]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1350,7 +1574,7 @@ func (x *SubmitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitResponse.ProtoReflect.Descriptor instead.
 func (*SubmitResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{15}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SubmitResponse) GetResults() []*FulfillmentResult {
@@ -1373,7 +1597,7 @@ type GetStatusRequest struct {
 
 func (x *GetStatusRequest) Reset() {
 	*x = GetStatusRequest{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[16]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1385,7 +1609,7 @@ func (x *GetStatusRequest) String() string {
 func (*GetStatusRequest) ProtoMessage() {}
 
 func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[16]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1398,7 +1622,7 @@ func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetStatusRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{16}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetStatusRequest) GetCapabilityId() string {
@@ -1445,7 +1669,7 @@ type GetStatusResponse struct {
 
 func (x *GetStatusResponse) Reset() {
 	*x = GetStatusResponse{}
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[17]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1457,7 +1681,7 @@ func (x *GetStatusResponse) String() string {
 func (*GetStatusResponse) ProtoMessage() {}
 
 func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[17]
+	mi := &file_silo_plugin_v1_request_fulfillment_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1470,7 +1694,7 @@ func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetStatusResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{17}
+	return file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetStatusResponse) GetResults() []*FulfillmentResult {
@@ -1490,12 +1714,22 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x14\n" +
 	"\x05field\x18\x03 \x01(\tR\x05field\x12\x1c\n" +
 	"\tretryable\x18\x04 \x01(\bR\tretryable\x12.\n" +
-	"\x13retry_after_seconds\x18\x05 \x01(\rR\x11retryAfterSeconds\"\x95\x01\n" +
+	"\x13retry_after_seconds\x18\x05 \x01(\rR\x11retryAfterSeconds\"-\n" +
+	"\x0fFulfillmentHost\x12\x1a\n" +
+	"\bevidence\x18\x01 \x03(\tR\bevidence\"\xca\x02\n" +
 	"\x15FulfillmentAttributes\x12\x16\n" +
 	"\x06height\x18\x01 \x01(\x05R\x06height\x12%\n" +
 	"\x0eaudio_language\x18\x02 \x01(\tR\raudioLanguage\x12\x18\n" +
 	"\aedition\x18\x03 \x01(\tR\aedition\x12#\n" +
-	"\rdynamic_range\x18\x04 \x01(\tR\fdynamicRange\"\xb5\x01\n" +
+	"\rdynamic_range\x18\x04 \x01(\tR\fdynamicRange\x12\x1d\n" +
+	"\n" +
+	"max_height\x18\x05 \x01(\x05R\tmaxHeight\x12U\n" +
+	"\n" +
+	"properties\x18\x06 \x03(\v25.silo.plugin.v1.FulfillmentAttributes.PropertiesEntryR\n" +
+	"properties\x1a=\n" +
+	"\x0fPropertiesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf4\x01\n" +
 	"\x12FulfillmentVariant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12E\n" +
@@ -1504,7 +1738,9 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"attributes\x12\x13\n" +
 	"\x05is_4k\x18\x04 \x01(\bR\x04is4k\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x05 \x01(\bR\tisDefault\"\xc7\x02\n" +
+	"is_default\x18\x05 \x01(\bR\tisDefault\x12\x1b\n" +
+	"\tresult_id\x18\x06 \x01(\tR\bresultId\x12 \n" +
+	"\vrequestable\x18\a \x01(\bR\vrequestable\"\xfc\x02\n" +
 	"\x19DescribeConnectionRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12@\n" +
 	"\n" +
@@ -1515,7 +1751,8 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"media_type\x18\x04 \x01(\tR\tmediaType\x129\n" +
 	"\x06action\x18\x05 \x01(\v2!.silo.plugin.v1.FulfillmentActionR\x06action\x12;\n" +
 	"\arequest\x18\x06 \x01(\v2!.silo.plugin.v1.RequestDescriptorR\arequest\x12\x16\n" +
-	"\x06source\x18\a \x01(\tR\x06source\"\xca\x05\n" +
+	"\x06source\x18\a \x01(\tR\x06source\x123\n" +
+	"\x04host\x18\b \x01(\v2\x1f.silo.plugin.v1.FulfillmentHostR\x04host\"\xe6\x06\n" +
 	"\x1aDescribeConnectionResponse\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x1f\n" +
 	"\vmedia_types\x18\x02 \x03(\tR\n" +
@@ -1531,7 +1768,12 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	" \x03(\tR\x0fconnectionTypes\x12I\n" +
 	"\x10requester_fields\x18\v \x03(\v2\x1e.silo.plugin.v1.AdminFormFieldR\x0frequesterFields\x12G\n" +
 	"\x0fapprover_fields\x18\f \x03(\v2\x1e.silo.plugin.v1.AdminFormFieldR\x0eapproverFields\x12B\n" +
-	"\x10suggested_config\x18\r \x01(\v2\x17.google.protobuf.StructR\x0fsuggestedConfig\"\xa0\x02\n" +
+	"\x10suggested_config\x18\r \x01(\v2\x17.google.protobuf.StructR\x0fsuggestedConfig\x12[\n" +
+	"\vfield_roles\x18\x0e \x03(\v2:.silo.plugin.v1.DescribeConnectionResponse.FieldRolesEntryR\n" +
+	"fieldRoles\x1a=\n" +
+	"\x0fFieldRolesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x84\x03\n" +
 	"\x11FulfillmentAction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x1d\n" +
@@ -1540,7 +1782,11 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"\brequired\x18\x04 \x01(\bR\brequired\x125\n" +
 	"\toverrides\x18\x05 \x01(\v2\x17.google.protobuf.StructR\toverrides\x121\n" +
 	"\achoices\x18\x06 \x01(\v2\x17.google.protobuf.StructR\achoices\x121\n" +
-	"\x14description_revision\x18\a \x01(\tR\x13descriptionRevision\"\xdd\x01\n" +
+	"\x14description_revision\x18\a \x01(\tR\x13descriptionRevision\x12\x1b\n" +
+	"\tresult_id\x18\b \x01(\tR\bresultId\x12E\n" +
+	"\n" +
+	"attributes\x18\t \x01(\v2%.silo.plugin.v1.FulfillmentAttributesR\n" +
+	"attributes\"\x92\x02\n" +
 	"\x1aValidateDestinationRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12@\n" +
 	"\n" +
@@ -1548,7 +1794,8 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"connection\x129\n" +
 	"\x06action\x18\x03 \x01(\v2!.silo.plugin.v1.FulfillmentActionR\x06action\x12\x1d\n" +
 	"\n" +
-	"media_type\x18\x04 \x01(\tR\tmediaType\"\xf7\x02\n" +
+	"media_type\x18\x04 \x01(\tR\tmediaType\x123\n" +
+	"\x04host\x18\x05 \x01(\v2\x1f.silo.plugin.v1.FulfillmentHostR\x04host\"\xf7\x02\n" +
 	"\x1bValidateDestinationResponse\x12_\n" +
 	"\ffield_errors\x18\x01 \x03(\v2<.silo.plugin.v1.ValidateDestinationResponse.FieldErrorsEntryR\vfieldErrors\x12G\n" +
 	"\vdiagnostics\x18\x02 \x03(\v2%.silo.plugin.v1.FulfillmentDiagnosticR\vdiagnostics\x123\n" +
@@ -1556,7 +1803,7 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"\vsuggestions\x18\x04 \x01(\v2\x17.google.protobuf.StructR\vsuggestions\x1a>\n" +
 	"\x10FieldErrorsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9d\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd2\x03\n" +
 	"\vPlanRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12;\n" +
 	"\arequest\x18\x02 \x01(\v2!.silo.plugin.v1.RequestDescriptorR\arequest\x12B\n" +
@@ -1566,7 +1813,12 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"request_id\x18\x05 \x01(\tR\trequestId\x12O\n" +
 	"\x10prior_operations\x18\x06 \x03(\v2$.silo.plugin.v1.FulfillmentOperationR\x0fpriorOperations\x12\x16\n" +
 	"\x06source\x18\a \x01(\tR\x06source\x12#\n" +
-	"\rexact_seasons\x18\b \x01(\bR\fexactSeasons\"\x97\x02\n" +
+	"\rexact_seasons\x18\b \x01(\bR\fexactSeasons\x123\n" +
+	"\x04host\x18\t \x01(\v2\x1f.silo.plugin.v1.FulfillmentHostR\x04host\"[\n" +
+	"\x13FulfillmentRecovery\x12#\n" +
+	"\rowner_binding\x18\x01 \x01(\fR\fownerBinding\x12\x1f\n" +
+	"\vreplay_safe\x18\x02 \x01(\bR\n" +
+	"replaySafe\"\xf5\x02\n" +
 	"\x0eFulfillmentJob\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12#\n" +
 	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x1d\n" +
@@ -1578,7 +1830,9 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"attributes\x18\x05 \x01(\v2%.silo.plugin.v1.FulfillmentAttributesR\n" +
 	"attributes\x123\n" +
 	"\bsettings\x18\x06 \x01(\v2\x17.google.protobuf.StructR\bsettings\x12\x14\n" +
-	"\x05label\x18\a \x01(\tR\x05label\"q\n" +
+	"\x05label\x18\a \x01(\tR\x05label\x12\x1b\n" +
+	"\tresult_id\x18\b \x01(\tR\bresultId\x12?\n" +
+	"\brecovery\x18\t \x01(\v2#.silo.plugin.v1.FulfillmentRecoveryR\brecovery\"q\n" +
 	"\x13FulfillmentOmission\x12\x1b\n" +
 	"\taction_id\x18\x01 \x01(\tR\bactionId\x12=\n" +
 	"\x06reason\x18\x02 \x01(\v2%.silo.plugin.v1.FulfillmentDiagnosticR\x06reason\"\x85\x01\n" +
@@ -1590,7 +1844,7 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"\roperation_key\x18\x02 \x01(\tR\foperationKey\x120\n" +
 	"\x03job\x18\x03 \x01(\v2\x1e.silo.plugin.v1.FulfillmentJobR\x03job\x12\x1f\n" +
 	"\vexternal_id\x18\x04 \x01(\tR\n" +
-	"externalId\"\xbf\x02\n" +
+	"externalId\"\xf4\x02\n" +
 	"\rSubmitRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12;\n" +
 	"\arequest\x18\x02 \x01(\v2!.silo.plugin.v1.RequestDescriptorR\arequest\x12B\n" +
@@ -1600,7 +1854,8 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"operations\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x05 \x01(\tR\trequestId\x12#\n" +
-	"\rplan_revision\x18\x06 \x01(\x03R\fplanRevision\"\x9a\x03\n" +
+	"\rplan_revision\x18\x06 \x01(\x03R\fplanRevision\x123\n" +
+	"\x04host\x18\a \x01(\v2\x1f.silo.plugin.v1.FulfillmentHostR\x04host\"\xbf\x03\n" +
 	"\x11FulfillmentResult\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12<\n" +
 	"\aoutcome\x18\x02 \x01(\x0e2\".silo.plugin.v1.FulfillmentOutcomeR\aoutcome\x12\x1f\n" +
@@ -1612,7 +1867,8 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"diagnostic\x12<\n" +
 	"\bprogress\x18\x06 \x01(\v2 .silo.plugin.v1.DownloadProgressR\bprogress\x12>\n" +
 	"\awording\x18\a \x01(\v2$.silo.plugin.v1.RequestStatusWordingR\awording\x12,\n" +
-	"\x12poll_after_seconds\x18\b \x01(\rR\x10pollAfterSeconds\"M\n" +
+	"\x12poll_after_seconds\x18\b \x01(\rR\x10pollAfterSeconds\x12#\n" +
+	"\rowner_binding\x18\t \x01(\fR\fownerBinding\"M\n" +
 	"\x0eSubmitResponse\x12;\n" +
 	"\aresults\x18\x01 \x03(\v2!.silo.plugin.v1.FulfillmentResultR\aresults\"\x9d\x02\n" +
 	"\x10GetStatusRequest\x12#\n" +
@@ -1653,91 +1909,103 @@ func file_silo_plugin_v1_request_fulfillment_proto_rawDescGZIP() []byte {
 }
 
 var file_silo_plugin_v1_request_fulfillment_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_silo_plugin_v1_request_fulfillment_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_silo_plugin_v1_request_fulfillment_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_silo_plugin_v1_request_fulfillment_proto_goTypes = []any{
 	(FulfillmentOutcome)(0),             // 0: silo.plugin.v1.FulfillmentOutcome
 	(*FulfillmentDiagnostic)(nil),       // 1: silo.plugin.v1.FulfillmentDiagnostic
-	(*FulfillmentAttributes)(nil),       // 2: silo.plugin.v1.FulfillmentAttributes
-	(*FulfillmentVariant)(nil),          // 3: silo.plugin.v1.FulfillmentVariant
-	(*DescribeConnectionRequest)(nil),   // 4: silo.plugin.v1.DescribeConnectionRequest
-	(*DescribeConnectionResponse)(nil),  // 5: silo.plugin.v1.DescribeConnectionResponse
-	(*FulfillmentAction)(nil),           // 6: silo.plugin.v1.FulfillmentAction
-	(*ValidateDestinationRequest)(nil),  // 7: silo.plugin.v1.ValidateDestinationRequest
-	(*ValidateDestinationResponse)(nil), // 8: silo.plugin.v1.ValidateDestinationResponse
-	(*PlanRequest)(nil),                 // 9: silo.plugin.v1.PlanRequest
-	(*FulfillmentJob)(nil),              // 10: silo.plugin.v1.FulfillmentJob
-	(*FulfillmentOmission)(nil),         // 11: silo.plugin.v1.FulfillmentOmission
-	(*PlanResponse)(nil),                // 12: silo.plugin.v1.PlanResponse
-	(*FulfillmentOperation)(nil),        // 13: silo.plugin.v1.FulfillmentOperation
-	(*SubmitRequest)(nil),               // 14: silo.plugin.v1.SubmitRequest
-	(*FulfillmentResult)(nil),           // 15: silo.plugin.v1.FulfillmentResult
-	(*SubmitResponse)(nil),              // 16: silo.plugin.v1.SubmitResponse
-	(*GetStatusRequest)(nil),            // 17: silo.plugin.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),           // 18: silo.plugin.v1.GetStatusResponse
-	nil,                                 // 19: silo.plugin.v1.ValidateDestinationResponse.FieldErrorsEntry
-	(*RouterConnection)(nil),            // 20: silo.plugin.v1.RouterConnection
-	(*RequestDescriptor)(nil),           // 21: silo.plugin.v1.RequestDescriptor
-	(*AdminFormField)(nil),              // 22: silo.plugin.v1.AdminFormField
-	(*structpb.Struct)(nil),             // 23: google.protobuf.Struct
-	(*DownloadProgress)(nil),            // 24: silo.plugin.v1.DownloadProgress
-	(*RequestStatusWording)(nil),        // 25: silo.plugin.v1.RequestStatusWording
+	(*FulfillmentHost)(nil),             // 2: silo.plugin.v1.FulfillmentHost
+	(*FulfillmentAttributes)(nil),       // 3: silo.plugin.v1.FulfillmentAttributes
+	(*FulfillmentVariant)(nil),          // 4: silo.plugin.v1.FulfillmentVariant
+	(*DescribeConnectionRequest)(nil),   // 5: silo.plugin.v1.DescribeConnectionRequest
+	(*DescribeConnectionResponse)(nil),  // 6: silo.plugin.v1.DescribeConnectionResponse
+	(*FulfillmentAction)(nil),           // 7: silo.plugin.v1.FulfillmentAction
+	(*ValidateDestinationRequest)(nil),  // 8: silo.plugin.v1.ValidateDestinationRequest
+	(*ValidateDestinationResponse)(nil), // 9: silo.plugin.v1.ValidateDestinationResponse
+	(*PlanRequest)(nil),                 // 10: silo.plugin.v1.PlanRequest
+	(*FulfillmentRecovery)(nil),         // 11: silo.plugin.v1.FulfillmentRecovery
+	(*FulfillmentJob)(nil),              // 12: silo.plugin.v1.FulfillmentJob
+	(*FulfillmentOmission)(nil),         // 13: silo.plugin.v1.FulfillmentOmission
+	(*PlanResponse)(nil),                // 14: silo.plugin.v1.PlanResponse
+	(*FulfillmentOperation)(nil),        // 15: silo.plugin.v1.FulfillmentOperation
+	(*SubmitRequest)(nil),               // 16: silo.plugin.v1.SubmitRequest
+	(*FulfillmentResult)(nil),           // 17: silo.plugin.v1.FulfillmentResult
+	(*SubmitResponse)(nil),              // 18: silo.plugin.v1.SubmitResponse
+	(*GetStatusRequest)(nil),            // 19: silo.plugin.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),           // 20: silo.plugin.v1.GetStatusResponse
+	nil,                                 // 21: silo.plugin.v1.FulfillmentAttributes.PropertiesEntry
+	nil,                                 // 22: silo.plugin.v1.DescribeConnectionResponse.FieldRolesEntry
+	nil,                                 // 23: silo.plugin.v1.ValidateDestinationResponse.FieldErrorsEntry
+	(*RouterConnection)(nil),            // 24: silo.plugin.v1.RouterConnection
+	(*RequestDescriptor)(nil),           // 25: silo.plugin.v1.RequestDescriptor
+	(*AdminFormField)(nil),              // 26: silo.plugin.v1.AdminFormField
+	(*structpb.Struct)(nil),             // 27: google.protobuf.Struct
+	(*DownloadProgress)(nil),            // 28: silo.plugin.v1.DownloadProgress
+	(*RequestStatusWording)(nil),        // 29: silo.plugin.v1.RequestStatusWording
 }
 var file_silo_plugin_v1_request_fulfillment_proto_depIdxs = []int32{
-	2,  // 0: silo.plugin.v1.FulfillmentVariant.attributes:type_name -> silo.plugin.v1.FulfillmentAttributes
-	20, // 1: silo.plugin.v1.DescribeConnectionRequest.connection:type_name -> silo.plugin.v1.RouterConnection
-	6,  // 2: silo.plugin.v1.DescribeConnectionRequest.action:type_name -> silo.plugin.v1.FulfillmentAction
-	21, // 3: silo.plugin.v1.DescribeConnectionRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	3,  // 4: silo.plugin.v1.DescribeConnectionResponse.variants:type_name -> silo.plugin.v1.FulfillmentVariant
-	22, // 5: silo.plugin.v1.DescribeConnectionResponse.route_fields:type_name -> silo.plugin.v1.AdminFormField
-	1,  // 6: silo.plugin.v1.DescribeConnectionResponse.diagnostics:type_name -> silo.plugin.v1.FulfillmentDiagnostic
-	22, // 7: silo.plugin.v1.DescribeConnectionResponse.requester_fields:type_name -> silo.plugin.v1.AdminFormField
-	22, // 8: silo.plugin.v1.DescribeConnectionResponse.approver_fields:type_name -> silo.plugin.v1.AdminFormField
-	23, // 9: silo.plugin.v1.DescribeConnectionResponse.suggested_config:type_name -> google.protobuf.Struct
-	23, // 10: silo.plugin.v1.FulfillmentAction.overrides:type_name -> google.protobuf.Struct
-	23, // 11: silo.plugin.v1.FulfillmentAction.choices:type_name -> google.protobuf.Struct
-	20, // 12: silo.plugin.v1.ValidateDestinationRequest.connection:type_name -> silo.plugin.v1.RouterConnection
-	6,  // 13: silo.plugin.v1.ValidateDestinationRequest.action:type_name -> silo.plugin.v1.FulfillmentAction
-	19, // 14: silo.plugin.v1.ValidateDestinationResponse.field_errors:type_name -> silo.plugin.v1.ValidateDestinationResponse.FieldErrorsEntry
-	1,  // 15: silo.plugin.v1.ValidateDestinationResponse.diagnostics:type_name -> silo.plugin.v1.FulfillmentDiagnostic
-	23, // 16: silo.plugin.v1.ValidateDestinationResponse.settings:type_name -> google.protobuf.Struct
-	23, // 17: silo.plugin.v1.ValidateDestinationResponse.suggestions:type_name -> google.protobuf.Struct
-	21, // 18: silo.plugin.v1.PlanRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	20, // 19: silo.plugin.v1.PlanRequest.connections:type_name -> silo.plugin.v1.RouterConnection
-	6,  // 20: silo.plugin.v1.PlanRequest.actions:type_name -> silo.plugin.v1.FulfillmentAction
-	13, // 21: silo.plugin.v1.PlanRequest.prior_operations:type_name -> silo.plugin.v1.FulfillmentOperation
-	2,  // 22: silo.plugin.v1.FulfillmentJob.attributes:type_name -> silo.plugin.v1.FulfillmentAttributes
-	23, // 23: silo.plugin.v1.FulfillmentJob.settings:type_name -> google.protobuf.Struct
-	1,  // 24: silo.plugin.v1.FulfillmentOmission.reason:type_name -> silo.plugin.v1.FulfillmentDiagnostic
-	10, // 25: silo.plugin.v1.PlanResponse.jobs:type_name -> silo.plugin.v1.FulfillmentJob
-	11, // 26: silo.plugin.v1.PlanResponse.omissions:type_name -> silo.plugin.v1.FulfillmentOmission
-	10, // 27: silo.plugin.v1.FulfillmentOperation.job:type_name -> silo.plugin.v1.FulfillmentJob
-	21, // 28: silo.plugin.v1.SubmitRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	20, // 29: silo.plugin.v1.SubmitRequest.connections:type_name -> silo.plugin.v1.RouterConnection
-	13, // 30: silo.plugin.v1.SubmitRequest.operations:type_name -> silo.plugin.v1.FulfillmentOperation
-	0,  // 31: silo.plugin.v1.FulfillmentResult.outcome:type_name -> silo.plugin.v1.FulfillmentOutcome
-	1,  // 32: silo.plugin.v1.FulfillmentResult.diagnostic:type_name -> silo.plugin.v1.FulfillmentDiagnostic
-	24, // 33: silo.plugin.v1.FulfillmentResult.progress:type_name -> silo.plugin.v1.DownloadProgress
-	25, // 34: silo.plugin.v1.FulfillmentResult.wording:type_name -> silo.plugin.v1.RequestStatusWording
-	15, // 35: silo.plugin.v1.SubmitResponse.results:type_name -> silo.plugin.v1.FulfillmentResult
-	21, // 36: silo.plugin.v1.GetStatusRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	20, // 37: silo.plugin.v1.GetStatusRequest.connections:type_name -> silo.plugin.v1.RouterConnection
-	13, // 38: silo.plugin.v1.GetStatusRequest.operations:type_name -> silo.plugin.v1.FulfillmentOperation
-	15, // 39: silo.plugin.v1.GetStatusResponse.results:type_name -> silo.plugin.v1.FulfillmentResult
-	4,  // 40: silo.plugin.v1.RequestFulfillment.DescribeConnection:input_type -> silo.plugin.v1.DescribeConnectionRequest
-	7,  // 41: silo.plugin.v1.RequestFulfillment.ValidateDestination:input_type -> silo.plugin.v1.ValidateDestinationRequest
-	9,  // 42: silo.plugin.v1.RequestFulfillment.Plan:input_type -> silo.plugin.v1.PlanRequest
-	14, // 43: silo.plugin.v1.RequestFulfillment.Submit:input_type -> silo.plugin.v1.SubmitRequest
-	17, // 44: silo.plugin.v1.RequestFulfillment.GetStatus:input_type -> silo.plugin.v1.GetStatusRequest
-	5,  // 45: silo.plugin.v1.RequestFulfillment.DescribeConnection:output_type -> silo.plugin.v1.DescribeConnectionResponse
-	8,  // 46: silo.plugin.v1.RequestFulfillment.ValidateDestination:output_type -> silo.plugin.v1.ValidateDestinationResponse
-	12, // 47: silo.plugin.v1.RequestFulfillment.Plan:output_type -> silo.plugin.v1.PlanResponse
-	16, // 48: silo.plugin.v1.RequestFulfillment.Submit:output_type -> silo.plugin.v1.SubmitResponse
-	18, // 49: silo.plugin.v1.RequestFulfillment.GetStatus:output_type -> silo.plugin.v1.GetStatusResponse
-	45, // [45:50] is the sub-list for method output_type
-	40, // [40:45] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	21, // 0: silo.plugin.v1.FulfillmentAttributes.properties:type_name -> silo.plugin.v1.FulfillmentAttributes.PropertiesEntry
+	3,  // 1: silo.plugin.v1.FulfillmentVariant.attributes:type_name -> silo.plugin.v1.FulfillmentAttributes
+	24, // 2: silo.plugin.v1.DescribeConnectionRequest.connection:type_name -> silo.plugin.v1.RouterConnection
+	7,  // 3: silo.plugin.v1.DescribeConnectionRequest.action:type_name -> silo.plugin.v1.FulfillmentAction
+	25, // 4: silo.plugin.v1.DescribeConnectionRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	2,  // 5: silo.plugin.v1.DescribeConnectionRequest.host:type_name -> silo.plugin.v1.FulfillmentHost
+	4,  // 6: silo.plugin.v1.DescribeConnectionResponse.variants:type_name -> silo.plugin.v1.FulfillmentVariant
+	26, // 7: silo.plugin.v1.DescribeConnectionResponse.route_fields:type_name -> silo.plugin.v1.AdminFormField
+	1,  // 8: silo.plugin.v1.DescribeConnectionResponse.diagnostics:type_name -> silo.plugin.v1.FulfillmentDiagnostic
+	26, // 9: silo.plugin.v1.DescribeConnectionResponse.requester_fields:type_name -> silo.plugin.v1.AdminFormField
+	26, // 10: silo.plugin.v1.DescribeConnectionResponse.approver_fields:type_name -> silo.plugin.v1.AdminFormField
+	27, // 11: silo.plugin.v1.DescribeConnectionResponse.suggested_config:type_name -> google.protobuf.Struct
+	22, // 12: silo.plugin.v1.DescribeConnectionResponse.field_roles:type_name -> silo.plugin.v1.DescribeConnectionResponse.FieldRolesEntry
+	27, // 13: silo.plugin.v1.FulfillmentAction.overrides:type_name -> google.protobuf.Struct
+	27, // 14: silo.plugin.v1.FulfillmentAction.choices:type_name -> google.protobuf.Struct
+	3,  // 15: silo.plugin.v1.FulfillmentAction.attributes:type_name -> silo.plugin.v1.FulfillmentAttributes
+	24, // 16: silo.plugin.v1.ValidateDestinationRequest.connection:type_name -> silo.plugin.v1.RouterConnection
+	7,  // 17: silo.plugin.v1.ValidateDestinationRequest.action:type_name -> silo.plugin.v1.FulfillmentAction
+	2,  // 18: silo.plugin.v1.ValidateDestinationRequest.host:type_name -> silo.plugin.v1.FulfillmentHost
+	23, // 19: silo.plugin.v1.ValidateDestinationResponse.field_errors:type_name -> silo.plugin.v1.ValidateDestinationResponse.FieldErrorsEntry
+	1,  // 20: silo.plugin.v1.ValidateDestinationResponse.diagnostics:type_name -> silo.plugin.v1.FulfillmentDiagnostic
+	27, // 21: silo.plugin.v1.ValidateDestinationResponse.settings:type_name -> google.protobuf.Struct
+	27, // 22: silo.plugin.v1.ValidateDestinationResponse.suggestions:type_name -> google.protobuf.Struct
+	25, // 23: silo.plugin.v1.PlanRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	24, // 24: silo.plugin.v1.PlanRequest.connections:type_name -> silo.plugin.v1.RouterConnection
+	7,  // 25: silo.plugin.v1.PlanRequest.actions:type_name -> silo.plugin.v1.FulfillmentAction
+	15, // 26: silo.plugin.v1.PlanRequest.prior_operations:type_name -> silo.plugin.v1.FulfillmentOperation
+	2,  // 27: silo.plugin.v1.PlanRequest.host:type_name -> silo.plugin.v1.FulfillmentHost
+	3,  // 28: silo.plugin.v1.FulfillmentJob.attributes:type_name -> silo.plugin.v1.FulfillmentAttributes
+	27, // 29: silo.plugin.v1.FulfillmentJob.settings:type_name -> google.protobuf.Struct
+	11, // 30: silo.plugin.v1.FulfillmentJob.recovery:type_name -> silo.plugin.v1.FulfillmentRecovery
+	1,  // 31: silo.plugin.v1.FulfillmentOmission.reason:type_name -> silo.plugin.v1.FulfillmentDiagnostic
+	12, // 32: silo.plugin.v1.PlanResponse.jobs:type_name -> silo.plugin.v1.FulfillmentJob
+	13, // 33: silo.plugin.v1.PlanResponse.omissions:type_name -> silo.plugin.v1.FulfillmentOmission
+	12, // 34: silo.plugin.v1.FulfillmentOperation.job:type_name -> silo.plugin.v1.FulfillmentJob
+	25, // 35: silo.plugin.v1.SubmitRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	24, // 36: silo.plugin.v1.SubmitRequest.connections:type_name -> silo.plugin.v1.RouterConnection
+	15, // 37: silo.plugin.v1.SubmitRequest.operations:type_name -> silo.plugin.v1.FulfillmentOperation
+	2,  // 38: silo.plugin.v1.SubmitRequest.host:type_name -> silo.plugin.v1.FulfillmentHost
+	0,  // 39: silo.plugin.v1.FulfillmentResult.outcome:type_name -> silo.plugin.v1.FulfillmentOutcome
+	1,  // 40: silo.plugin.v1.FulfillmentResult.diagnostic:type_name -> silo.plugin.v1.FulfillmentDiagnostic
+	28, // 41: silo.plugin.v1.FulfillmentResult.progress:type_name -> silo.plugin.v1.DownloadProgress
+	29, // 42: silo.plugin.v1.FulfillmentResult.wording:type_name -> silo.plugin.v1.RequestStatusWording
+	17, // 43: silo.plugin.v1.SubmitResponse.results:type_name -> silo.plugin.v1.FulfillmentResult
+	25, // 44: silo.plugin.v1.GetStatusRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	24, // 45: silo.plugin.v1.GetStatusRequest.connections:type_name -> silo.plugin.v1.RouterConnection
+	15, // 46: silo.plugin.v1.GetStatusRequest.operations:type_name -> silo.plugin.v1.FulfillmentOperation
+	17, // 47: silo.plugin.v1.GetStatusResponse.results:type_name -> silo.plugin.v1.FulfillmentResult
+	5,  // 48: silo.plugin.v1.RequestFulfillment.DescribeConnection:input_type -> silo.plugin.v1.DescribeConnectionRequest
+	8,  // 49: silo.plugin.v1.RequestFulfillment.ValidateDestination:input_type -> silo.plugin.v1.ValidateDestinationRequest
+	10, // 50: silo.plugin.v1.RequestFulfillment.Plan:input_type -> silo.plugin.v1.PlanRequest
+	16, // 51: silo.plugin.v1.RequestFulfillment.Submit:input_type -> silo.plugin.v1.SubmitRequest
+	19, // 52: silo.plugin.v1.RequestFulfillment.GetStatus:input_type -> silo.plugin.v1.GetStatusRequest
+	6,  // 53: silo.plugin.v1.RequestFulfillment.DescribeConnection:output_type -> silo.plugin.v1.DescribeConnectionResponse
+	9,  // 54: silo.plugin.v1.RequestFulfillment.ValidateDestination:output_type -> silo.plugin.v1.ValidateDestinationResponse
+	14, // 55: silo.plugin.v1.RequestFulfillment.Plan:output_type -> silo.plugin.v1.PlanResponse
+	18, // 56: silo.plugin.v1.RequestFulfillment.Submit:output_type -> silo.plugin.v1.SubmitResponse
+	20, // 57: silo.plugin.v1.RequestFulfillment.GetStatus:output_type -> silo.plugin.v1.GetStatusResponse
+	53, // [53:58] is the sub-list for method output_type
+	48, // [48:53] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_request_fulfillment_proto_init() }
@@ -1753,7 +2021,7 @@ func file_silo_plugin_v1_request_fulfillment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_silo_plugin_v1_request_fulfillment_proto_rawDesc), len(file_silo_plugin_v1_request_fulfillment_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   19,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

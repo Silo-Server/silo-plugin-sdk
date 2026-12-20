@@ -10,6 +10,7 @@ import (
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/fulfillment/fulfillmenttest"
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtime"
 	"github.com/hashicorp/go-plugin"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestPluginProcess(t *testing.T) {
@@ -35,7 +36,8 @@ func TestPluginProcess(t *testing.T) {
 	}
 	c := client.RequestFulfillment()
 	for _, cap := range manifest.GetManifest().GetCapabilities() {
-		if cap.GetRequestRouter().GetFulfillment().GetRevision() != 1 {
+		descriptor := cap.GetRequestRouter().GetFulfillment()
+		if !fulfillment.SupportsResults(descriptor) {
 			t.Fatal("missing fulfillment declaration")
 		}
 		conn := &v1.RouterConnection{Id: "films"}
@@ -49,48 +51,137 @@ func TestPluginProcess(t *testing.T) {
 		if _, err := legacy.ListConfigOptions(ctx, &v1.ListConfigOptionsRequest{CapabilityId: cap.Id, Connection: conn}); err != nil {
 			t.Fatal(err)
 		}
-		d, err := c.DescribeConnection(ctx, &v1.DescribeConnectionRequest{CapabilityId: cap.Id, Connection: conn})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := fulfillment.ValidateDescription(d); err != nil {
-			t.Fatal(err)
-		}
-		req := &v1.PlanRequest{CapabilityId: cap.Id, Request: &v1.RequestDescriptor{MediaType: "movie", Title: "Test"}, Connections: []*v1.RouterConnection{conn}}
-		for _, v := range d.Variants {
-			a := &v1.FulfillmentAction{Id: v.Id, ConnectionId: "films", VariantId: v.Id, Required: true}
-			if _, err := c.ValidateDestination(ctx, &v1.ValidateDestinationRequest{CapabilityId: cap.Id, Connection: conn, Action: a}); err != nil {
+		t.Run(cap.Id+"/legacy", func(t *testing.T) {
+			checkDesk(t, c, cap.Id, conn, nil)
+		})
+		t.Run(cap.Id+"/results", func(t *testing.T) {
+			host := &v1.FulfillmentHost{}
+			if cap.Id == "languages" {
+				host.Evidence = []string{fulfillment.EvidenceHeight, fulfillment.EvidenceAudioLanguage}
+			}
+			checkDesk(t, c, cap.Id, conn, host)
+		})
+	}
+}
+
+func checkDesk(t *testing.T, c v1.RequestFulfillmentClient, capability string, conn *v1.RouterConnection, host *v1.FulfillmentHost) {
+	ctx := t.Context()
+	d, err := c.DescribeConnection(ctx, &v1.DescribeConnectionRequest{CapabilityId: capability, Connection: conn, Host: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fulfillment.ValidateDescriptionForHost(host, d); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{"manual": 1, "languages": 2}[capability]
+	if len(d.Variants) != want {
+		t.Fatalf("unexpected offers: %v", d.Variants)
+	}
+	req := &v1.PlanRequest{
+		CapabilityId: capability, Host: host, RequestId: "request",
+		Request:     &v1.RequestDescriptor{MediaType: "movie", Title: "Test"},
+		Connections: []*v1.RouterConnection{conn},
+	}
+	for _, v := range d.Variants {
+		a := &v1.FulfillmentAction{Id: v.Id, ConnectionId: conn.Id, VariantId: v.Id, Required: true}
+		if host != nil {
+			if !v.Requestable || v.ResultId == "" {
+				t.Fatalf("missing selection: %v", v)
+			}
+			if err := fulfillment.BindAction(a, v); err != nil {
 				t.Fatal(err)
 			}
-			req.Actions = append(req.Actions, a)
 		}
-		plan := fulfillmenttest.CheckPlan(t, c, req)
-		want := map[string]int{"manual": 1, "languages": 2}[cap.Id]
-		if len(plan.Jobs) != want {
-			t.Fatalf("%s: %v", cap.Id, plan)
+		check, err := c.ValidateDestination(ctx, &v1.ValidateDestinationRequest{CapabilityId: capability, Connection: conn, Action: a, MediaType: "movie", Host: host})
+		if err != nil || len(check.GetFieldErrors()) != 0 {
+			t.Fatalf("destination: %v %v", check, err)
 		}
-		var ops []*v1.FulfillmentOperation
-		for _, job := range plan.Jobs {
-			if (want == 1 && job.Attributes != nil) || (want == 2 && job.GetAttributes().GetHeight() != 1080) {
-				t.Fatalf("wrong attributes: %v", job)
+		req.Actions = append(req.Actions, a)
+	}
+	plan := fulfillmenttest.CheckPlan(t, c, req)
+	if len(plan.Jobs) != want {
+		t.Fatalf("jobs: %v", plan)
+	}
+	var ops []*v1.FulfillmentOperation
+	for _, job := range plan.Jobs {
+		if (want == 1 && job.Attributes != nil) || (want == 2 && job.GetAttributes().GetHeight() != 1080) {
+			t.Fatalf("wrong attributes: %v", job)
+		}
+		op := &v1.FulfillmentOperation{TargetId: job.Key, OperationKey: "op-" + job.Key, Job: job}
+		if host != nil {
+			op.OperationKey = "bound-" + job.Key
+			if job.Recovery == nil || fulfillment.ReplaySafe(op) {
+				t.Fatalf("unexpected recovery policy: %v", job.Recovery)
 			}
-			ops = append(ops, &v1.FulfillmentOperation{TargetId: job.Key, OperationKey: "op-" + job.Key, Job: job})
 		}
-		sent, err := c.Submit(ctx, &v1.SubmitRequest{CapabilityId: cap.Id, Operations: ops})
-		if err != nil || len(sent.GetResults()) != want {
-			t.Fatalf("submit: %v %v", sent, err)
+		ops = append(ops, op)
+	}
+	submit := &v1.SubmitRequest{CapabilityId: capability, Operations: ops}
+	if host != nil {
+		submit.Host, submit.Request, submit.Connections = host, req.Request, req.Connections
+		submit.RequestId, submit.PlanRevision = req.RequestId, 1
+	}
+	lookup := &v1.GetStatusRequest{CapabilityId: capability, Operations: ops, RequestId: submit.RequestId, Request: submit.Request}
+	if host != nil && capability == "languages" {
+		// Pick only the dub, even though the original is the default at the same height.
+		req.Actions = req.Actions[1:]
+		dub := fulfillmenttest.CheckPlan(t, c, req)
+		if len(dub.Jobs) != 1 || dub.Jobs[0].ResultId == plan.Jobs[0].ResultId || dub.Jobs[0].Attributes.GetAudioLanguage() != "fr" {
+			t.Fatalf("dub selection: %v", dub)
 		}
-		observed, err := c.GetStatus(ctx, &v1.GetStatusRequest{CapabilityId: cap.Id, Operations: ops})
-		if err != nil || len(observed.GetResults()) != want {
-			t.Fatalf("status: %v %v", observed, err)
+
+		// A host that loses audio evidence cannot plan or send either order.
+		req.Host = &v1.FulfillmentHost{Evidence: []string{fulfillment.EvidenceHeight}}
+		if _, err := c.Plan(ctx, req); err == nil {
+			t.Fatal("planned a dub without audio evidence")
 		}
-		if err := fulfillment.ValidateResults(ops, observed.Results); err != nil {
-			t.Fatal(err)
+		submit.Host = req.Host
+		if _, err := c.Submit(ctx, submit); err == nil {
+			t.Fatal("submitted orders without audio evidence")
 		}
-		for i, res := range observed.Results {
-			if res.ExternalId == "" || res.ExternalId != sent.Results[i].ExternalId {
-				t.Fatal("recovery lost synthetic order")
-			}
+		if got, err := c.GetStatus(ctx, lookup); err != nil || len(got.GetResults()) != 0 {
+			t.Fatalf("failed submission left orders: %v %v", got, err)
+		}
+		submit.Host = host
+	}
+	sent, err := c.Submit(ctx, submit)
+	if err != nil || len(sent.GetResults()) != want {
+		t.Fatalf("submit: %v %v", sent, err)
+	}
+	if host != nil && capability == "languages" {
+		// A new ticket followed by a reused key for the wrong language must
+		// leave the entire batch unwritten and both original tickets intact.
+		conflict := proto.CloneOf(submit)
+		first, second := conflict.Operations[0], conflict.Operations[1]
+		first.Job, second.Job = second.Job, first.Job
+		first.TargetId, first.OperationKey = "new", "new-key"
+		if _, err := c.Submit(ctx, conflict); err == nil {
+			t.Fatal("accepted a different job under an existing operation key")
+		}
+		mismatch := proto.CloneOf(lookup)
+		mismatch.Operations = conflict.Operations
+		if got, err := c.GetStatus(ctx, mismatch); err != nil || len(got.GetResults()) != 0 {
+			t.Fatalf("conflicting submission recovered an unrelated ticket: %v %v", got, err)
+		}
+	}
+	observed, err := c.GetStatus(ctx, lookup)
+	if err != nil || len(observed.GetResults()) != want {
+		t.Fatalf("status: %v %v", observed, err)
+	}
+	if err := fulfillment.ValidateResults(ops, observed.Results); err != nil {
+		t.Fatal(err)
+	}
+	for i, res := range observed.Results {
+		if res.ExternalId == "" || res.ExternalId != sent.Results[i].ExternalId {
+			t.Fatal("recovery lost synthetic order")
+		}
+	}
+	if host != nil {
+		lookup.Operations = ops[:1]
+		lookup.Operations[0].Job.Recovery.OwnerBinding = []byte("another-desk")
+		stale, err := c.GetStatus(ctx, lookup)
+		if err != nil || len(stale.GetResults()) != 0 {
+			t.Fatalf("owner changed: %v %v", stale, err)
 		}
 	}
 }

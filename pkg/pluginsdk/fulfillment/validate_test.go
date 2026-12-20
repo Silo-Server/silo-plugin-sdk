@@ -1,9 +1,8 @@
 package fulfillment_test
 
 import (
-	"testing"
-
 	"strings"
+	"testing"
 
 	v1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/fulfillment"
@@ -27,7 +26,7 @@ func TestPlanCoverage(t *testing.T) {
 		"duplicate key":          func(p *v1.PlanResponse) { p.Jobs[1].Key = "A" },
 		"unapproved destination": func(p *v1.PlanResponse) { p.Jobs[0].ConnectionId = "other" },
 		"unknown destination":    func(p *v1.PlanResponse) { p.Jobs[1].ConnectionId = "unknown" },
-		"unknown requirement":    func(p *v1.PlanResponse) { p.Jobs[0].Attributes.ProtoReflect().SetUnknown([]byte{0x28, 1}) },
+		"unknown requirement":    func(p *v1.PlanResponse) { p.Jobs[0].Attributes.ProtoReflect().SetUnknown([]byte{0x78, 1}) },
 		"wrong variant":          func(p *v1.PlanResponse) { p.Jobs[0].VariantId = "4k" },
 		"duplicate coverage":     func(p *v1.PlanResponse) { p.Jobs[1].ActionIds = []string{"dub", "original"} },
 		"unsafe label":           func(p *v1.PlanResponse) { p.Jobs[0].Label = "Unsafe\nlabel" },

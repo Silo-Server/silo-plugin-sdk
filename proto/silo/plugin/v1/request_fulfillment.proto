@@ -26,19 +26,36 @@ message FulfillmentDiagnostic {
   uint32 retry_after_seconds = 5;
 }
 
+// A host sends this only to a capability advertising results.v1. Absence
+// retains the original revision 1 protocol. An empty message means the host
+// can verify a matching title or season but no additional file requirements.
+message FulfillmentHost {
+  // Supported facts include height, audio_language, edition, dynamic_range
+  // and any agreed namespaced property keys. Height covers exact and maximum.
+  repeated string evidence = 1;
+}
+
+// All constraints must hold on the same file. A missing fact cannot prove
+// a constraint. With results.v1, empty attributes accept any matching file.
 message FulfillmentAttributes {
   int32 height = 1; // 0 indicates no exact resolution requirement
   string audio_language = 2;
   string edition = 3;
   string dynamic_range = 4;
+  int32 max_height = 5; // inclusive, zero for no ceiling, exclusive with height
+  map<string, string> properties = 6; // exact matches on negotiated, namespaced facts
 }
 
 message FulfillmentVariant {
   string id = 1;
   string label = 2;
   FulfillmentAttributes attributes = 3;
-  bool is_4k = 4;
+  bool is_4k = 4; // for hosts without results.v1
   bool is_default = 5;
+  // Stable result within the plugin and capability across connections,
+  // settings and retries. Distinct from the route variant and operation key.
+  string result_id = 6;
+  bool requestable = 7; // eligible for independent selection under host policy
 }
 
 message DescribeConnectionRequest {
@@ -52,6 +69,7 @@ message DescribeConnectionRequest {
   FulfillmentAction action = 5;
   RequestDescriptor request = 6;
   string source = 7; // same routing mode as PlanRequest
+  FulfillmentHost host = 8;
 }
 
 message DescribeConnectionResponse {
@@ -71,6 +89,9 @@ message DescribeConnectionResponse {
   repeated AdminFormField approver_fields = 12;
   // Nonsecret suggestions only. Never overwrite an existing value silently.
   google.protobuf.Struct suggested_config = 13;
+  // Optional semantics for declared field keys. For example, profile or
+  // folder. Unknown roles are display hints and grant no permissions.
+  map<string, string> field_roles = 14;
 }
 
 message FulfillmentAction {
@@ -83,6 +104,9 @@ message FulfillmentAction {
   // membership against the effective destination and owns type conversion.
   google.protobuf.Struct choices = 6;
   string description_revision = 7;
+  // Copy the authorized result and requirements from the current variant.
+  string result_id = 8;
+  FulfillmentAttributes attributes = 9;
 }
 
 message ValidateDestinationRequest {
@@ -90,6 +114,7 @@ message ValidateDestinationRequest {
   RouterConnection connection = 2;
   FulfillmentAction action = 3;
   string media_type = 4;
+  FulfillmentHost host = 5;
 }
 
 message ValidateDestinationResponse {
@@ -108,6 +133,14 @@ message PlanRequest {
   repeated FulfillmentOperation prior_operations = 6;
   string source = 7;
   bool exact_seasons = 8;
+  FulfillmentHost host = 9;
+}
+
+// Freeze the effective owner before Submit. Never derive a replacement from
+// a later account mapping. This information is private to the host and plugin.
+message FulfillmentRecovery {
+  bytes owner_binding = 1; // opaque nonsecret identifier, 1 to 512 bytes
+  bool replay_safe = 2; // durable deduplication by operation key, even after restart
 }
 
 message FulfillmentJob {
@@ -118,6 +151,8 @@ message FulfillmentJob {
   FulfillmentAttributes attributes = 5;
   google.protobuf.Struct settings = 6; // non-secret effective execution settings
   string label = 7;
+  string result_id = 8;
+  FulfillmentRecovery recovery = 9;
 }
 
 message FulfillmentOmission {
@@ -144,6 +179,7 @@ message SubmitRequest {
   repeated FulfillmentOperation operations = 4;
   string request_id = 5;
   int64 plan_revision = 6;
+  FulfillmentHost host = 7;
 }
 
 enum FulfillmentOutcome {
@@ -164,6 +200,9 @@ message FulfillmentResult {
   DownloadProgress progress = 6;
   RequestStatusWording wording = 7;
   uint32 poll_after_seconds = 8;
+  // Return the binding only after verifying the observation belongs to
+  // the original owner. Omit unproven observations.
+  bytes owner_binding = 9;
 }
 
 message SubmitResponse {

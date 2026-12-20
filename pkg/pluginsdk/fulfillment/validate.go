@@ -41,7 +41,7 @@ func ValidatePlan(req *v1.PlanRequest, plan *v1.PlanResponse) error {
 // with optional work only may explicitly omit every action. The host still
 // has to require actual work across the combined plan.
 func ValidatePlanGroup(req *v1.PlanRequest, plan *v1.PlanResponse) error {
-	if len(req.GetActions()) == 0 || len(plan.GetJobs()) > MaxJobs || len(req.GetActions()) > MaxJobs || len(plan.GetOmissions()) > MaxJobs {
+	if len(req.GetActions()) == 0 || len(plan.GetJobs()) > MaxJobs || len(req.GetActions()) > MaxJobs || len(plan.GetOmissions()) > MaxJobs || len(req.GetConnections()) > MaxJobs {
 		return errors.New("invalid fulfillment job or action count")
 	}
 	connections := map[string]bool{}
@@ -52,25 +52,35 @@ func ValidatePlanGroup(req *v1.PlanRequest, plan *v1.PlanResponse) error {
 		connections[c.GetId()] = true
 	}
 	remaining := map[string]*v1.FulfillmentAction{}
+	results := resultBindings{}
 	for _, a := range req.GetActions() {
 		if !id.MatchString(a.GetId()) || remaining[a.GetId()] != nil {
 			return errors.New("invalid or duplicate action")
 		}
-		remaining[a.GetId()] = a
+		if err := ValidateAction(req.Host, a); err != nil {
+			return err
+		}
+		if err := results.add(a.ResultId, a.Attributes); err != nil {
+			return err
+		}
+		remaining[a.Id] = a
 	}
 	jobs := map[string]bool{}
 	for _, j := range plan.GetJobs() {
-		if !id.MatchString(j.GetKey()) || jobs[j.GetKey()] || !id.MatchString(j.GetVariantId()) || !connections[j.GetConnectionId()] || len(j.GetActionIds()) == 0 {
-			return errors.New("invalid fulfillment job identity or destination")
+		if err := validateJob(req.Host, j); err != nil {
+			return err
 		}
-		if !safeText(j.GetLabel()) || proto.Size(j.GetSettings()) > MaxSettingsBytes || !validAttributes(j.GetAttributes()) {
-			return errors.New("invalid job label, settings or requirements")
+		if jobs[j.Key] || !connections[j.ConnectionId] {
+			return errors.New("duplicate job or unknown destination")
 		}
 		jobs[j.GetKey()] = true
 		for _, aid := range j.GetActionIds() {
 			a := remaining[aid]
 			if a == nil || (a.GetConnectionId() != "" && a.GetConnectionId() != j.GetConnectionId()) || (a.GetVariantId() != "" && a.GetVariantId() != j.GetVariantId()) {
 				return errors.New("job does not match an authorized action")
+			}
+			if req.Host != nil && (a.ResultId != j.ResultId || !EqualRequirements(a.Attributes, j.Attributes)) {
+				return errors.New("job changed the authorized result or requirements")
 			}
 			delete(remaining, aid)
 		}
@@ -86,10 +96,6 @@ func ValidatePlanGroup(req *v1.PlanRequest, plan *v1.PlanResponse) error {
 		return errors.New("missing fulfillment action")
 	}
 	return nil
-}
-
-func validAttributes(a *v1.FulfillmentAttributes) bool {
-	return len(a.ProtoReflect().GetUnknown()) == 0 && a.GetHeight() >= 0 && a.GetHeight() <= 32768 && safeText(a.GetAudioLanguage()) && safeText(a.GetEdition()) && safeText(a.GetDynamicRange())
 }
 
 // ValidateDescription bounds untrusted metadata before caching or rendering it.
@@ -108,12 +114,17 @@ func ValidateDescription(d *v1.DescribeConnectionResponse) error {
 		}
 	}
 	seen := map[string]bool{}
+	results := resultBindings{}
 	for _, v := range d.GetVariants() {
-		if !id.MatchString(v.GetId()) || seen[v.GetId()] || !safeText(v.GetLabel()) || !validAttributes(v.GetAttributes()) {
+		if !validVariant(v) || seen[v.Id] {
 			return errors.New("invalid or duplicate fulfillment variant")
 		}
-		seen[v.GetId()] = true
+		if err := results.add(v.ResultId, v.Attributes); err != nil {
+			return err
+		}
+		seen[v.Id] = true
 	}
+	declared := map[string]bool{}
 	for group, fields := range [][]*v1.AdminFormField{d.GetRouteFields(), d.GetRequesterFields(), d.GetApproverFields()} {
 		if len(fields) > MaxJobs {
 			return errors.New("too many form fields")
@@ -126,7 +137,13 @@ func ValidateDescription(d *v1.DescribeConnectionResponse) error {
 			if group != 0 && !validChoiceField(f) {
 				return errors.New("invalid request option")
 			}
-			keys[f.GetKey()] = true
+			keys[f.Key] = true
+			declared[f.Key] = true
+		}
+	}
+	for key, role := range d.FieldRoles {
+		if !declared[key] || !id.MatchString(role) {
+			return errors.New("invalid role or undeclared fulfillment field")
 		}
 	}
 	for _, diag := range d.GetDiagnostics() {
@@ -160,18 +177,22 @@ func ValidateResults(ops []*v1.FulfillmentOperation, results []*v1.FulfillmentRe
 	if len(ops) > MaxJobs || len(results) > len(ops) {
 		return errors.New("invalid number of fulfillment observations")
 	}
-	pending := map[string]bool{}
+	pending := map[string]*v1.FulfillmentOperation{}
 	for _, op := range ops {
-		if !id.MatchString(op.GetTargetId()) || pending[op.GetTargetId()] {
+		if !id.MatchString(op.GetTargetId()) || pending[op.GetTargetId()] != nil {
 			return errors.New("invalid or duplicate target")
 		}
-		pending[op.GetTargetId()] = true
+		pending[op.TargetId] = op
 	}
 	for _, r := range results {
-		if !pending[r.GetTargetId()] {
+		op := pending[r.GetTargetId()]
+		if op == nil {
 			return errors.New("unexpected or repeated target")
 		}
-		delete(pending, r.GetTargetId())
+		if err := ValidateObservation(op, r); err != nil {
+			return err
+		}
+		delete(pending, r.TargetId)
 		if r.GetOutcome() < v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_ACCEPTED || r.GetOutcome() > v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_UNCERTAIN || r.GetPollAfterSeconds() > MaxRetrySeconds || len(r.GetExternalId()) > 512 || !safeText(r.GetStatus()) || manifest.ValidateRequestStatusWording(r.GetWording()) != nil || (r.GetDiagnostic() != nil && !validDiagnostic(r.GetDiagnostic())) {
 			return errors.New("invalid fulfillment result")
 		}
@@ -185,5 +206,5 @@ func ValidateResults(ops []*v1.FulfillmentOperation, results []*v1.FulfillmentRe
 // SingleJob builds one job for one explicit destination. ValidatePlan checks
 // the result against the authorized actions before the plan leaves the plugin.
 func SingleJob(a *v1.FulfillmentAction, v *v1.FulfillmentVariant) *v1.FulfillmentJob {
-	return &v1.FulfillmentJob{Key: a.GetId(), ConnectionId: a.GetConnectionId(), VariantId: v.GetId(), ActionIds: []string{a.GetId()}, Label: v.GetLabel(), Attributes: proto.CloneOf(v.GetAttributes())}
+	return &v1.FulfillmentJob{Key: a.GetId(), ConnectionId: a.GetConnectionId(), VariantId: v.GetId(), ActionIds: []string{a.GetId()}, Label: v.GetLabel(), ResultId: v.GetResultId(), Attributes: proto.CloneOf(v.GetAttributes())}
 }

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtime"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 //go:embed manifest.json
@@ -20,7 +22,16 @@ var manifest []byte
 
 type desk struct {
 	v1.UnimplementedRequestRouterServer
-	orders sync.Map
+	mu     sync.Mutex
+	orders map[[2]string]ticket
+}
+
+const deskOwner = "library-desk"
+
+type ticket struct {
+	target, requestID string
+	scope             *v1.RequestDescriptor
+	job               *v1.FulfillmentJob
 }
 
 func main() {
@@ -28,27 +39,48 @@ func main() {
 	runtime.ServeManifestWithOptions(manifest, "", runtime.CapabilityServers{RequestRouter: d}, runtime.WithRequestFulfillment(d))
 }
 
-func variants(capability string) []*v1.FulfillmentVariant {
+func variants(capability string, host *v1.FulfillmentHost) []*v1.FulfillmentVariant {
+	var offers []*v1.FulfillmentVariant
 	if capability == "manual" {
-		return []*v1.FulfillmentVariant{{Id: "ticket", Label: "Ask a librarian", IsDefault: true}}
+		offers = []*v1.FulfillmentVariant{{Id: "ticket", ResultId: "any-copy", Label: "Ask a librarian", IsDefault: true}}
+	} else {
+		offers = []*v1.FulfillmentVariant{
+			{Id: "original", ResultId: "japanese-original", Label: "Original", IsDefault: true, Attributes: &v1.FulfillmentAttributes{Height: 1080, AudioLanguage: "ja"}},
+			{Id: "dub", ResultId: "french-dub", Label: "French dub", Attributes: &v1.FulfillmentAttributes{Height: 1080, AudioLanguage: "fr"}},
+		}
 	}
-	return []*v1.FulfillmentVariant{
-		{Id: "original", Label: "Original", IsDefault: true, Attributes: &v1.FulfillmentAttributes{Height: 1080, AudioLanguage: "ja"}},
-		{Id: "dub", Label: "French dub", Attributes: &v1.FulfillmentAttributes{Height: 1080, AudioLanguage: "fr"}},
+	for _, v := range offers {
+		if host == nil {
+			// Earlier planners can still route the same variants.
+			v.ResultId = ""
+		} else {
+			v.Requestable = true
+		}
 	}
+	return offers
 }
 
 func (*desk) DescribeConnection(_ context.Context, req *v1.DescribeConnectionRequest) (*v1.DescribeConnectionResponse, error) {
-	return &v1.DescribeConnectionResponse{DisplayName: "Ticket desk", MediaTypes: []string{"movie"}, Variants: variants(req.CapabilityId)}, nil
+	d := &v1.DescribeConnectionResponse{DisplayName: "Ticket desk", MediaTypes: []string{"movie"}, Variants: variants(req.CapabilityId, req.Host)}
+	if err := fulfillment.ValidateDescriptionForHost(req.Host, d); err != nil {
+		return nil, status.Error(codes.FailedPrecondition, "The library cannot verify the requested file properties.")
+	}
+	return d, nil
 }
 
 func (*desk) ValidateDestination(_ context.Context, req *v1.ValidateDestinationRequest) (*v1.ValidateDestinationResponse, error) {
-	for _, v := range variants(req.CapabilityId) {
-		if v.Id == req.GetAction().GetVariantId() {
-			return &v1.ValidateDestinationResponse{}, nil
+	for _, v := range variants(req.CapabilityId, req.Host) {
+		if v.Id != req.Action.GetVariantId() {
+			continue
 		}
+		if req.Host != nil && (v.ResultId != req.Action.ResultId ||
+			!fulfillment.EqualRequirements(v.Attributes, req.Action.Attributes) ||
+			fulfillment.CheckEvidence(req.Host, v.Attributes) != nil) {
+			break
+		}
+		return &v1.ValidateDestinationResponse{}, nil
 	}
-	return &v1.ValidateDestinationResponse{FieldErrors: map[string]string{"variant": "Unknown version"}}, nil
+	return &v1.ValidateDestinationResponse{FieldErrors: map[string]string{"variant": "This version is unavailable."}}, nil
 }
 
 func (*desk) Plan(_ context.Context, req *v1.PlanRequest) (*v1.PlanResponse, error) {
@@ -56,10 +88,16 @@ func (*desk) Plan(_ context.Context, req *v1.PlanRequest) (*v1.PlanResponse, err
 		return nil, status.Error(codes.InvalidArgument, "Movies only")
 	}
 	plan := new(v1.PlanResponse)
+	offers := variants(req.CapabilityId, req.Host)
 	for _, a := range req.Actions {
-		for _, v := range variants(req.CapabilityId) {
+		for _, v := range offers {
 			if v.Id == a.GetVariantId() {
-				plan.Jobs = append(plan.Jobs, fulfillment.SingleJob(a, v))
+				job := fulfillment.SingleJob(a, v)
+				if req.Host != nil {
+					// The desk has one synthetic owner and no durable replay guarantee.
+					job.Recovery = &v1.FulfillmentRecovery{OwnerBinding: []byte(deskOwner)}
+				}
+				plan.Jobs = append(plan.Jobs, job)
 			}
 		}
 	}
@@ -69,25 +107,84 @@ func (*desk) Plan(_ context.Context, req *v1.PlanRequest) (*v1.PlanResponse, err
 	return plan, nil
 }
 
-func (d *desk) Submit(ctx context.Context, req *v1.SubmitRequest) (*v1.SubmitResponse, error) {
-	for _, op := range req.Operations {
-		if op.GetOperationKey() == "" {
-			return nil, status.Error(codes.InvalidArgument, "Missing operation key")
-		}
-		d.orders.LoadOrStore([2]string{req.CapabilityId, op.OperationKey}, "ticket-"+op.OperationKey)
+// Keep the title and season scope. The ticket needs no requester details
+// or connection secrets. A label can change while an external ID stays valid.
+func titleScope(r *v1.RequestDescriptor) *v1.RequestDescriptor {
+	if r == nil {
+		return nil
 	}
-	observed, err := d.GetStatus(ctx, &v1.GetStatusRequest{CapabilityId: req.CapabilityId, Operations: req.Operations})
-	return &v1.SubmitResponse{Results: observed.Results}, err
+	scope := &v1.RequestDescriptor{MediaType: r.MediaType, ExternalIds: r.ExternalIds, Seasons: r.Seasons, SeasonDetails: r.SeasonDetails}
+	if len(r.ExternalIds) == 0 {
+		scope.Title, scope.Year = r.Title, r.Year
+	}
+	return proto.CloneOf(scope)
+}
+
+func (t ticket) matches(op *v1.FulfillmentOperation, id string, scope *v1.RequestDescriptor, lookup bool) bool {
+	// Earlier clients may omit the request during a status lookup.
+	legacy := lookup && t.job.GetResultId() == ""
+	return t.target == op.TargetId && proto.Equal(t.job, op.Job) &&
+		(t.requestID == id || legacy && id == "") && (proto.Equal(t.scope, scope) || legacy && scope == nil)
+}
+
+func (d *desk) Submit(_ context.Context, req *v1.SubmitRequest) (*v1.SubmitResponse, error) {
+	owner := ""
+	if req.Host != nil {
+		owner = deskOwner
+	}
+	scope := titleScope(req.Request)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	// Check the entire batch under the same lock that creates the tickets.
+	seen := map[string]bool{}
+	for _, op := range req.Operations {
+		if op.GetOperationKey() == "" || seen[op.OperationKey] {
+			return nil, status.Error(codes.InvalidArgument, "Missing or repeated operation key")
+		}
+		seen[op.OperationKey] = true
+		if string(op.Job.GetRecovery().GetOwnerBinding()) != owner {
+			return nil, status.Error(codes.FailedPrecondition, "The ticket owner changed.")
+		}
+		if old, ok := d.orders[[2]string{req.CapabilityId, op.OperationKey}]; ok && !old.matches(op, req.RequestId, scope, false) {
+			return nil, status.Error(codes.FailedPrecondition, "This operation key belongs to another order.")
+		}
+	}
+	if d.orders == nil {
+		d.orders = make(map[[2]string]ticket)
+	}
+	for _, op := range req.Operations {
+		key := [2]string{req.CapabilityId, op.OperationKey}
+		if _, ok := d.orders[key]; !ok {
+			d.orders[key] = ticket{target: op.TargetId, requestID: req.RequestId, scope: scope, job: proto.CloneOf(op.Job)}
+		}
+	}
+	return &v1.SubmitResponse{Results: d.observe(req.CapabilityId, req.RequestId, scope, req.Operations)}, nil
 }
 
 func (d *desk) GetStatus(_ context.Context, req *v1.GetStatusRequest) (*v1.GetStatusResponse, error) {
-	out := new(v1.GetStatusResponse)
-	for _, op := range req.Operations {
-		if ref, ok := d.orders.Load([2]string{req.CapabilityId, op.GetOperationKey()}); ok {
-			out.Results = append(out.Results, &v1.FulfillmentResult{TargetId: op.TargetId, Outcome: v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_ACCEPTED, ExternalId: ref.(string), Status: "queued"})
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return &v1.GetStatusResponse{Results: d.observe(req.CapabilityId, req.RequestId, titleScope(req.Request), req.Operations)}, nil
+}
+
+// The caller holds d.mu.
+func (d *desk) observe(capability, id string, scope *v1.RequestDescriptor, ops []*v1.FulfillmentOperation) []*v1.FulfillmentResult {
+	var out []*v1.FulfillmentResult
+	for _, op := range ops {
+		order, ok := d.orders[[2]string{capability, op.GetOperationKey()}]
+		if !ok || !order.matches(op, id, scope, true) {
+			continue
+		}
+		result := &v1.FulfillmentResult{
+			TargetId: order.target, ExternalId: "ticket-" + op.OperationKey,
+			OwnerBinding: bytes.Clone(order.job.GetRecovery().GetOwnerBinding()),
+			Outcome:      v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_ACCEPTED, Status: "queued",
+		}
+		if fulfillment.ValidateObservation(op, result) == nil {
+			out = append(out, result)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // Connection setup is shared with the legacy RequestRouter service. This

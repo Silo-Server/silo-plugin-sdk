@@ -50,3 +50,36 @@ func TestFulfillmentRegistration(t *testing.T) {
 		t.Errorf("GetStatus: %v", err)
 	}
 }
+
+func TestResultNegotiationSurvivesEveryCall(t *testing.T) {
+	m := &pluginv1.PluginManifest{Capabilities: []*pluginv1.CapabilityDescriptor{
+		{Type: "request_router.v1", Id: "desk", RequestRouter: &pluginv1.RequestRouterDescriptor{Fulfillment: &pluginv1.RequestFulfillmentDescriptor{Revision: 1, Features: []string{"results.v1"}}}},
+	}}
+	servers := CapabilityServers{RequestRouter: pluginv1.UnimplementedRequestRouterServer{}}
+	cfg, err := manifestServeConfig(m, servers, WithRequestFulfillment(pluginv1.UnimplementedRequestFulfillmentServer{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := serveConfigClient(t, cfg).RequestFulfillment()
+	ctx := t.Context()
+	a := &pluginv1.FulfillmentAction{Id: "a", VariantId: "v", ResultId: "dub", Attributes: &pluginv1.FulfillmentAttributes{AudioLanguage: "fr"}}
+	for _, host := range []*pluginv1.FulfillmentHost{nil, {}} {
+		// Missing negotiation or missing audio support must stop before invoking the provider.
+		_, descErr := c.DescribeConnection(ctx, &pluginv1.DescribeConnectionRequest{CapabilityId: "desk", Action: a, Host: host})
+		_, validateErr := c.ValidateDestination(ctx, &pluginv1.ValidateDestinationRequest{CapabilityId: "desk", Action: a, Host: host})
+		_, planErr := c.Plan(ctx, &pluginv1.PlanRequest{CapabilityId: "desk", Actions: []*pluginv1.FulfillmentAction{a}, Host: host})
+		for _, callErr := range []error{descErr, validateErr, planErr} {
+			if status.Code(callErr) != codes.InvalidArgument {
+				t.Errorf("unsupported action reached provider: %v", callErr)
+			}
+		}
+	}
+	// An older caller can forward a requirement it could not decode.
+	attrs := new(pluginv1.FulfillmentAttributes)
+	attrs.ProtoReflect().SetUnknown([]byte{0x78, 1})
+	job := &pluginv1.FulfillmentJob{Attributes: attrs}
+	_, err = c.Submit(ctx, &pluginv1.SubmitRequest{CapabilityId: "desk", Operations: []*pluginv1.FulfillmentOperation{{Job: job}}})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("unknown requirement reached provider: %v", err)
+	}
+}

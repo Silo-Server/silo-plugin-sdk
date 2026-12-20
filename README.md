@@ -207,8 +207,14 @@ host hides the button.
 
 `request_router.v1` lets the host hand a media request to a download backend
 such as Sonarr, Radarr, or Seerr. The host owns the request lifecycle, policy,
-and quality governance; the plugin routes the request to a configured
-connection and reports its status.
+and approval. The plugin routes work and reports its status.
+
+With [planned requests](docs/request-fulfillment.md), plugins can describe
+independently requestable results and the file attributes needed to verify
+them. The [example router](examples/hello-request-router) runs a manual
+desk that accepts any copy and a language desk that offers two 1080p
+versions on one connection. Run `go test ./examples/hello-request-router`
+to exercise both over gRPC.
 
 A series request may name seasons in `RequestDescriptor.seasons`. Season `0`
 is Specials, and an empty list means the whole series. Season numbers are the

@@ -14,13 +14,13 @@
       "type":"request_router.v1",
       "id":"manual",
       "display_name":"Manual orders",
-      "request_router":{"api_key_optional":true,"base_url_optional":true,"fulfillment":{"revision":1}}
+      "request_router":{"api_key_optional":true,"base_url_optional":true,"fulfillment":{"revision":1,"features":["results.v1"]}}
     },
     {
       "type":"request_router.v1",
       "id":"languages",
       "display_name":"Original and dubbed copies",
-      "request_router":{"api_key_optional":true,"base_url_optional":true,"fulfillment":{"revision":1}}
+      "request_router":{"api_key_optional":true,"base_url_optional":true,"fulfillment":{"revision":1,"features":["results.v1"]}}
     }
   ]
 }
