@@ -170,10 +170,20 @@ func validChoiceField(f *v1.AdminFormField) bool {
 	return true
 }
 
-// ValidateResults checks returned observations. Missing results do not imply
-// success. Submit callers treat those operations as uncertain, and status
-// callers retain the last observation until the next poll.
+// ValidateResults checks order observations, including GetStatus replies.
+// Retain the last observation for any target omitted from a poll.
 func ValidateResults(ops []*v1.FulfillmentOperation, results []*v1.FulfillmentResult) error {
+	return validateResults(ops, results, false)
+}
+
+// ValidateSubmitResults checks the direct reply to Submit against the sent
+// operations. Only this reply may report NoWrite before resolving an owner.
+// A missing result leaves the submission uncertain.
+func ValidateSubmitResults(ops []*v1.FulfillmentOperation, reply *v1.SubmitResponse) error {
+	return validateResults(ops, reply.GetResults(), true)
+}
+
+func validateResults(ops []*v1.FulfillmentOperation, results []*v1.FulfillmentResult, directSubmit bool) error {
 	if len(ops) > MaxJobs || len(results) > len(ops) {
 		return errors.New("invalid number of fulfillment observations")
 	}
@@ -189,7 +199,7 @@ func ValidateResults(ops []*v1.FulfillmentOperation, results []*v1.FulfillmentRe
 		if op == nil {
 			return errors.New("unexpected or repeated target")
 		}
-		if err := ValidateObservation(op, r); err != nil {
+		if err := validateObservation(op, r, directSubmit); err != nil {
 			return err
 		}
 		delete(pending, r.TargetId)

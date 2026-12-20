@@ -203,6 +203,11 @@ message FulfillmentResult {
   // Return the binding only after verifying the observation belongs to
   // the original owner. Omit unproven observations.
   bytes owner_binding = 9;
+  // Direct Submit reply only. If owner resolution failed, a provider may
+  // report RETRYABLE or REJECTED without the planned owner binding when it
+  // can rule out every upstream write for this operation key, including
+  // earlier or concurrent attempts. Never set this on a status lookup.
+  bool no_write = 10;
 }
 
 message SubmitResponse {

@@ -77,6 +77,15 @@ func checkDesk(t *testing.T, c v1.RequestFulfillmentClient, capability string, c
 	if len(d.Variants) != want {
 		t.Fatalf("unexpected offers: %v", d.Variants)
 	}
+	if host == nil && capability == "languages" {
+		// Original revision 1 can express both height and audio language.
+		for _, v := range d.Variants {
+			lang := map[string]string{"original": "ja", "dub": "fr"}[v.Id]
+			if lang == "" || v.Attributes.GetHeight() != 1080 || v.Attributes.GetAudioLanguage() != lang {
+				t.Fatalf("legacy language offer lost its requirements: %v", v)
+			}
+		}
+	}
 	req := &v1.PlanRequest{
 		CapabilityId: capability, Host: host, RequestId: "request",
 		Request:     &v1.RequestDescriptor{MediaType: "movie", Title: "Test"},
@@ -147,6 +156,9 @@ func checkDesk(t *testing.T, c v1.RequestFulfillmentClient, capability string, c
 	sent, err := c.Submit(ctx, submit)
 	if err != nil || len(sent.GetResults()) != want {
 		t.Fatalf("submit: %v %v", sent, err)
+	}
+	if err := fulfillment.ValidateSubmitResults(ops, sent); err != nil {
+		t.Fatal(err)
 	}
 	if host != nil && capability == "languages" {
 		// A new ticket followed by a reused key for the wrong language must

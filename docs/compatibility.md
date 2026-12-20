@@ -178,6 +178,12 @@ binary may ignore unknown fields. If support disappears while work is pending,
 retain its result and recovery bindings and wait for a compatible provider.
 Never downgrade a saved operation to get it through dispatch.
 
+An earlier `results.v1` host using `ValidateResults` on a direct submission
+will reject a `no_write` reply that omits the planned owner binding. It
+must hold the operation as uncertain. Use `ValidateSubmitResults` for
+direct replies before relying on automatic retry after an account lookup
+failure. Keep using `ValidateResults` for status observations.
+
 ## Presence-Sensitive Optional Fields
 
 Some contract fields use proto3 `optional` because absence and zero have

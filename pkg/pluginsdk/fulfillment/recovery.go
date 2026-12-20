@@ -24,31 +24,42 @@ func ValidateRecovery(job *v1.FulfillmentJob) error {
 	return nil
 }
 
-// ValidateObservation checks the identity of a Submit or GetStatus result.
-// A provider must verify the owner against its own records before returning
-// the binding. A missing or conflicting binding leaves the order unresolved.
+// ValidateObservation checks the identity of an observed order. A provider
+// must verify its owner before returning the binding. Use ValidateSubmitResults
+// for direct replies that may report a failure before owner resolution.
 func ValidateObservation(op *v1.FulfillmentOperation, result *v1.FulfillmentResult) error {
+	return validateObservation(op, result, false)
+}
+
+func validateObservation(op *v1.FulfillmentOperation, result *v1.FulfillmentResult, directSubmit bool) error {
 	if !id.MatchString(op.GetTargetId()) || op.GetTargetId() != result.GetTargetId() {
 		return errors.New("unexpected fulfillment target")
 	}
 	if err := ValidateRecovery(op.GetJob()); err != nil {
 		return err
 	}
+	// An accepted order that later fails reports ACCEPTED with status
+	// "failed". A refusal cannot also identify an existing order.
+	refused := result.Outcome == v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_REJECTED ||
+		result.Outcome == v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_RETRYABLE
+	if refused && (op.ExternalId != "" || result.ExternalId != "" || result.Progress != nil || (result.Status != "" && result.Status != "failed")) {
+		return errors.New("refusal conflicts with an existing fulfillment order")
+	}
 	expected := op.GetJob().GetRecovery().GetOwnerBinding()
+	if result.NoWrite {
+		// This is a refusal before the provider could verify the owner.
+		// A failed status lookup cannot establish that no order was sent.
+		if !directSubmit || !refused || len(expected) == 0 || !id.MatchString(op.OperationKey) || !id.MatchString(op.GetJob().GetResultId()) ||
+			len(result.OwnerBinding) != 0 || result.Status != "" || result.PollAfterSeconds != 0 {
+			return errors.New("invalid no-write fulfillment result")
+		}
+		return nil
+	}
 	if !bytes.Equal(expected, result.GetOwnerBinding()) {
 		return errors.New("fulfillment owner mismatch")
 	}
 	if op.ExternalId != "" && result.ExternalId != "" && op.ExternalId != result.ExternalId {
 		return errors.New("fulfillment reference changed")
-	}
-	// A refusal cannot establish both that nothing was accepted and that
-	// an order exists. An accepted order which later failed reports ACCEPTED
-	// with status "failed", preserving its original reference.
-	switch result.Outcome {
-	case v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_REJECTED, v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_RETRYABLE:
-		if op.ExternalId != "" || result.ExternalId != "" || result.Progress != nil || (result.Status != "" && result.Status != "failed") {
-			return errors.New("refusal conflicts with an existing fulfillment order")
-		}
 	}
 	return nil
 }

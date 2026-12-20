@@ -46,8 +46,12 @@ When both sides support the feature, pass a `FulfillmentHost` to
 empty host supports title and season presence alone. An absent host requests
 the original revision 1 behavior. In that case, omit result IDs, requestable
 flags, new constraints and recovery bindings. Only offer legacy work that
-the host can represent safely. An older plugin can ignore unknown fields,
-so check its feature declaration before sending any bound work.
+the host can represent safely. For example, the original protocol already
+supports exact height and audio language. The language desk still offers
+both 1080p jobs to those hosts. A present empty host explicitly lacks
+those facts, so the desk refuses the same offers. Check the installed
+feature declaration before sending bound work. Older plugins may ignore
+unknown fields.
 
 The plugin lists the variants a connection can deliver. Give each one a
 stable `result_id`. Set `requestable` and a safe label when the host may
@@ -196,6 +200,22 @@ unavailable or ownership cannot be established, omit the observation.
 Echoing the caller’s bytes alone cannot verify an owner. A provider without
 a binding must have an unambiguous order lookup or leave the order uncertain.
 
+If account lookup fails before the provider can record the owner, it can
+still report that it made no upstream write. For a job with a planned
+binding, set `no_write` in the direct `Submit` reply only if the provider
+can rule out writes for the entire operation key, including earlier and
+concurrent attempts. Account creation counts as a write. A timeout during
+account creation rules out this flag even if the order was never sent.
+Use `RETRYABLE` for a temporary lookup outage and `REJECTED` for a
+definitive refusal. Include the target ID and any safe diagnostic. Omit
+the owner binding, external ID, status, progress and poll hint. Keep the
+planned binding on the saved job.
+
+Never set `no_write` in `GetStatus`. A failed lookup after a lost reply
+cannot establish whether the operation reached the upstream. If a write
+was possible and ownership remains unknown, omit the observation and
+leave the operation uncertain.
+
 By default a lost acknowledgement permits lookup only. Set `replay_safe`
 only with a binding and durable deduplication of every side effect, including
 search commands. The same operation key must resolve to the original order
@@ -219,9 +239,9 @@ An explicit rejection ends that operation. If the requester corrects a
 choice and the host authorizes a new order, issue a new operation key and
 keep the rejection in the history. A failed initial read before any write
 can be retried with the same key. Use `RETRYABLE` only when the attempt
-definitely did not reach acceptance. If a
-write may have succeeded, use `UNCERTAIN`. A timeout after sending an order
-is one example. Never combine a rejection or retry instruction with an
+definitely did not reach acceptance. If a write may have succeeded, use
+`UNCERTAIN`. A timeout after sending an order is one example. Never
+combine a rejection or retry instruction with an
 existing external ID, transfer progress or a live order status. An order
 accepted earlier that later fails reports `ACCEPTED` with status `failed`.
 Recover with `GetStatus` using the original destination and
@@ -229,9 +249,11 @@ provider reference or operation key. If acceptance is still unknown, hold
 the operation for reconciliation. Never create an order during a lookup or
 try the legacy submission protocol to resolve uncertainty.
 
-Use `fulfillment.ValidateResults` to reject foreign IDs, duplicates and
-invalid progress. Treat missing submission results as uncertain. Keep a
-previous status when a poll omits that target. Apply observations only to
+Use `fulfillment.ValidateSubmitResults(ops, reply)` for the direct response
+to `Submit` and `fulfillment.ValidateResults(ops, reply.GetResults())` for
+`GetStatus`. Both reject foreign IDs, duplicates and invalid progress.
+Treat missing submission results as uncertain. Keep the previous status
+when a poll omits that target. Apply observations only to
 the target and operation that were polled. Discard stale replies. The host
 can use `poll_after_seconds` and `retry_after_seconds` as scheduling hints.
 Zero leaves timing to the host. Values above 86400 seconds are invalid.

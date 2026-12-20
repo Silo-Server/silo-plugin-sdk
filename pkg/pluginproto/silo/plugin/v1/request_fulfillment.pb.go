@@ -1442,7 +1442,12 @@ type FulfillmentResult struct {
 	PollAfterSeconds uint32                 `protobuf:"varint,8,opt,name=poll_after_seconds,json=pollAfterSeconds,proto3" json:"poll_after_seconds,omitempty"`
 	// Return the binding only after verifying the observation belongs to
 	// the original owner. Omit unproven observations.
-	OwnerBinding  []byte `protobuf:"bytes,9,opt,name=owner_binding,json=ownerBinding,proto3" json:"owner_binding,omitempty"`
+	OwnerBinding []byte `protobuf:"bytes,9,opt,name=owner_binding,json=ownerBinding,proto3" json:"owner_binding,omitempty"`
+	// Direct Submit reply only. If owner resolution failed, a provider may
+	// report RETRYABLE or REJECTED without the planned owner binding when it
+	// can rule out every upstream write for this operation key, including
+	// earlier or concurrent attempts. Never set this on a status lookup.
+	NoWrite       bool `protobuf:"varint,10,opt,name=no_write,json=noWrite,proto3" json:"no_write,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1538,6 +1543,13 @@ func (x *FulfillmentResult) GetOwnerBinding() []byte {
 		return x.OwnerBinding
 	}
 	return nil
+}
+
+func (x *FulfillmentResult) GetNoWrite() bool {
+	if x != nil {
+		return x.NoWrite
+	}
+	return false
 }
 
 type SubmitResponse struct {
@@ -1855,7 +1867,7 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x05 \x01(\tR\trequestId\x12#\n" +
 	"\rplan_revision\x18\x06 \x01(\x03R\fplanRevision\x123\n" +
-	"\x04host\x18\a \x01(\v2\x1f.silo.plugin.v1.FulfillmentHostR\x04host\"\xbf\x03\n" +
+	"\x04host\x18\a \x01(\v2\x1f.silo.plugin.v1.FulfillmentHostR\x04host\"\xda\x03\n" +
 	"\x11FulfillmentResult\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12<\n" +
 	"\aoutcome\x18\x02 \x01(\x0e2\".silo.plugin.v1.FulfillmentOutcomeR\aoutcome\x12\x1f\n" +
@@ -1868,7 +1880,9 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"\bprogress\x18\x06 \x01(\v2 .silo.plugin.v1.DownloadProgressR\bprogress\x12>\n" +
 	"\awording\x18\a \x01(\v2$.silo.plugin.v1.RequestStatusWordingR\awording\x12,\n" +
 	"\x12poll_after_seconds\x18\b \x01(\rR\x10pollAfterSeconds\x12#\n" +
-	"\rowner_binding\x18\t \x01(\fR\fownerBinding\"M\n" +
+	"\rowner_binding\x18\t \x01(\fR\fownerBinding\x12\x19\n" +
+	"\bno_write\x18\n" +
+	" \x01(\bR\anoWrite\"M\n" +
 	"\x0eSubmitResponse\x12;\n" +
 	"\aresults\x18\x01 \x03(\v2!.silo.plugin.v1.FulfillmentResultR\aresults\"\x9d\x02\n" +
 	"\x10GetStatusRequest\x12#\n" +

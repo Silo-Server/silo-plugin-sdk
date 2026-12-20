@@ -5,7 +5,53 @@ import (
 
 	v1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/fulfillment"
+	"google.golang.org/protobuf/proto"
 )
+
+func TestSubmitBeforeOwnerResolution(t *testing.T) {
+	op := &v1.FulfillmentOperation{
+		TargetId: "ticket", OperationKey: "order",
+		Job: &v1.FulfillmentJob{ResultId: "dub", Recovery: &v1.FulfillmentRecovery{OwnerBinding: []byte("journal-ref")}},
+	}
+	ops := []*v1.FulfillmentOperation{op}
+	result := &v1.FulfillmentResult{TargetId: op.TargetId, NoWrite: true, Diagnostic: &v1.FulfillmentDiagnostic{Code: "mapping"}}
+	reply := &v1.SubmitResponse{Results: []*v1.FulfillmentResult{result}}
+	for _, outcome := range []v1.FulfillmentOutcome{v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_REJECTED, v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_RETRYABLE} {
+		result.Outcome = outcome
+		if err := fulfillment.ValidateSubmitResults(ops, reply); err != nil {
+			t.Fatalf("failure before writing the journal: %v", err)
+		}
+		if fulfillment.ValidateResults(ops, reply.Results) == nil || fulfillment.ValidateObservation(op, result) == nil {
+			t.Fatal("status lookup established no write after a lost reply")
+		}
+	}
+	for name, change := range map[string]func(*v1.FulfillmentOperation, *v1.FulfillmentResult){
+		"missing assertion": func(_ *v1.FulfillmentOperation, r *v1.FulfillmentResult) { r.NoWrite = false },
+		"unbound":           func(o *v1.FulfillmentOperation, _ *v1.FulfillmentResult) { o.Job.Recovery = nil },
+		"known order":       func(o *v1.FulfillmentOperation, _ *v1.FulfillmentResult) { o.ExternalId = "existing" },
+		"new reference":     func(_ *v1.FulfillmentOperation, r *v1.FulfillmentResult) { r.ExternalId = "new" },
+		"owner echo": func(_ *v1.FulfillmentOperation, r *v1.FulfillmentResult) {
+			r.OwnerBinding = op.Job.Recovery.OwnerBinding
+		},
+		"wrong owner": func(_ *v1.FulfillmentOperation, r *v1.FulfillmentResult) { r.OwnerBinding = []byte("other") },
+		"progress": func(_ *v1.FulfillmentOperation, r *v1.FulfillmentResult) {
+			r.Progress = &v1.DownloadProgress{Phase: "active"}
+		},
+		"status": func(_ *v1.FulfillmentOperation, r *v1.FulfillmentResult) { r.Status = "failed" },
+		"accepted": func(_ *v1.FulfillmentOperation, r *v1.FulfillmentResult) {
+			r.Outcome = v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_ACCEPTED
+		},
+		"uncertain": func(_ *v1.FulfillmentOperation, r *v1.FulfillmentResult) {
+			r.Outcome = v1.FulfillmentOutcome_FULFILLMENT_OUTCOME_UNCERTAIN
+		},
+	} {
+		o, r := proto.CloneOf(op), proto.CloneOf(reply)
+		change(o, r.Results[0])
+		if fulfillment.ValidateSubmitResults([]*v1.FulfillmentOperation{o}, r) == nil {
+			t.Errorf("accepted contradictory refusal: %s", name)
+		}
+	}
+}
 
 func TestRecoveryRequiresOriginalOwner(t *testing.T) {
 	op := &v1.FulfillmentOperation{TargetId: "ticket", OperationKey: "write", Job: &v1.FulfillmentJob{}}
