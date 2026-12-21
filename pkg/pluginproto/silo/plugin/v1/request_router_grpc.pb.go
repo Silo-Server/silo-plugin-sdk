@@ -30,11 +30,11 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// RequestRouter lets the host delegate whole-request fulfillment to a backend
-// plugin (e.g. multi-instance Sonarr/Radarr, Seerr). The host owns the request
-// lifecycle, quota/policy, the allowed-quality governance, and the target
-// records; the plugin owns instance routing, submission, and status semantics.
-// Connections are passed per call; the plugin stores no credentials.
+// RequestRouter lets the host delegate media requests to a plugin. The host
+// owns approval, policy, quotas and target records. The plugin chooses how
+// to fulfill an order and reports its status. The host supplies connections
+// on each call. The plugin must not store their credentials.
+// RequestFulfillment adds planning and independently selectable results.
 type RequestRouterClient interface {
 	Fulfill(ctx context.Context, in *FulfillRequest, opts ...grpc.CallOption) (*FulfillResponse, error)
 	CheckStatus(ctx context.Context, in *CheckStatusRequest, opts ...grpc.CallOption) (*CheckStatusResponse, error)
@@ -105,11 +105,11 @@ func (c *requestRouterClient) Validate(ctx context.Context, in *ValidateRequest,
 // All implementations should embed UnimplementedRequestRouterServer
 // for forward compatibility.
 //
-// RequestRouter lets the host delegate whole-request fulfillment to a backend
-// plugin (e.g. multi-instance Sonarr/Radarr, Seerr). The host owns the request
-// lifecycle, quota/policy, the allowed-quality governance, and the target
-// records; the plugin owns instance routing, submission, and status semantics.
-// Connections are passed per call; the plugin stores no credentials.
+// RequestRouter lets the host delegate media requests to a plugin. The host
+// owns approval, policy, quotas and target records. The plugin chooses how
+// to fulfill an order and reports its status. The host supplies connections
+// on each call. The plugin must not store their credentials.
+// RequestFulfillment adds planning and independently selectable results.
 type RequestRouterServer interface {
 	Fulfill(context.Context, *FulfillRequest) (*FulfillResponse, error)
 	CheckStatus(context.Context, *CheckStatusRequest) (*CheckStatusResponse, error)

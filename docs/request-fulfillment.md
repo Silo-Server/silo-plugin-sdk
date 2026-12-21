@@ -7,6 +7,22 @@ The manual desk opens a ticket with no resolution, URL or key. The language
 desk accepts two 1080p jobs with different audio requirements on one
 connection. Both use an in-memory order store for tests.
 
+## Who decides what
+
+| Decision | Owner |
+| --- | --- |
+| Which media kinds, IDs, seasons, variants and settings a connection supports | The plugin describes its connection. |
+| Which offers a person may see, request or approve | The host applies its access, quota and routing rules. |
+| How a season maps to an upstream catalog, which account places an order and how to authenticate | The plugin interprets its own connection settings and checks the exact scope. |
+| Which file facts the catalog can prove and whether the requested result is available | The host advertises supported facts and checks the plugin's requirements against the current catalog. |
+
+For example, a local library plugin can open a ticket using only a
+connection ID. A plugin that calls a remote service can use the
+[HTTP helpers](../README.md#api-key-and-base-url) or its own client.
+The host should use the declared fields, roles and variants to build its
+forms. Configuration keys, profile names and folder paths carry no routing
+or quality rules in the SDK.
+
 ## Registration
 
 Add `"fulfillment": {"revision": 1}` under the capability's
@@ -91,6 +107,13 @@ A ceiling is inclusive and needs a known positive height. Use either a
 ceiling or an exact height. Reserve `is_4k` for the original protocol.
 The plugin and host agree on normalized language tags, edition names and
 property values. Properties use namespaced keys and exact string matches.
+For example, a host that supports audiobook requests and can verify
+`library.reading` could accept a plugin's `full-cast` result with
+`properties: {"library.reading": "ensemble"}`. This needs no video
+attributes. Silo currently requests movies and series. Once both sides
+support `results.v1`, a plugin can offer new combinations of known facts
+on its own. A new media kind or catalog fact also needs host support.
+
 An unfamiliar advertised fact can be ignored. An unsupported requirement
 must be withheld or rejected before ordering. Use `CheckEvidence` when
 building offers and `ValidateDescriptionForHost` before presenting them.
@@ -143,6 +166,13 @@ knowing the plugin’s keys. Roles name declared fields only. Treat unfamiliar
 roles as generic controls and keep sensitive values private. Roles never
 grant permission to view or edit a field.
 
+Requester and approver choices are string selects. A default represents
+the effective setting at that destination and must match an option value
+exactly. For example, an option labeled `Main branch` with value `west`
+accepts `west` as its default. A plugin may declare the field without
+options during discovery. Leave its default unset until the choices are
+available.
+
 ## Descriptions and planning
 
 1. Return the connection's eligible media types, required provider IDs,
@@ -178,10 +208,11 @@ connections and frozen operations. Use `ValidateSubmission` before the first
 write. The runtime checks negotiated submissions as a batch, including
 whether the host can still verify every requirement. The host must compare
 the submission with its saved plan and recheck the original requester’s
-permissions. Return one result per target. The target ID identifies results
-even when every job has the same resolution. The operation key stays stable
-over acknowledgement loss, host restart and reconciliation. Pass it as the
-upstream idempotency key where supported.
+permissions. Return one result per target when the outcome can be verified.
+The target ID identifies results even when every job has the same
+resolution. The operation key stays stable over acknowledgement loss,
+host restart and reconciliation. Pass it as the upstream idempotency key
+where supported.
 
 ### Owner and replay
 
@@ -201,9 +232,19 @@ Echoing the caller’s bytes alone cannot verify an owner. A provider without
 a binding must have an unambiguous order lookup or leave the order uncertain.
 
 If account lookup fails before the provider can record the owner, it can
-still report that it made no upstream write. For a job with a planned
-binding, set `no_write` in the direct `Submit` reply only if the provider
-can rule out writes for the entire operation key, including earlier and
+still report that it made no upstream write. A host that validates direct
+replies with `ValidateSubmitResults` can set `SubmitRequest.accepts_no_write`
+alongside a present `host`. This is a separate choice on each submission.
+If the flag is absent or false, omit the unresolved target and return the
+other results. The Go runtime checks the complete reply before it removes
+any explicit `no_write` results for these callers. The host records each
+accepted order and reconciles the missing targets. If the provider gives
+contradictory results for a target, filtering fails with `DataLoss`. As
+with a lost reply, use status lookup to reconcile unconfirmed orders.
+
+When the host opts in and the job has a planned binding, set `no_write`
+in the direct `Submit` reply only if the provider can rule out writes
+for the entire operation key, including earlier and
 concurrent attempts. Account creation counts as a write. A timeout during
 account creation rules out this flag even if the order was never sent.
 Use `RETRYABLE` for a temporary lookup outage and `REJECTED` for a

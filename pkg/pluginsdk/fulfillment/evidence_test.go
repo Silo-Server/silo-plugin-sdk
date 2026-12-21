@@ -100,8 +100,11 @@ func TestFieldRoles(t *testing.T) {
 	d := &v1.DescribeConnectionResponse{
 		MediaTypes: []string{"movie"}, Variants: []*v1.FulfillmentVariant{{Id: "order", ResultId: "order"}},
 		RequesterFields: []*v1.AdminFormField{{Key: "preset", Control: v1.AdminFormControl_ADMIN_FORM_CONTROL_SELECT}},
-		RouteFields:     []*v1.AdminFormField{{Key: "where", Control: v1.AdminFormControl_ADMIN_FORM_CONTROL_TEXT}},
-		FieldRoles:      map[string]string{"preset": "profile", "where": "folder"},
+		RouteFields: []*v1.AdminFormField{
+			{Key: "where", Control: v1.AdminFormControl_ADMIN_FORM_CONTROL_TEXT},
+			{Key: "desk", Control: v1.AdminFormControl_ADMIN_FORM_CONTROL_TEXT},
+		},
+		FieldRoles: map[string]string{"preset": "profile", "where": "folder", "desk": "library.branch"},
 	}
 	if err := fulfillment.ValidateDescriptionForHost(&v1.FulfillmentHost{}, d); err != nil {
 		t.Fatal(err)
@@ -109,6 +112,44 @@ func TestFieldRoles(t *testing.T) {
 	d.FieldRoles["other"] = "profile"
 	if fulfillment.ValidateDescription(d) == nil {
 		t.Fatal("gave a role to a missing field")
+	}
+}
+
+func TestProviderDefinedResult(t *testing.T) {
+	// A host and a library plugin agree on a catalog fact without any
+	// resolution, download profile or remote service.
+	host := &v1.FulfillmentHost{Evidence: []string{"library.reading"}}
+	offer := &v1.FulfillmentVariant{
+		Id: "local", ResultId: "full-cast", Label: "Full cast", Requestable: true,
+		Attributes: &v1.FulfillmentAttributes{Properties: map[string]string{"library.reading": "ensemble"}},
+	}
+	desc := &v1.DescribeConnectionResponse{
+		MediaTypes: []string{"audiobook"}, RequiredIds: []string{"isbn"}, Variants: []*v1.FulfillmentVariant{offer},
+	}
+	if err := fulfillment.ValidateDescriptionForHost(host, desc); err != nil {
+		t.Fatal(err)
+	}
+	a := &v1.FulfillmentAction{Id: "pick", ConnectionId: "branch", Required: true}
+	if err := fulfillment.BindAction(a, offer); err != nil {
+		t.Fatal(err)
+	}
+	request := &v1.RequestDescriptor{MediaType: "audiobook", ExternalIds: map[string]string{"isbn": "sample"}}
+	conns := []*v1.RouterConnection{{Id: "branch"}}
+	job := fulfillment.SingleJob(a, offer)
+	plan := &v1.PlanRequest{Host: host, CapabilityId: "library", Connections: conns, Request: request, Actions: []*v1.FulfillmentAction{a}}
+	if err := fulfillment.ValidatePlan(plan, &v1.PlanResponse{Jobs: []*v1.FulfillmentJob{job}}); err != nil {
+		t.Fatal(err)
+	}
+	op := &v1.FulfillmentOperation{TargetId: "target", OperationKey: "ticket", Job: job}
+	if err := fulfillment.ValidateSubmission(&v1.SubmitRequest{
+		Host: host, CapabilityId: "library", RequestId: "title", PlanRevision: 1,
+		Request: request, Connections: conns, Operations: []*v1.FulfillmentOperation{op},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if fulfillment.MatchesFile(job.Attributes, fulfillment.FileEvidence{}) ||
+		!fulfillment.MatchesFile(job.Attributes, fulfillment.FileEvidence{Properties: map[string]string{"library.reading": "ensemble"}}) {
+		t.Fatal("the plugin's only required fact must decide delivery")
 	}
 }
 

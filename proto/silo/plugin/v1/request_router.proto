@@ -7,11 +7,11 @@ option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
-// RequestRouter lets the host delegate whole-request fulfillment to a backend
-// plugin (e.g. multi-instance Sonarr/Radarr, Seerr). The host owns the request
-// lifecycle, quota/policy, the allowed-quality governance, and the target
-// records; the plugin owns instance routing, submission, and status semantics.
-// Connections are passed per call; the plugin stores no credentials.
+// RequestRouter lets the host delegate media requests to a plugin. The host
+// owns approval, policy, quotas and target records. The plugin chooses how
+// to fulfill an order and reports its status. The host supplies connections
+// on each call. The plugin must not store their credentials.
+// RequestFulfillment adds planning and independently selectable results.
 service RequestRouter {
   rpc Fulfill(FulfillRequest) returns (FulfillResponse);
   rpc CheckStatus(CheckStatusRequest) returns (CheckStatusResponse);
@@ -21,15 +21,17 @@ service RequestRouter {
 }
 
 message RequestDescriptor {
-  string media_type = 1; // "movie" | "series"
+  // Media kind supported by both host and plugin. Silo currently requests
+  // "movie" and "series".
+  string media_type = 1;
   string title = 2;
   int32 year = 3;
   map<string, string> external_ids = 4;
-  bool is_anime = 5;
+  bool is_anime = 5; // catalog hint, the plugin chooses how to use it
   int64 requester_user_id = 6;
   string requester_profile_id = 7;
   // requester identity for plugins that attribute requests to a per-user account
-  // on the downstream service (e.g. Seerr). Empty when the host cannot resolve it.
+  // on the downstream service. Empty when the host cannot resolve it.
   string requester_email = 8;
   string requester_username = 9;
   // seasons lists the requested season numbers of a series; 0 is Specials.
@@ -38,35 +40,24 @@ message RequestDescriptor {
   // declare RequestRouterDescriptor.supports_seasons must fulfil only these
   // seasons; see that field for the full contract.
   repeated int32 seasons = 10;
-  // season_details describes each requested season as the host's metadata
-  // source (TMDB) numbers it, so a plugin whose download service numbers the
-  // series differently can find the same episodes. It describes the seasons
-  // in `seasons` that the host has details for, in the same order, and may
-  // leave some out, so a plugin finds a season's detail by
-  // RequestedSeason.number rather than by position. It is empty for a
-  // whole-series request and for requests made before the field existed.
+  // The host includes available metadata for the requested seasons in the
+  // same order as seasons. Some entries may be missing. Match by number.
+  // This list is empty for a whole series or when no metadata is available.
   repeated RequestedSeason season_details = 11;
 }
 
-// RequestedSeason is one requested season as the host's metadata source
-// numbers it. Download services can split or merge seasons differently (one
-// 24-episode season on TMDB can be two 12-episode seasons on Sonarr); a
-// plugin matches by air date rather than by number: the season is the first
-// episode_count regular episodes, in airing order, that air on or after
-// first_air_date. When fewer episodes match, the season is the ones that do.
-// The plugin matches the season by number instead when it has no detail, when
-// the detail has no date or a count of 0, or when no episode matches. Specials
-// (season 0) are not regular episodes and are always matched by number; a host
-// need not describe them.
+// RequestedSeason describes one season in the host's numbering. The plugin
+// owns the mapping to its provider. It can use matching season numbers,
+// episode metadata or another reliable mapping. Keep Specials (season 0)
+// separate. If the requested scope cannot be honored, decline the order.
 message RequestedSeason {
   // number is the season number in `RequestDescriptor.seasons`.
   int32 number = 1;
   // first_air_date is the season's first air date as YYYY-MM-DD, or empty
-  // when it has none yet; the plugin then matches the season by number.
+  // when the host has no date.
   string first_air_date = 2;
   // episode_count is the number of episodes the season had when the request
-  // was made, or 0 when unknown; the plugin then matches the season by
-  // number. Episodes the season gains later are not counted.
+  // was made, or 0 when unknown. Episodes added later are not counted.
   int32 episode_count = 3;
 }
 
@@ -77,11 +68,9 @@ message RequestedSeason {
 message RequestRouterDescriptor {
   // supports_seasons declares that Fulfill and CheckStatus honour
   // RequestDescriptor.seasons. A declaring plugin acquires only the listed
-  // seasons; when the series already exists upstream it adds those seasons to
-  // what is already tracked and leaves other seasons unchanged. Repeating a
-  // request converges rather than duplicating work. The host sends a request
-  // for only the missing seasons of a series it already has only to plugins
-  // that set this flag, because other plugins would add the whole series.
+  // seasons and preserves any existing orders for other seasons. Repeating
+  // a request must not duplicate work. The host sends requests for missing
+  // seasons only to plugins that declare this support.
   bool supports_seasons = 1;
   // reports_download_progress declares that CheckStatus fills
   // TargetStatus.progress for targets with downloads in flight. The host
@@ -132,7 +121,7 @@ message RequestStatusWording {
   // e.g. "Searching". At most 24 characters.
   string label = 1;
   // detail is one sentence shown under the current step on the request's
-  // page, e.g. "Seerr takes it from here." At most 140 characters.
+  // page, e.g. "The library received your order." At most 140 characters.
   string detail = 2;
 }
 
@@ -145,15 +134,14 @@ message RouterConnection {
   // to Fulfill, CheckStatus and ListConfigOptions only for a plugin that
   // declares RequestRouterDescriptor.api_key_optional.
   string api_key = 3;
-  // plugin-declared config blob (e.g. service_kind, root_folder,
-  // quality_profile_id)
+  // Plugin-defined connection settings. Their keys and values are private
+  // to the plugin. Use the declared schema for editing and validation.
   google.protobuf.Struct config = 4;
 }
 
-// RequestedQuality is one quality tier the host wants fulfilled. The host owns
-// quality governance, so it stamps is4k rather than each plugin re-deriving it
-// from the id string. id is the tier identity echoed back as
-// FulfillmentTarget.quality (e.g. "1080p" / "2160p").
+// RequestedQuality belongs to the original Fulfill protocol. The host
+// supplies the tier and is4k flag. Echo the opaque id as FulfillmentTarget.quality.
+// Planned results use FulfillmentVariant.result_id and explicit requirements.
 message RequestedQuality {
   string id = 1;
   bool is4k = 2;
@@ -169,7 +157,7 @@ message FulfillRequest {
 message FulfillmentTarget {
   string quality = 1;
   string connection_id = 2;
-  string external_id = 3; // upstream id, e.g. arr movie/series id
+  string external_id = 3; // opaque provider reference
   // raw upstream status passed through for display; status is the
   // host-normalized value
   string external_status = 4;
@@ -183,7 +171,7 @@ message FulfillmentTarget {
 
 message FulfillResponse {
   repeated FulfillmentTarget targets = 1;
-  // set when zero targets, e.g. "no radarr instance configured"
+  // Set when there are no targets, e.g. "No destination is available."
   string message = 2;
 }
 
@@ -242,8 +230,8 @@ message TargetStatus {
   DownloadProgress progress = 6;
   // wording describes where this target is, for everyone who can see the
   // request, when the plugin knows more than its status says: e.g. label
-  // "Not out yet", detail "Radarr adds it once it's out, expected
-  // December 18, 2026." It replaces the manifest's wording for the target's
+  // "Not out yet", detail "Expected December 18, 2026."
+  // It replaces the manifest's wording for the target's
   // status (RequestRouterWording.queued or .downloading): a label replaces
   // both the label and the detail, and a detail alone replaces only the
   // detail. Set it only while the status is queued or downloading. Each
@@ -273,7 +261,7 @@ message ListConfigOptionsRequest {
 }
 
 message ListConfigOptionsResponse {
-  // keyed by config field, e.g. "root_folder"
+  // Keyed by the plugin's declared configuration fields.
   map<string, ConfigOptionList> options_by_field = 1;
 }
 

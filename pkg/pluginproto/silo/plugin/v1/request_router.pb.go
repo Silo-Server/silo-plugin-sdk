@@ -24,16 +24,18 @@ const (
 )
 
 type RequestDescriptor struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	MediaType          string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"` // "movie" | "series"
-	Title              string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Year               int32                  `protobuf:"varint,3,opt,name=year,proto3" json:"year,omitempty"`
-	ExternalIds        map[string]string      `protobuf:"bytes,4,rep,name=external_ids,json=externalIds,proto3" json:"external_ids,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	IsAnime            bool                   `protobuf:"varint,5,opt,name=is_anime,json=isAnime,proto3" json:"is_anime,omitempty"`
-	RequesterUserId    int64                  `protobuf:"varint,6,opt,name=requester_user_id,json=requesterUserId,proto3" json:"requester_user_id,omitempty"`
-	RequesterProfileId string                 `protobuf:"bytes,7,opt,name=requester_profile_id,json=requesterProfileId,proto3" json:"requester_profile_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Media kind supported by both host and plugin. Silo currently requests
+	// "movie" and "series".
+	MediaType          string            `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Title              string            `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Year               int32             `protobuf:"varint,3,opt,name=year,proto3" json:"year,omitempty"`
+	ExternalIds        map[string]string `protobuf:"bytes,4,rep,name=external_ids,json=externalIds,proto3" json:"external_ids,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	IsAnime            bool              `protobuf:"varint,5,opt,name=is_anime,json=isAnime,proto3" json:"is_anime,omitempty"` // catalog hint, the plugin chooses how to use it
+	RequesterUserId    int64             `protobuf:"varint,6,opt,name=requester_user_id,json=requesterUserId,proto3" json:"requester_user_id,omitempty"`
+	RequesterProfileId string            `protobuf:"bytes,7,opt,name=requester_profile_id,json=requesterProfileId,proto3" json:"requester_profile_id,omitempty"`
 	// requester identity for plugins that attribute requests to a per-user account
-	// on the downstream service (e.g. Seerr). Empty when the host cannot resolve it.
+	// on the downstream service. Empty when the host cannot resolve it.
 	RequesterEmail    string `protobuf:"bytes,8,opt,name=requester_email,json=requesterEmail,proto3" json:"requester_email,omitempty"`
 	RequesterUsername string `protobuf:"bytes,9,opt,name=requester_username,json=requesterUsername,proto3" json:"requester_username,omitempty"`
 	// seasons lists the requested season numbers of a series; 0 is Specials.
@@ -42,13 +44,9 @@ type RequestDescriptor struct {
 	// declare RequestRouterDescriptor.supports_seasons must fulfil only these
 	// seasons; see that field for the full contract.
 	Seasons []int32 `protobuf:"varint,10,rep,packed,name=seasons,proto3" json:"seasons,omitempty"`
-	// season_details describes each requested season as the host's metadata
-	// source (TMDB) numbers it, so a plugin whose download service numbers the
-	// series differently can find the same episodes. It describes the seasons
-	// in `seasons` that the host has details for, in the same order, and may
-	// leave some out, so a plugin finds a season's detail by
-	// RequestedSeason.number rather than by position. It is empty for a
-	// whole-series request and for requests made before the field existed.
+	// The host includes available metadata for the requested seasons in the
+	// same order as seasons. Some entries may be missing. Match by number.
+	// This list is empty for a whole series or when no metadata is available.
 	SeasonDetails []*RequestedSeason `protobuf:"bytes,11,rep,name=season_details,json=seasonDetails,proto3" json:"season_details,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -161,26 +159,19 @@ func (x *RequestDescriptor) GetSeasonDetails() []*RequestedSeason {
 	return nil
 }
 
-// RequestedSeason is one requested season as the host's metadata source
-// numbers it. Download services can split or merge seasons differently (one
-// 24-episode season on TMDB can be two 12-episode seasons on Sonarr); a
-// plugin matches by air date rather than by number: the season is the first
-// episode_count regular episodes, in airing order, that air on or after
-// first_air_date. When fewer episodes match, the season is the ones that do.
-// The plugin matches the season by number instead when it has no detail, when
-// the detail has no date or a count of 0, or when no episode matches. Specials
-// (season 0) are not regular episodes and are always matched by number; a host
-// need not describe them.
+// RequestedSeason describes one season in the host's numbering. The plugin
+// owns the mapping to its provider. It can use matching season numbers,
+// episode metadata or another reliable mapping. Keep Specials (season 0)
+// separate. If the requested scope cannot be honored, decline the order.
 type RequestedSeason struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// number is the season number in `RequestDescriptor.seasons`.
 	Number int32 `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
 	// first_air_date is the season's first air date as YYYY-MM-DD, or empty
-	// when it has none yet; the plugin then matches the season by number.
+	// when the host has no date.
 	FirstAirDate string `protobuf:"bytes,2,opt,name=first_air_date,json=firstAirDate,proto3" json:"first_air_date,omitempty"`
 	// episode_count is the number of episodes the season had when the request
-	// was made, or 0 when unknown; the plugin then matches the season by
-	// number. Episodes the season gains later are not counted.
+	// was made, or 0 when unknown. Episodes added later are not counted.
 	EpisodeCount  int32 `protobuf:"varint,3,opt,name=episode_count,json=episodeCount,proto3" json:"episode_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -245,11 +236,9 @@ type RequestRouterDescriptor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// supports_seasons declares that Fulfill and CheckStatus honour
 	// RequestDescriptor.seasons. A declaring plugin acquires only the listed
-	// seasons; when the series already exists upstream it adds those seasons to
-	// what is already tracked and leaves other seasons unchanged. Repeating a
-	// request converges rather than duplicating work. The host sends a request
-	// for only the missing seasons of a series it already has only to plugins
-	// that set this flag, because other plugins would add the whole series.
+	// seasons and preserves any existing orders for other seasons. Repeating
+	// a request must not duplicate work. The host sends requests for missing
+	// seasons only to plugins that declare this support.
 	SupportsSeasons bool `protobuf:"varint,1,opt,name=supports_seasons,json=supportsSeasons,proto3" json:"supports_seasons,omitempty"`
 	// reports_download_progress declares that CheckStatus fills
 	// TargetStatus.progress for targets with downloads in flight. The host
@@ -429,7 +418,7 @@ type RequestStatusWording struct {
 	// e.g. "Searching". At most 24 characters.
 	Label string `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
 	// detail is one sentence shown under the current step on the request's
-	// page, e.g. "Seerr takes it from here." At most 140 characters.
+	// page, e.g. "The library received your order." At most 140 characters.
 	Detail        string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -489,8 +478,8 @@ type RouterConnection struct {
 	// to Fulfill, CheckStatus and ListConfigOptions only for a plugin that
 	// declares RequestRouterDescriptor.api_key_optional.
 	ApiKey string `protobuf:"bytes,3,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"`
-	// plugin-declared config blob (e.g. service_kind, root_folder,
-	// quality_profile_id)
+	// Plugin-defined connection settings. Their keys and values are private
+	// to the plugin. Use the declared schema for editing and validation.
 	Config        *structpb.Struct `protobuf:"bytes,4,opt,name=config,proto3" json:"config,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -554,10 +543,9 @@ func (x *RouterConnection) GetConfig() *structpb.Struct {
 	return nil
 }
 
-// RequestedQuality is one quality tier the host wants fulfilled. The host owns
-// quality governance, so it stamps is4k rather than each plugin re-deriving it
-// from the id string. id is the tier identity echoed back as
-// FulfillmentTarget.quality (e.g. "1080p" / "2160p").
+// RequestedQuality belongs to the original Fulfill protocol. The host
+// supplies the tier and is4k flag. Echo the opaque id as FulfillmentTarget.quality.
+// Planned results use FulfillmentVariant.result_id and explicit requirements.
 type RequestedQuality struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -682,7 +670,7 @@ type FulfillmentTarget struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Quality      string                 `protobuf:"bytes,1,opt,name=quality,proto3" json:"quality,omitempty"`
 	ConnectionId string                 `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	ExternalId   string                 `protobuf:"bytes,3,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"` // upstream id, e.g. arr movie/series id
+	ExternalId   string                 `protobuf:"bytes,3,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"` // opaque provider reference
 	// raw upstream status passed through for display; status is the
 	// host-normalized value
 	ExternalStatus string `protobuf:"bytes,4,opt,name=external_status,json=externalStatus,proto3" json:"external_status,omitempty"`
@@ -778,7 +766,7 @@ func (x *FulfillmentTarget) GetWording() *RequestStatusWording {
 type FulfillResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Targets []*FulfillmentTarget   `protobuf:"bytes,1,rep,name=targets,proto3" json:"targets,omitempty"`
-	// set when zero targets, e.g. "no radarr instance configured"
+	// Set when there are no targets, e.g. "No destination is available."
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1067,8 +1055,8 @@ type TargetStatus struct {
 	Progress *DownloadProgress `protobuf:"bytes,6,opt,name=progress,proto3" json:"progress,omitempty"`
 	// wording describes where this target is, for everyone who can see the
 	// request, when the plugin knows more than its status says: e.g. label
-	// "Not out yet", detail "Radarr adds it once it's out, expected
-	// December 18, 2026." It replaces the manifest's wording for the target's
+	// "Not out yet", detail "Expected December 18, 2026."
+	// It replaces the manifest's wording for the target's
 	// status (RequestRouterWording.queued or .downloading): a label replaces
 	// both the label and the detail, and a detail alone replaces only the
 	// detail. Set it only while the status is queued or downloading. Each
@@ -1354,7 +1342,7 @@ func (x *ListConfigOptionsRequest) GetConnection() *RouterConnection {
 
 type ListConfigOptionsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// keyed by config field, e.g. "root_folder"
+	// Keyed by the plugin's declared configuration fields.
 	OptionsByField map[string]*ConfigOptionList `protobuf:"bytes,1,rep,name=options_by_field,json=optionsByField,proto3" json:"options_by_field,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
