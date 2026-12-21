@@ -8,6 +8,7 @@ import "google/protobuf/struct.proto";
 import "silo/plugin/v1/issue_tracker.proto";
 import "silo/plugin/v1/network_access_provider.proto";
 import "silo/plugin/v1/request_router.proto";
+import "silo/plugin/v1/request_system.proto";
 import "silo/plugin/v1/watch_sync_provider.proto";
 
 message SupportedPlatform {
@@ -175,6 +176,10 @@ message CapabilityDescriptor {
   // capabilities of type "issue_tracker.v1". An absent descriptor declares no
   // optional issue-tracker features.
   IssueTrackerDescriptor issue_tracker = 15;
+
+  // Typed request-system contract metadata. Required for, and only meaningful
+  // on, capabilities of type "request_system.v1".
+  RequestSystemDescriptor request_system = 16;
 }
 
 // NotificationChannelDescriptor declares the kind of destination a

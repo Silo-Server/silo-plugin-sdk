@@ -1,0 +1,430 @@
+syntax = "proto3";
+
+package silo.plugin.v1;
+
+option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1";
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// RequestSystem is a whole request system: the plugin decides what can be
+// requested, what each request says and what happens to it. The host decides
+// who may do what, stores the records the plugin writes, and draws them in
+// every client. One request system is active on a server at a time.
+//
+// The host answers title badges and request lists from the stored records, so
+// it never calls the plugin to draw a page.
+service RequestSystem {
+  // Describe reports what the plugin offers. It must not write or wait for an
+  // outside service.
+  rpc Describe(DescribeRequestSystemRequest) returns (DescribeRequestSystemResponse);
+  // Act performs one action for a person. The host has already checked that
+  // they may take it. Keep it short: commit the decision and leave outside
+  // work to Handle, so a client that goes away cannot strand an order.
+  rpc Act(RequestActionRequest) returns (RequestActionResponse);
+  // Handle delivers library, account and watchlist changes, and records whose
+  // due_at has passed. Deliveries repeat until acknowledged and can arrive out
+  // of order, so read the current record before changing it.
+  rpc Handle(HandleRequestEventsRequest) returns (HandleRequestEventsResponse);
+}
+
+// RequestSystemHost is what the host offers an active request system. It is
+// served on the same connection as RuntimeHost, and only to an installation
+// that declares request_system.v1.
+service RequestSystemHost {
+  rpc GetRequestRecords(GetRequestRecordsRequest) returns (GetRequestRecordsResponse);
+  // FindRequestRecords looks records up by title or unique key.
+  rpc FindRequestRecords(FindRequestRecordsRequest) returns (FindRequestRecordsResponse);
+  // CommitRequestRecords applies every write or none. The host checks limits,
+  // permissions, approval and unique keys in the same transaction.
+  rpc CommitRequestRecords(CommitRequestRecordsRequest) returns (CommitRequestRecordsResponse);
+  rpc GetLibraryFacts(GetLibraryFactsRequest) returns (GetLibraryFactsResponse);
+  // NotifyRequest tells people about a record. The host applies their
+  // preferences, blocks and rating limits.
+  rpc NotifyRequest(NotifyRequestRequest) returns (NotifyRequestResponse);
+}
+
+// RequestSystemDescriptor is typed request_system.v1 metadata the host reads
+// without starting the plugin. An absent descriptor declares nothing extra.
+message RequestSystemDescriptor {
+  // Contract revision the plugin implements. The current revision is 1.
+  uint32 revision = 1;
+}
+
+// RequestPermission is a permission the plugin adds. The host stores who has
+// it and enforces it. Declaring one never grants it.
+message RequestPermission {
+  // A shared key from pkg/pluginsdk/requestsystem, such as "request.4k", keeps
+  // its settings when an administrator changes plugins. Any other key belongs
+  // to this plugin and must not start with "request.".
+  string key = 1;
+  string name = 2;
+  string description = 3;
+  // "movie", "series". Empty means every type the plugin supports. The host
+  // keeps separate settings for each.
+  repeated string media_types = 4;
+  // Suggestion shown when an administrator sets the plugin up. The host keeps
+  // a permission added later turned off until someone allows it.
+  RequestPermissionLevel suggested = 5;
+}
+
+enum RequestPermissionLevel {
+  REQUEST_PERMISSION_LEVEL_UNSPECIFIED = 0; // treat as OFF
+  REQUEST_PERMISSION_LEVEL_OFF = 1;
+  REQUEST_PERMISSION_LEVEL_APPROVAL = 2; // allowed after someone approves
+  REQUEST_PERMISSION_LEVEL_ALLOWED = 3;
+}
+
+// RequestGrant is one permission this person holds for the subject's media
+// type. Permissions that are off are left out.
+message RequestGrant {
+  string key = 1;
+  RequestPermissionLevel level = 2;
+  // Requests left in the current window. Absent means no limit. The host
+  // counts again when the record is committed.
+  optional int32 remaining = 3;
+}
+
+// RequestViewer is who acts, verified by the host.
+message RequestViewer {
+  string account_id = 1;
+  string profile_id = 2;
+  string display_name = 3;
+  string email = 4; // empty when unknown
+  bool admin = 5;
+  // Manages the household's profiles. This grants no server rights.
+  bool primary_profile = 6;
+  repeated string group_ids = 7;
+  repeated RequestGrant grants = 8;
+  string locale = 9;
+  // Highest form vocabulary the client can draw. The current version is 1.
+  uint32 vocabulary = 10;
+}
+
+message RequestTitle {
+  string media_type = 1; // "movie" or "series"
+  map<string, string> external_ids = 2; // "tmdb", "tvdb", "imdb"
+  string name = 3;
+  int32 year = 4;
+}
+
+message DescribeRequestSystemRequest {
+  string capability_id = 1;
+}
+
+message DescribeRequestSystemResponse {
+  repeated string media_types = 1;
+  repeated RequestPermission permissions = 2;
+  // False until the plugin can take requests. problem says what is missing.
+  bool ready = 3;
+  string problem = 4;
+}
+
+// RequestActionKind tells the host which rule applies before it calls the
+// plugin. APPROVE and DECLINE need the approval permission. A plugin's own
+// action uses OTHER and names a permission.
+enum RequestActionKind {
+  REQUEST_ACTION_KIND_UNSPECIFIED = 0; // the host refuses it
+  REQUEST_ACTION_KIND_CREATE = 1;
+  REQUEST_ACTION_KIND_APPROVE = 2;
+  REQUEST_ACTION_KIND_DECLINE = 3;
+  REQUEST_ACTION_KIND_CANCEL = 4;
+  REQUEST_ACTION_KIND_RETRY = 5;
+  REQUEST_ACTION_KIND_OTHER = 6;
+}
+
+message RequestAction {
+  string id = 1;
+  RequestActionKind kind = 2;
+  string label = 3;
+  // Permission needed beside the rule for kind. Required for OTHER.
+  string permission = 4;
+  // "primary", "danger" or empty. Clients ignore a style they do not know.
+  string style = 5;
+  string confirm_text = 6;
+  bool needs_input = 7;
+}
+
+message RequestActionRequest {
+  string capability_id = 1;
+  RequestViewer viewer = 2;
+  string action_id = 3;
+  RequestActionKind kind = 4;
+  // CREATE names a title and may name seasons. Other kinds name a record.
+  RequestTitle title = 5;
+  repeated int32 seasons = 6; // empty means the whole series
+  string record_id = 7;
+  // Revision the person was looking at. Answer STALE when it no longer fits.
+  int64 record_revision = 8;
+  google.protobuf.Struct values = 9;
+  // The same key always gets the first result.
+  string idempotency_key = 10;
+  // False when nobody can answer a form, such as a watchlist addition. Use
+  // the default choice or refuse.
+  bool interactive = 11;
+  string origin = 12; // "direct" or "watchlist"
+  // Only describe what the action needs. Return a form and write nothing.
+  bool preview = 13;
+}
+
+message RequestActionResponse {
+  oneof result {
+    RequestForm form = 1;
+    RequestDone done = 2;
+    RequestInvalid invalid = 3;
+    RequestRefused refused = 4;
+    RequestStale stale = 5;
+  }
+}
+
+message RequestDone {
+  repeated string record_ids = 1; // already committed
+  string message = 2;
+}
+
+message RequestInvalid {
+  map<string, string> field_errors = 1;
+}
+
+message RequestRefused {
+  string code = 1;
+  string message = 2; // shown to the person
+}
+
+message RequestStale {
+  string record_id = 1;
+}
+
+message RequestForm {
+  string title = 1;
+  string submit_label = 2;
+  repeated RequestField fields = 3;
+}
+
+// RequestField is one input. A client skips an optional field whose type it
+// does not know, and asks the person to finish on the web for a required one.
+message RequestField {
+  string id = 1;
+  string type = 2; // "select", "multiselect", "toggle", "text" or "info"
+  string label = 3;
+  string help = 4;
+  bool required = 5;
+  google.protobuf.Value default_value = 6;
+  repeated RequestFieldOption options = 7;
+  // Changing this field needs a new form.
+  bool reloads = 8;
+}
+
+message RequestFieldOption {
+  string value = 1;
+  string label = 2;
+  // The host removes an option whose permission the person lacks, and refuses
+  // it if a client sends it anyway.
+  string permission = 3;
+  string disabled_reason = 4;
+}
+
+// RequestPhase is the part of a record every client understands. The label
+// carries the plugin's own words.
+enum RequestPhase {
+  REQUEST_PHASE_UNSPECIFIED = 0;
+  REQUEST_PHASE_WAITING = 1; // for approval, votes or a release
+  REQUEST_PHASE_WORKING = 2;
+  REQUEST_PHASE_DONE = 3;
+  REQUEST_PHASE_ATTENTION = 4; // someone has to step in
+  REQUEST_PHASE_ENDED = 5; // declined, cancelled or given up
+  REQUEST_PHASE_REMOVED = 6; // delivered earlier and deleted since
+}
+
+enum RequestApproval {
+  REQUEST_APPROVAL_UNSPECIFIED = 0;
+  REQUEST_APPROVAL_NOT_NEEDED = 1;
+  REQUEST_APPROVAL_PENDING = 2;
+  REQUEST_APPROVAL_GRANTED = 3;
+  REQUEST_APPROVAL_DECLINED = 4;
+}
+
+message RequestPart {
+  string label = 1; // "4K", "Season 2"
+  RequestPhase phase = 2;
+  string detail = 3;
+  int64 done = 4;
+  int64 total = 5; // 0 when unknown
+}
+
+message RequestRecord {
+  // Set by the host. A write leaves them empty.
+  string id = 1;
+  int64 revision = 2;
+  string account_id = 3;
+  string profile_id = 4;
+  RequestApproval approval = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+
+  // Set when the record is created and fixed afterwards.
+  RequestTitle title = 8;
+  repeated int32 seasons = 9;
+  // Every permission this record uses. The host refuses one the requester
+  // lacks and waits for approval when any of them needs it.
+  repeated string permissions = 10;
+
+  RequestPhase phase = 11;
+  string label = 12;
+  string detail = 13;
+  string reason = 14; // why it was declined or failed
+  repeated RequestPart parts = 15;
+  repeated RequestAction actions = 16;
+  // At most one open record holds a key. DONE, ENDED and REMOVED records
+  // release their keys.
+  repeated string unique_keys = 17;
+  // The host returns the record through Handle after this time.
+  google.protobuf.Timestamp due_at = 18;
+  // Private to the plugin, at most 64 KiB, stored encrypted.
+  bytes data = 19;
+}
+
+message GetRequestRecordsRequest {
+  repeated string ids = 1; // at most 100
+}
+
+message GetRequestRecordsResponse {
+  repeated RequestRecord records = 1; // missing IDs are left out
+}
+
+message FindRequestRecordsRequest {
+  oneof by {
+    RequestTitle title = 1;
+    string unique_key = 2;
+  }
+  bool open_only = 3;
+}
+
+message FindRequestRecordsResponse {
+  repeated RequestRecord records = 1; // newest first, at most 100
+}
+
+message RequestRecordWrite {
+  oneof write {
+    // Creates a record for the viewer of the Act call named by act_token.
+    RequestRecord create = 1;
+    // Replaces the plugin's fields when revision still matches.
+    RequestRecord update = 2;
+    RequestRecordRef delete = 3;
+  }
+}
+
+message RequestRecordRef {
+  string id = 1;
+  int64 revision = 2;
+}
+
+message CommitRequestRecordsRequest {
+  repeated RequestRecordWrite writes = 1; // at most 50
+  // Copied from the call being answered. The host uses it to know who is
+  // acting and whether this is an approval. Handle events have none.
+  string idempotency_key = 2;
+}
+
+message CommitRequestRecordsResponse {
+  // In the order of the writes. Empty when problem is set.
+  repeated RequestRecord records = 1;
+  RequestCommitProblem problem = 2;
+}
+
+// RequestCommitProblem explains why nothing was written.
+message RequestCommitProblem {
+  RequestCommitProblemCode code = 1;
+  int32 write_index = 2;
+  string permission = 3; // for PERMISSION and LIMIT
+  string record_id = 4; // for STALE, and the open record for DUPLICATE
+}
+
+enum RequestCommitProblemCode {
+  REQUEST_COMMIT_PROBLEM_CODE_UNSPECIFIED = 0;
+  REQUEST_COMMIT_PROBLEM_CODE_STALE = 1;
+  REQUEST_COMMIT_PROBLEM_CODE_DUPLICATE = 2;
+  REQUEST_COMMIT_PROBLEM_CODE_PERMISSION = 3;
+  REQUEST_COMMIT_PROBLEM_CODE_LIMIT = 4;
+  REQUEST_COMMIT_PROBLEM_CODE_APPROVAL = 5; // still waiting for approval
+}
+
+message GetLibraryFactsRequest {
+  repeated RequestTitle titles = 1; // at most 50
+}
+
+message GetLibraryFactsResponse {
+  repeated LibraryTitleFacts titles = 1; // same order as the request
+}
+
+message LibraryTitleFacts {
+  bool present = 1;
+  repeated LibraryFileFacts files = 2; // movies
+  repeated LibrarySeasonFacts seasons = 3; // series
+}
+
+message LibrarySeasonFacts {
+  int32 number = 1;
+  repeated LibraryEpisodeFacts episodes = 2;
+}
+
+message LibraryEpisodeFacts {
+  int32 number = 1;
+  string air_date = 2; // YYYY-MM-DD, empty when unknown
+  repeated LibraryFileFacts files = 3;
+}
+
+message LibraryFileFacts {
+  int32 height = 1; // 0 when unknown
+  repeated string audio_languages = 2;
+}
+
+message NotifyRequestRequest {
+  string record_id = 1;
+  // "requester" for the person who asked, "approvers" for everyone who may
+  // approve it.
+  string audience = 2;
+  // "submitted", "approved", "declined", "available", "failed" or "other".
+  string kind = 3;
+  string text = 4;
+  // One notification is sent for each record and key.
+  string dedupe_key = 5;
+}
+
+message NotifyRequestResponse {}
+
+message RequestEvent {
+  string id = 1; // the same event keeps its ID when it is delivered again
+  oneof event {
+    // Something about the title changed in the library. Read GetLibraryFacts.
+    // The host waits before reporting a removal, so replacing a file with a
+    // better one is not reported as one.
+    RequestTitle library_changed = 2;
+    RequestRecordRef record_due = 3;
+    // The account or profile is gone. Its records are deleted already.
+    RequestPersonRemoved person_removed = 4;
+    // The person took the title off the watchlist.
+    RequestWatchlistRemoved watchlist_removed = 5;
+  }
+}
+
+message RequestPersonRemoved {
+  string account_id = 1;
+  string profile_id = 2; // empty when the whole account is gone
+}
+
+message RequestWatchlistRemoved {
+  string account_id = 1;
+  string profile_id = 2;
+  RequestTitle title = 3;
+}
+
+message HandleRequestEventsRequest {
+  string capability_id = 1;
+  repeated RequestEvent events = 2; // at most 50
+}
+
+message HandleRequestEventsResponse {
+  // Events the plugin finished. The host delivers the others again.
+  repeated string handled_ids = 1;
+}
