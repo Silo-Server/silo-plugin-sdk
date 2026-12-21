@@ -1,0 +1,237 @@
+// Command hello-request-system is a request system that keeps a shopping list:
+// people ask for movies, and someone buys the discs.
+package main
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+
+	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
+	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/requestsystem"
+	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtime"
+)
+
+//go:embed manifest.json
+var manifest []byte
+
+// permissionDubbed is this plugin's own. An administrator sets who holds it,
+// beside the shared "request" and "request.approve".
+const permissionDubbed = "dubbed"
+
+const (
+	versionField = "version"
+	original     = "original"
+	dubbed       = "dubbed"
+)
+
+// host is the part of runtimehost.RequestSystemClient the list needs.
+type host interface {
+	GetRecords(ctx context.Context, ids []string) ([]*v1.RequestRecord, error)
+	FindRecordsByTitle(ctx context.Context, title *v1.RequestTitle, openOnly bool) ([]*v1.RequestRecord, error)
+	Commit(ctx context.Context, writes []*v1.RequestRecordWrite, actToken string) ([]*v1.RequestRecord, *v1.RequestCommitProblem, error)
+	LibraryFacts(ctx context.Context, titles []*v1.RequestTitle) ([]*v1.LibraryTitleFacts, error)
+}
+
+type list struct {
+	v1.UnimplementedRequestSystemServer
+	host func() host
+}
+
+func main() {
+	server := &list{host: func() host { return runtime.Host().RequestSystem() }}
+	runtime.ServeManifestWithOptions(manifest, "", runtime.CapabilityServers{}, runtime.WithRequestSystem(server))
+}
+
+func (*list) Describe(context.Context, *v1.DescribeRequestSystemRequest) (*v1.DescribeRequestSystemResponse, error) {
+	return &v1.DescribeRequestSystemResponse{
+		MediaTypes: []string{"movie"}, Ready: true,
+		Permissions: []*v1.RequestPermission{{
+			Key: permissionDubbed, Name: "Dubbed versions", Description: "Ask for a dubbed version of a movie.",
+			MediaTypes: []string{"movie"}, Suggested: v1.RequestPermissionLevel_REQUEST_PERMISSION_LEVEL_APPROVAL,
+		}},
+	}, nil
+}
+
+func (l *list) Act(ctx context.Context, req *v1.RequestActionRequest) (*v1.RequestActionResponse, error) {
+	if req.GetKind() == v1.RequestActionKind_REQUEST_ACTION_KIND_CREATE {
+		return l.create(ctx, req)
+	}
+	records, err := l.host().GetRecords(ctx, []string{req.GetRecordId()})
+	if err != nil {
+		return nil, err
+	}
+	if len(records) == 0 || !requestsystem.OpenPhase(records[0].GetPhase()) {
+		return stale(req.GetRecordId()), nil
+	}
+	record := records[0]
+	switch req.GetKind() {
+	case v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE:
+		// The host grants the approval with the commit, because of the token.
+		record.Label, record.DueAt = "On the shopping list", timestamppb.Now()
+	case v1.RequestActionKind_REQUEST_ACTION_KIND_DECLINE:
+		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_ENDED, "Declined"
+	case v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL:
+		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_ENDED, "Cancelled"
+	default:
+		return stale(record.GetId()), nil
+	}
+	return l.save(ctx, req, &v1.RequestRecordWrite{Write: &v1.RequestRecordWrite_Update{Update: draw(record)}})
+}
+
+func (l *list) create(ctx context.Context, req *v1.RequestActionRequest) (*v1.RequestActionResponse, error) {
+	version := req.GetValues().GetFields()[versionField].GetStringValue()
+	if req.GetPreview() || version == "" && req.GetInteractive() {
+		return form(req.GetTitle()), nil
+	}
+	record := &v1.RequestRecord{
+		Title: req.GetTitle(), Phase: v1.RequestPhase_REQUEST_PHASE_WAITING, Label: "Requested",
+		// Only one open request can hold this key.
+		UniqueKeys: []string{"movie:" + req.GetTitle().GetExternalIds()["tmdb"]},
+		// Look at it again at once: only then does it say whether it needs
+		// approval.
+		DueAt: timestamppb.Now(),
+	}
+	switch version {
+	case original, "": // nobody was there to choose
+	case dubbed:
+		record.Permissions, record.Detail = []string{permissionDubbed}, "Dubbed"
+	default:
+		return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Invalid{Invalid: &v1.RequestInvalid{
+			FieldErrors: map[string]string{versionField: "Choose a version."},
+		}}}, nil
+	}
+	return l.save(ctx, req, &v1.RequestRecordWrite{Write: &v1.RequestRecordWrite_Create{Create: draw(record)}})
+}
+
+func form(title *v1.RequestTitle) *v1.RequestActionResponse {
+	return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Form{Form: &v1.RequestForm{
+		Title: "Request " + title.GetName(), SubmitLabel: "Request",
+		Fields: []*v1.RequestField{{
+			Id: versionField, Type: "select", Label: "Version", Required: true, DefaultValue: structpb.NewStringValue(original),
+			Options: []*v1.RequestFieldOption{
+				{Value: original, Label: "Original"},
+				// The host takes this out for people who may not ask for it.
+				{Value: dubbed, Label: "Dubbed", Permission: permissionDubbed},
+			},
+		}},
+	}}}
+}
+
+// save commits the answer to an action. The token ties it to the person.
+func (l *list) save(ctx context.Context, req *v1.RequestActionRequest, write *v1.RequestRecordWrite) (*v1.RequestActionResponse, error) {
+	records, problem, err := l.host().Commit(ctx, []*v1.RequestRecordWrite{write}, req.GetActToken())
+	if err != nil {
+		return nil, err
+	}
+	switch problem.GetCode() {
+	case v1.RequestCommitProblemCode_REQUEST_COMMIT_PROBLEM_CODE_UNSPECIFIED: // saved
+		return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Done{Done: &v1.RequestDone{RecordIds: []string{records[0].GetId()}}}}, nil
+	case v1.RequestCommitProblemCode_REQUEST_COMMIT_PROBLEM_CODE_STALE:
+		return stale(req.GetRecordId()), nil
+	case v1.RequestCommitProblemCode_REQUEST_COMMIT_PROBLEM_CODE_DUPLICATE:
+		return refused(requestsystem.RefusedRequested, "Someone already asked for it."), nil
+	case v1.RequestCommitProblemCode_REQUEST_COMMIT_PROBLEM_CODE_LIMIT:
+		return refused("limit", "You reached your limit for now."), nil
+	}
+	return refused("not_allowed", "You can't ask for this version."), nil
+}
+
+func stale(id string) *v1.RequestActionResponse {
+	return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Stale{Stale: &v1.RequestStale{RecordId: id}}}
+}
+
+func refused(code, message string) *v1.RequestActionResponse {
+	return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Refused{Refused: &v1.RequestRefused{Code: code, Message: message}}}
+}
+
+// draw offers what can be done with a record. The host shows approve and
+// decline only to people who may, and cancel only to people whose request it
+// is.
+func draw(record *v1.RequestRecord) *v1.RequestRecord {
+	record.Actions = nil
+	if !requestsystem.OpenPhase(record.GetPhase()) {
+		return record
+	}
+	if record.GetApproval() == v1.RequestApproval_REQUEST_APPROVAL_PENDING {
+		record.Actions = append(record.Actions,
+			&v1.RequestAction{Id: "approve", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE, Label: "Approve", Style: "primary"},
+			&v1.RequestAction{Id: "decline", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_DECLINE, Label: "Decline", Style: "danger"})
+	}
+	record.Actions = append(record.Actions, &v1.RequestAction{
+		Id: "cancel", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL, Label: "Cancel request", Style: "danger", ConfirmText: "Cancel this request?",
+	})
+	return record
+}
+
+func (l *list) Handle(ctx context.Context, req *v1.HandleRequestEventsRequest) (*v1.HandleRequestEventsResponse, error) {
+	out := &v1.HandleRequestEventsResponse{}
+	var failed error
+	for _, event := range req.GetEvents() {
+		if err := l.handle(ctx, event); err != nil {
+			failed = errors.Join(failed, err)
+			continue // the host delivers it again
+		}
+		out.HandledIds = append(out.HandledIds, event.GetId())
+	}
+	if len(out.GetHandledIds()) == 0 && failed != nil {
+		return nil, failed
+	}
+	return out, nil
+}
+
+func (l *list) handle(ctx context.Context, event *v1.RequestEvent) error {
+	var records []*v1.RequestRecord
+	var err error
+	switch e := event.GetEvent().(type) {
+	case *v1.RequestEvent_RecordDue:
+		records, err = l.host().GetRecords(ctx, []string{e.RecordDue.GetId()})
+	case *v1.RequestEvent_LibraryChanged:
+		records, err = l.host().FindRecordsByTitle(ctx, e.LibraryChanged, false)
+	default: // nothing on the list depends on it
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, record := range records {
+		if err := l.update(ctx, record); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// update draws a record as the library and its approval have it now.
+func (l *list) update(ctx context.Context, record *v1.RequestRecord) error {
+	facts, err := l.host().LibraryFacts(ctx, []*v1.RequestTitle{record.GetTitle()})
+	if err != nil {
+		return err
+	}
+	there, settling := facts[0].GetPresent(), facts[0].GetSettling()
+	switch {
+	case record.GetPhase() == v1.RequestPhase_REQUEST_PHASE_DONE:
+		if there || settling { // a better copy may be on its way
+			return nil
+		}
+		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_REMOVED, "Removed"
+	case !requestsystem.OpenPhase(record.GetPhase()):
+		return nil
+	case record.GetApproval() == v1.RequestApproval_REQUEST_APPROVAL_PENDING:
+		record.Label = "Waiting for approval"
+	case there:
+		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_DONE, "Available"
+	default:
+		record.Label = "On the shopping list"
+	}
+	record.DueAt = nil
+	// No token: nobody is acting.
+	_, problem, err := l.host().Commit(ctx, []*v1.RequestRecordWrite{{Write: &v1.RequestRecordWrite_Update{Update: draw(record)}}}, "")
+	if problem.GetCode() == v1.RequestCommitProblemCode_REQUEST_COMMIT_PROBLEM_CODE_STALE {
+		return errors.New("the record changed since it was read")
+	}
+	return err
+}

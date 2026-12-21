@@ -114,6 +114,15 @@ message RequestTitle {
   int32 year = 4;
 }
 
+// RequestTitleSeason is a season as the host's metadata lists it, whether or
+// not it is in the library.
+message RequestTitleSeason {
+  int32 number = 1; // 0 for the specials
+  string name = 2;
+  int32 episode_count = 3; // 0 when unknown
+  string air_date = 4; // YYYY-MM-DD, empty when unknown
+}
+
 message DescribeRequestSystemRequest {
   string capability_id = 1;
 }
@@ -176,6 +185,9 @@ message RequestActionRequest {
   // viewer, action and record. Pass it to CommitRequestRecords. It stops
   // working when the call ends. Never store, log or forward it.
   string act_token = 14;
+  // For CREATE of a series, the seasons to offer in a form. Empty when the
+  // host does not know them.
+  repeated RequestTitleSeason title_seasons = 15;
 }
 
 message RequestActionResponse {
@@ -382,6 +394,10 @@ message LibraryTitleFacts {
   bool present = 1;
   repeated LibraryFileFacts files = 2; // movies
   repeated LibrarySeasonFacts seasons = 3; // series
+  // A file the plugin knew of is not there, and the host is still waiting to
+  // see whether it was only replaced. Nothing missing here is a removal yet;
+  // library_changed follows if it is one. Only set for the whole server.
+  bool settling = 4;
 }
 
 message LibrarySeasonFacts {

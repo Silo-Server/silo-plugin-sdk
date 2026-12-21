@@ -1,0 +1,21 @@
+{
+  "plugin_id": "example.hello-request-system",
+  "version": "0.1.0",
+  "checksum": "__CHECKSUM__",
+  "silo_api_version": "v1",
+  "category": "Requests",
+  "supported_platforms": [
+    {"os":"linux","arch":"amd64"},
+    {"os":"linux","arch":"arm64"},
+    {"os":"darwin","arch":"arm64"}
+  ],
+  "capabilities": [
+    {
+      "type":"request_system.v1",
+      "id":"requests",
+      "display_name":"Shopping list",
+      "description":"Keeps a list of movies for someone to buy.",
+      "request_system":{"revision":1}
+    }
+  ]
+}

@@ -711,6 +711,76 @@ func (x *RequestTitle) GetYear() int32 {
 	return 0
 }
 
+// RequestTitleSeason is a season as the host's metadata lists it, whether or
+// not it is in the library.
+type RequestTitleSeason struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Number        int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"` // 0 for the specials
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	EpisodeCount  int32                  `protobuf:"varint,3,opt,name=episode_count,json=episodeCount,proto3" json:"episode_count,omitempty"` // 0 when unknown
+	AirDate       string                 `protobuf:"bytes,4,opt,name=air_date,json=airDate,proto3" json:"air_date,omitempty"`                 // YYYY-MM-DD, empty when unknown
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestTitleSeason) Reset() {
+	*x = RequestTitleSeason{}
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestTitleSeason) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestTitleSeason) ProtoMessage() {}
+
+func (x *RequestTitleSeason) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestTitleSeason.ProtoReflect.Descriptor instead.
+func (*RequestTitleSeason) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RequestTitleSeason) GetNumber() int32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *RequestTitleSeason) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RequestTitleSeason) GetEpisodeCount() int32 {
+	if x != nil {
+		return x.EpisodeCount
+	}
+	return 0
+}
+
+func (x *RequestTitleSeason) GetAirDate() string {
+	if x != nil {
+		return x.AirDate
+	}
+	return ""
+}
+
 type DescribeRequestSystemRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CapabilityId  string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
@@ -720,7 +790,7 @@ type DescribeRequestSystemRequest struct {
 
 func (x *DescribeRequestSystemRequest) Reset() {
 	*x = DescribeRequestSystemRequest{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -732,7 +802,7 @@ func (x *DescribeRequestSystemRequest) String() string {
 func (*DescribeRequestSystemRequest) ProtoMessage() {}
 
 func (x *DescribeRequestSystemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -745,7 +815,7 @@ func (x *DescribeRequestSystemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeRequestSystemRequest.ProtoReflect.Descriptor instead.
 func (*DescribeRequestSystemRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{5}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DescribeRequestSystemRequest) GetCapabilityId() string {
@@ -768,7 +838,7 @@ type DescribeRequestSystemResponse struct {
 
 func (x *DescribeRequestSystemResponse) Reset() {
 	*x = DescribeRequestSystemResponse{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -780,7 +850,7 @@ func (x *DescribeRequestSystemResponse) String() string {
 func (*DescribeRequestSystemResponse) ProtoMessage() {}
 
 func (x *DescribeRequestSystemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -793,7 +863,7 @@ func (x *DescribeRequestSystemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeRequestSystemResponse.ProtoReflect.Descriptor instead.
 func (*DescribeRequestSystemResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{6}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DescribeRequestSystemResponse) GetMediaTypes() []string {
@@ -841,7 +911,7 @@ type RequestAction struct {
 
 func (x *RequestAction) Reset() {
 	*x = RequestAction{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -853,7 +923,7 @@ func (x *RequestAction) String() string {
 func (*RequestAction) ProtoMessage() {}
 
 func (x *RequestAction) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -866,7 +936,7 @@ func (x *RequestAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestAction.ProtoReflect.Descriptor instead.
 func (*RequestAction) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{7}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RequestAction) GetId() string {
@@ -943,14 +1013,17 @@ type RequestActionRequest struct {
 	// Random, made by the host for this call and bound to the installation,
 	// viewer, action and record. Pass it to CommitRequestRecords. It stops
 	// working when the call ends. Never store, log or forward it.
-	ActToken      string `protobuf:"bytes,14,opt,name=act_token,json=actToken,proto3" json:"act_token,omitempty"`
+	ActToken string `protobuf:"bytes,14,opt,name=act_token,json=actToken,proto3" json:"act_token,omitempty"`
+	// For CREATE of a series, the seasons to offer in a form. Empty when the
+	// host does not know them.
+	TitleSeasons  []*RequestTitleSeason `protobuf:"bytes,15,rep,name=title_seasons,json=titleSeasons,proto3" json:"title_seasons,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RequestActionRequest) Reset() {
 	*x = RequestActionRequest{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -962,7 +1035,7 @@ func (x *RequestActionRequest) String() string {
 func (*RequestActionRequest) ProtoMessage() {}
 
 func (x *RequestActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -975,7 +1048,7 @@ func (x *RequestActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestActionRequest.ProtoReflect.Descriptor instead.
 func (*RequestActionRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{8}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RequestActionRequest) GetCapabilityId() string {
@@ -1076,6 +1149,13 @@ func (x *RequestActionRequest) GetActToken() string {
 	return ""
 }
 
+func (x *RequestActionRequest) GetTitleSeasons() []*RequestTitleSeason {
+	if x != nil {
+		return x.TitleSeasons
+	}
+	return nil
+}
+
 type RequestActionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Result:
@@ -1092,7 +1172,7 @@ type RequestActionResponse struct {
 
 func (x *RequestActionResponse) Reset() {
 	*x = RequestActionResponse{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1184,7 @@ func (x *RequestActionResponse) String() string {
 func (*RequestActionResponse) ProtoMessage() {}
 
 func (x *RequestActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1197,7 @@ func (x *RequestActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestActionResponse.ProtoReflect.Descriptor instead.
 func (*RequestActionResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{9}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RequestActionResponse) GetResult() isRequestActionResponse_Result {
@@ -1216,7 +1296,7 @@ type RequestDone struct {
 
 func (x *RequestDone) Reset() {
 	*x = RequestDone{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1228,7 +1308,7 @@ func (x *RequestDone) String() string {
 func (*RequestDone) ProtoMessage() {}
 
 func (x *RequestDone) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1241,7 +1321,7 @@ func (x *RequestDone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestDone.ProtoReflect.Descriptor instead.
 func (*RequestDone) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{10}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RequestDone) GetRecordIds() []string {
@@ -1267,7 +1347,7 @@ type RequestInvalid struct {
 
 func (x *RequestInvalid) Reset() {
 	*x = RequestInvalid{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1279,7 +1359,7 @@ func (x *RequestInvalid) String() string {
 func (*RequestInvalid) ProtoMessage() {}
 
 func (x *RequestInvalid) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1292,7 +1372,7 @@ func (x *RequestInvalid) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestInvalid.ProtoReflect.Descriptor instead.
 func (*RequestInvalid) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{11}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RequestInvalid) GetFieldErrors() map[string]string {
@@ -1312,7 +1392,7 @@ type RequestRefused struct {
 
 func (x *RequestRefused) Reset() {
 	*x = RequestRefused{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1324,7 +1404,7 @@ func (x *RequestRefused) String() string {
 func (*RequestRefused) ProtoMessage() {}
 
 func (x *RequestRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1337,7 +1417,7 @@ func (x *RequestRefused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRefused.ProtoReflect.Descriptor instead.
 func (*RequestRefused) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{12}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RequestRefused) GetCode() string {
@@ -1363,7 +1443,7 @@ type RequestStale struct {
 
 func (x *RequestStale) Reset() {
 	*x = RequestStale{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1455,7 @@ func (x *RequestStale) String() string {
 func (*RequestStale) ProtoMessage() {}
 
 func (x *RequestStale) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1468,7 @@ func (x *RequestStale) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestStale.ProtoReflect.Descriptor instead.
 func (*RequestStale) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{13}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RequestStale) GetRecordId() string {
@@ -1409,7 +1489,7 @@ type RequestForm struct {
 
 func (x *RequestForm) Reset() {
 	*x = RequestForm{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[14]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1421,7 +1501,7 @@ func (x *RequestForm) String() string {
 func (*RequestForm) ProtoMessage() {}
 
 func (x *RequestForm) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[14]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1434,7 +1514,7 @@ func (x *RequestForm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestForm.ProtoReflect.Descriptor instead.
 func (*RequestForm) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{14}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RequestForm) GetTitle() string {
@@ -1477,7 +1557,7 @@ type RequestField struct {
 
 func (x *RequestField) Reset() {
 	*x = RequestField{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[15]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1489,7 +1569,7 @@ func (x *RequestField) String() string {
 func (*RequestField) ProtoMessage() {}
 
 func (x *RequestField) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[15]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1502,7 +1582,7 @@ func (x *RequestField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestField.ProtoReflect.Descriptor instead.
 func (*RequestField) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{15}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RequestField) GetId() string {
@@ -1575,7 +1655,7 @@ type RequestFieldOption struct {
 
 func (x *RequestFieldOption) Reset() {
 	*x = RequestFieldOption{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[16]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1667,7 @@ func (x *RequestFieldOption) String() string {
 func (*RequestFieldOption) ProtoMessage() {}
 
 func (x *RequestFieldOption) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[16]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1680,7 @@ func (x *RequestFieldOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestFieldOption.ProtoReflect.Descriptor instead.
 func (*RequestFieldOption) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{16}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RequestFieldOption) GetValue() string {
@@ -1644,7 +1724,7 @@ type RequestPart struct {
 
 func (x *RequestPart) Reset() {
 	*x = RequestPart{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[17]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1656,7 +1736,7 @@ func (x *RequestPart) String() string {
 func (*RequestPart) ProtoMessage() {}
 
 func (x *RequestPart) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[17]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1669,7 +1749,7 @@ func (x *RequestPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPart.ProtoReflect.Descriptor instead.
 func (*RequestPart) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{17}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RequestPart) GetLabel() string {
@@ -1745,7 +1825,7 @@ type RequestRecord struct {
 
 func (x *RequestRecord) Reset() {
 	*x = RequestRecord{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[18]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1757,7 +1837,7 @@ func (x *RequestRecord) String() string {
 func (*RequestRecord) ProtoMessage() {}
 
 func (x *RequestRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[18]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1770,7 +1850,7 @@ func (x *RequestRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRecord.ProtoReflect.Descriptor instead.
 func (*RequestRecord) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{18}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RequestRecord) GetId() string {
@@ -1915,7 +1995,7 @@ type GetRequestRecordsRequest struct {
 
 func (x *GetRequestRecordsRequest) Reset() {
 	*x = GetRequestRecordsRequest{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[19]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1927,7 +2007,7 @@ func (x *GetRequestRecordsRequest) String() string {
 func (*GetRequestRecordsRequest) ProtoMessage() {}
 
 func (x *GetRequestRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[19]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1940,7 +2020,7 @@ func (x *GetRequestRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRequestRecordsRequest.ProtoReflect.Descriptor instead.
 func (*GetRequestRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{19}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetRequestRecordsRequest) GetIds() []string {
@@ -1959,7 +2039,7 @@ type GetRequestRecordsResponse struct {
 
 func (x *GetRequestRecordsResponse) Reset() {
 	*x = GetRequestRecordsResponse{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[20]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1971,7 +2051,7 @@ func (x *GetRequestRecordsResponse) String() string {
 func (*GetRequestRecordsResponse) ProtoMessage() {}
 
 func (x *GetRequestRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[20]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1984,7 +2064,7 @@ func (x *GetRequestRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRequestRecordsResponse.ProtoReflect.Descriptor instead.
 func (*GetRequestRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{20}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetRequestRecordsResponse) GetRecords() []*RequestRecord {
@@ -2008,7 +2088,7 @@ type FindRequestRecordsRequest struct {
 
 func (x *FindRequestRecordsRequest) Reset() {
 	*x = FindRequestRecordsRequest{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[21]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2020,7 +2100,7 @@ func (x *FindRequestRecordsRequest) String() string {
 func (*FindRequestRecordsRequest) ProtoMessage() {}
 
 func (x *FindRequestRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[21]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2033,7 +2113,7 @@ func (x *FindRequestRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindRequestRecordsRequest.ProtoReflect.Descriptor instead.
 func (*FindRequestRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{21}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *FindRequestRecordsRequest) GetBy() isFindRequestRecordsRequest_By {
@@ -2093,7 +2173,7 @@ type FindRequestRecordsResponse struct {
 
 func (x *FindRequestRecordsResponse) Reset() {
 	*x = FindRequestRecordsResponse{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[22]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2105,7 +2185,7 @@ func (x *FindRequestRecordsResponse) String() string {
 func (*FindRequestRecordsResponse) ProtoMessage() {}
 
 func (x *FindRequestRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[22]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2118,7 +2198,7 @@ func (x *FindRequestRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindRequestRecordsResponse.ProtoReflect.Descriptor instead.
 func (*FindRequestRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{22}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *FindRequestRecordsResponse) GetRecords() []*RequestRecord {
@@ -2142,7 +2222,7 @@ type RequestRecordWrite struct {
 
 func (x *RequestRecordWrite) Reset() {
 	*x = RequestRecordWrite{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[23]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2154,7 +2234,7 @@ func (x *RequestRecordWrite) String() string {
 func (*RequestRecordWrite) ProtoMessage() {}
 
 func (x *RequestRecordWrite) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[23]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2167,7 +2247,7 @@ func (x *RequestRecordWrite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRecordWrite.ProtoReflect.Descriptor instead.
 func (*RequestRecordWrite) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{23}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RequestRecordWrite) GetWrite() isRequestRecordWrite_Write {
@@ -2239,7 +2319,7 @@ type RequestRecordRef struct {
 
 func (x *RequestRecordRef) Reset() {
 	*x = RequestRecordRef{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[24]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2251,7 +2331,7 @@ func (x *RequestRecordRef) String() string {
 func (*RequestRecordRef) ProtoMessage() {}
 
 func (x *RequestRecordRef) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[24]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2264,7 +2344,7 @@ func (x *RequestRecordRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRecordRef.ProtoReflect.Descriptor instead.
 func (*RequestRecordRef) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{24}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RequestRecordRef) GetId() string {
@@ -2294,7 +2374,7 @@ type CommitRequestRecordsRequest struct {
 
 func (x *CommitRequestRecordsRequest) Reset() {
 	*x = CommitRequestRecordsRequest{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[25]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2306,7 +2386,7 @@ func (x *CommitRequestRecordsRequest) String() string {
 func (*CommitRequestRecordsRequest) ProtoMessage() {}
 
 func (x *CommitRequestRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[25]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2319,7 +2399,7 @@ func (x *CommitRequestRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitRequestRecordsRequest.ProtoReflect.Descriptor instead.
 func (*CommitRequestRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{25}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CommitRequestRecordsRequest) GetWrites() []*RequestRecordWrite {
@@ -2347,7 +2427,7 @@ type CommitRequestRecordsResponse struct {
 
 func (x *CommitRequestRecordsResponse) Reset() {
 	*x = CommitRequestRecordsResponse{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[26]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2359,7 +2439,7 @@ func (x *CommitRequestRecordsResponse) String() string {
 func (*CommitRequestRecordsResponse) ProtoMessage() {}
 
 func (x *CommitRequestRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[26]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2372,7 +2452,7 @@ func (x *CommitRequestRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitRequestRecordsResponse.ProtoReflect.Descriptor instead.
 func (*CommitRequestRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{26}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CommitRequestRecordsResponse) GetRecords() []*RequestRecord {
@@ -2402,7 +2482,7 @@ type RequestCommitProblem struct {
 
 func (x *RequestCommitProblem) Reset() {
 	*x = RequestCommitProblem{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[27]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2414,7 +2494,7 @@ func (x *RequestCommitProblem) String() string {
 func (*RequestCommitProblem) ProtoMessage() {}
 
 func (x *RequestCommitProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[27]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2427,7 +2507,7 @@ func (x *RequestCommitProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestCommitProblem.ProtoReflect.Descriptor instead.
 func (*RequestCommitProblem) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{27}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RequestCommitProblem) GetCode() RequestCommitProblemCode {
@@ -2472,7 +2552,7 @@ type GetLibraryFactsRequest struct {
 
 func (x *GetLibraryFactsRequest) Reset() {
 	*x = GetLibraryFactsRequest{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[28]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2484,7 +2564,7 @@ func (x *GetLibraryFactsRequest) String() string {
 func (*GetLibraryFactsRequest) ProtoMessage() {}
 
 func (x *GetLibraryFactsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[28]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2497,7 +2577,7 @@ func (x *GetLibraryFactsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLibraryFactsRequest.ProtoReflect.Descriptor instead.
 func (*GetLibraryFactsRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{28}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetLibraryFactsRequest) GetTitles() []*RequestTitle {
@@ -2530,7 +2610,7 @@ type GetLibraryFactsResponse struct {
 
 func (x *GetLibraryFactsResponse) Reset() {
 	*x = GetLibraryFactsResponse{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[29]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2542,7 +2622,7 @@ func (x *GetLibraryFactsResponse) String() string {
 func (*GetLibraryFactsResponse) ProtoMessage() {}
 
 func (x *GetLibraryFactsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[29]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2555,7 +2635,7 @@ func (x *GetLibraryFactsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLibraryFactsResponse.ProtoReflect.Descriptor instead.
 func (*GetLibraryFactsResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{29}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetLibraryFactsResponse) GetTitles() []*LibraryTitleFacts {
@@ -2566,17 +2646,21 @@ func (x *GetLibraryFactsResponse) GetTitles() []*LibraryTitleFacts {
 }
 
 type LibraryTitleFacts struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Present       bool                   `protobuf:"varint,1,opt,name=present,proto3" json:"present,omitempty"`
-	Files         []*LibraryFileFacts    `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty"`     // movies
-	Seasons       []*LibrarySeasonFacts  `protobuf:"bytes,3,rep,name=seasons,proto3" json:"seasons,omitempty"` // series
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Present bool                   `protobuf:"varint,1,opt,name=present,proto3" json:"present,omitempty"`
+	Files   []*LibraryFileFacts    `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty"`     // movies
+	Seasons []*LibrarySeasonFacts  `protobuf:"bytes,3,rep,name=seasons,proto3" json:"seasons,omitempty"` // series
+	// A file the plugin knew of is not there, and the host is still waiting to
+	// see whether it was only replaced. Nothing missing here is a removal yet;
+	// library_changed follows if it is one. Only set for the whole server.
+	Settling      bool `protobuf:"varint,4,opt,name=settling,proto3" json:"settling,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LibraryTitleFacts) Reset() {
 	*x = LibraryTitleFacts{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[30]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2588,7 +2672,7 @@ func (x *LibraryTitleFacts) String() string {
 func (*LibraryTitleFacts) ProtoMessage() {}
 
 func (x *LibraryTitleFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[30]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2601,7 +2685,7 @@ func (x *LibraryTitleFacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryTitleFacts.ProtoReflect.Descriptor instead.
 func (*LibraryTitleFacts) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{30}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *LibraryTitleFacts) GetPresent() bool {
@@ -2625,6 +2709,13 @@ func (x *LibraryTitleFacts) GetSeasons() []*LibrarySeasonFacts {
 	return nil
 }
 
+func (x *LibraryTitleFacts) GetSettling() bool {
+	if x != nil {
+		return x.Settling
+	}
+	return false
+}
+
 type LibrarySeasonFacts struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Number        int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
@@ -2635,7 +2726,7 @@ type LibrarySeasonFacts struct {
 
 func (x *LibrarySeasonFacts) Reset() {
 	*x = LibrarySeasonFacts{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[31]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2647,7 +2738,7 @@ func (x *LibrarySeasonFacts) String() string {
 func (*LibrarySeasonFacts) ProtoMessage() {}
 
 func (x *LibrarySeasonFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[31]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2660,7 +2751,7 @@ func (x *LibrarySeasonFacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibrarySeasonFacts.ProtoReflect.Descriptor instead.
 func (*LibrarySeasonFacts) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{31}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *LibrarySeasonFacts) GetNumber() int32 {
@@ -2688,7 +2779,7 @@ type LibraryEpisodeFacts struct {
 
 func (x *LibraryEpisodeFacts) Reset() {
 	*x = LibraryEpisodeFacts{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[32]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2700,7 +2791,7 @@ func (x *LibraryEpisodeFacts) String() string {
 func (*LibraryEpisodeFacts) ProtoMessage() {}
 
 func (x *LibraryEpisodeFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[32]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2713,7 +2804,7 @@ func (x *LibraryEpisodeFacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryEpisodeFacts.ProtoReflect.Descriptor instead.
 func (*LibraryEpisodeFacts) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{32}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *LibraryEpisodeFacts) GetNumber() int32 {
@@ -2747,7 +2838,7 @@ type LibraryFileFacts struct {
 
 func (x *LibraryFileFacts) Reset() {
 	*x = LibraryFileFacts{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[33]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2759,7 +2850,7 @@ func (x *LibraryFileFacts) String() string {
 func (*LibraryFileFacts) ProtoMessage() {}
 
 func (x *LibraryFileFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[33]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2772,7 +2863,7 @@ func (x *LibraryFileFacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryFileFacts.ProtoReflect.Descriptor instead.
 func (*LibraryFileFacts) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{33}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *LibraryFileFacts) GetHeight() int32 {
@@ -2806,7 +2897,7 @@ type NotifyRequestRequest struct {
 
 func (x *NotifyRequestRequest) Reset() {
 	*x = NotifyRequestRequest{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[34]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2818,7 +2909,7 @@ func (x *NotifyRequestRequest) String() string {
 func (*NotifyRequestRequest) ProtoMessage() {}
 
 func (x *NotifyRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[34]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2831,7 +2922,7 @@ func (x *NotifyRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NotifyRequestRequest.ProtoReflect.Descriptor instead.
 func (*NotifyRequestRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{34}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *NotifyRequestRequest) GetRecordId() string {
@@ -2877,7 +2968,7 @@ type NotifyRequestResponse struct {
 
 func (x *NotifyRequestResponse) Reset() {
 	*x = NotifyRequestResponse{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[35]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2889,7 +2980,7 @@ func (x *NotifyRequestResponse) String() string {
 func (*NotifyRequestResponse) ProtoMessage() {}
 
 func (x *NotifyRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[35]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2902,7 +2993,7 @@ func (x *NotifyRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NotifyRequestResponse.ProtoReflect.Descriptor instead.
 func (*NotifyRequestResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{35}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{36}
 }
 
 type RequestEvent struct {
@@ -2921,7 +3012,7 @@ type RequestEvent struct {
 
 func (x *RequestEvent) Reset() {
 	*x = RequestEvent{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[36]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2933,7 +3024,7 @@ func (x *RequestEvent) String() string {
 func (*RequestEvent) ProtoMessage() {}
 
 func (x *RequestEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[36]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2946,7 +3037,7 @@ func (x *RequestEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestEvent.ProtoReflect.Descriptor instead.
 func (*RequestEvent) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{36}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RequestEvent) GetId() string {
@@ -3042,7 +3133,7 @@ type RequestPersonRemoved struct {
 
 func (x *RequestPersonRemoved) Reset() {
 	*x = RequestPersonRemoved{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[37]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3054,7 +3145,7 @@ func (x *RequestPersonRemoved) String() string {
 func (*RequestPersonRemoved) ProtoMessage() {}
 
 func (x *RequestPersonRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[37]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3067,7 +3158,7 @@ func (x *RequestPersonRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPersonRemoved.ProtoReflect.Descriptor instead.
 func (*RequestPersonRemoved) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{37}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RequestPersonRemoved) GetAccountId() string {
@@ -3095,7 +3186,7 @@ type RequestWatchlistRemoved struct {
 
 func (x *RequestWatchlistRemoved) Reset() {
 	*x = RequestWatchlistRemoved{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[38]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3107,7 +3198,7 @@ func (x *RequestWatchlistRemoved) String() string {
 func (*RequestWatchlistRemoved) ProtoMessage() {}
 
 func (x *RequestWatchlistRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[38]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3120,7 +3211,7 @@ func (x *RequestWatchlistRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestWatchlistRemoved.ProtoReflect.Descriptor instead.
 func (*RequestWatchlistRemoved) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{38}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RequestWatchlistRemoved) GetAccountId() string {
@@ -3154,7 +3245,7 @@ type HandleRequestEventsRequest struct {
 
 func (x *HandleRequestEventsRequest) Reset() {
 	*x = HandleRequestEventsRequest{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[39]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3166,7 +3257,7 @@ func (x *HandleRequestEventsRequest) String() string {
 func (*HandleRequestEventsRequest) ProtoMessage() {}
 
 func (x *HandleRequestEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[39]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3179,7 +3270,7 @@ func (x *HandleRequestEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandleRequestEventsRequest.ProtoReflect.Descriptor instead.
 func (*HandleRequestEventsRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{39}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *HandleRequestEventsRequest) GetCapabilityId() string {
@@ -3206,7 +3297,7 @@ type HandleRequestEventsResponse struct {
 
 func (x *HandleRequestEventsResponse) Reset() {
 	*x = HandleRequestEventsResponse{}
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[40]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3218,7 +3309,7 @@ func (x *HandleRequestEventsResponse) String() string {
 func (*HandleRequestEventsResponse) ProtoMessage() {}
 
 func (x *HandleRequestEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[40]
+	mi := &file_silo_plugin_v1_request_system_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3231,7 +3322,7 @@ func (x *HandleRequestEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandleRequestEventsResponse.ProtoReflect.Descriptor instead.
 func (*HandleRequestEventsResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{40}
+	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *HandleRequestEventsResponse) GetHandledIds() []string {
@@ -3286,7 +3377,12 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x04year\x18\x04 \x01(\x05R\x04year\x1a>\n" +
 	"\x10ExternalIdsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"C\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x80\x01\n" +
+	"\x12RequestTitleSeason\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
+	"\repisode_count\x18\x03 \x01(\x05R\fepisodeCount\x12\x19\n" +
+	"\bair_date\x18\x04 \x01(\tR\aairDate\"C\n" +
 	"\x1cDescribeRequestSystemRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\"\xb5\x01\n" +
 	"\x1dDescribeRequestSystemResponse\x12\x1f\n" +
@@ -3305,7 +3401,7 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x05style\x18\x05 \x01(\tR\x05style\x12!\n" +
 	"\fconfirm_text\x18\x06 \x01(\tR\vconfirmText\x12\x1f\n" +
 	"\vneeds_input\x18\a \x01(\bR\n" +
-	"needsInput\"\xa5\x04\n" +
+	"needsInput\"\xee\x04\n" +
 	"\x14RequestActionRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x125\n" +
 	"\x06viewer\x18\x02 \x01(\v2\x1d.silo.plugin.v1.RequestViewerR\x06viewer\x12\x1b\n" +
@@ -3321,7 +3417,8 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\vinteractive\x18\v \x01(\bR\vinteractive\x12\x16\n" +
 	"\x06origin\x18\f \x01(\tR\x06origin\x12\x18\n" +
 	"\apreview\x18\r \x01(\bR\apreview\x12\x1b\n" +
-	"\tact_token\x18\x0e \x01(\tR\bactToken\"\xb5\x02\n" +
+	"\tact_token\x18\x0e \x01(\tR\bactToken\x12G\n" +
+	"\rtitle_seasons\x18\x0f \x03(\v2\".silo.plugin.v1.RequestTitleSeasonR\ftitleSeasons\"\xb5\x02\n" +
 	"\x15RequestActionResponse\x121\n" +
 	"\x04form\x18\x01 \x01(\v2\x1b.silo.plugin.v1.RequestFormH\x00R\x04form\x121\n" +
 	"\x04done\x18\x02 \x01(\v2\x1b.silo.plugin.v1.RequestDoneH\x00R\x04done\x12:\n" +
@@ -3436,11 +3533,12 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\n" +
 	"profile_id\x18\x03 \x01(\tR\tprofileId\"T\n" +
 	"\x17GetLibraryFactsResponse\x129\n" +
-	"\x06titles\x18\x01 \x03(\v2!.silo.plugin.v1.LibraryTitleFactsR\x06titles\"\xa3\x01\n" +
+	"\x06titles\x18\x01 \x03(\v2!.silo.plugin.v1.LibraryTitleFactsR\x06titles\"\xbf\x01\n" +
 	"\x11LibraryTitleFacts\x12\x18\n" +
 	"\apresent\x18\x01 \x01(\bR\apresent\x126\n" +
 	"\x05files\x18\x02 \x03(\v2 .silo.plugin.v1.LibraryFileFactsR\x05files\x12<\n" +
-	"\aseasons\x18\x03 \x03(\v2\".silo.plugin.v1.LibrarySeasonFactsR\aseasons\"m\n" +
+	"\aseasons\x18\x03 \x03(\v2\".silo.plugin.v1.LibrarySeasonFactsR\aseasons\x12\x1a\n" +
+	"\bsettling\x18\x04 \x01(\bR\bsettling\"m\n" +
 	"\x12LibrarySeasonFacts\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12?\n" +
 	"\bepisodes\x18\x02 \x03(\v2#.silo.plugin.v1.LibraryEpisodeFactsR\bepisodes\"\x80\x01\n" +
@@ -3542,7 +3640,7 @@ func file_silo_plugin_v1_request_system_proto_rawDescGZIP() []byte {
 }
 
 var file_silo_plugin_v1_request_system_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_silo_plugin_v1_request_system_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_silo_plugin_v1_request_system_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_silo_plugin_v1_request_system_proto_goTypes = []any{
 	(RequestPermissionLevel)(0),           // 0: silo.plugin.v1.RequestPermissionLevel
 	(RequestActionKind)(0),                // 1: silo.plugin.v1.RequestActionKind
@@ -3554,120 +3652,122 @@ var file_silo_plugin_v1_request_system_proto_goTypes = []any{
 	(*RequestGrant)(nil),                  // 7: silo.plugin.v1.RequestGrant
 	(*RequestViewer)(nil),                 // 8: silo.plugin.v1.RequestViewer
 	(*RequestTitle)(nil),                  // 9: silo.plugin.v1.RequestTitle
-	(*DescribeRequestSystemRequest)(nil),  // 10: silo.plugin.v1.DescribeRequestSystemRequest
-	(*DescribeRequestSystemResponse)(nil), // 11: silo.plugin.v1.DescribeRequestSystemResponse
-	(*RequestAction)(nil),                 // 12: silo.plugin.v1.RequestAction
-	(*RequestActionRequest)(nil),          // 13: silo.plugin.v1.RequestActionRequest
-	(*RequestActionResponse)(nil),         // 14: silo.plugin.v1.RequestActionResponse
-	(*RequestDone)(nil),                   // 15: silo.plugin.v1.RequestDone
-	(*RequestInvalid)(nil),                // 16: silo.plugin.v1.RequestInvalid
-	(*RequestRefused)(nil),                // 17: silo.plugin.v1.RequestRefused
-	(*RequestStale)(nil),                  // 18: silo.plugin.v1.RequestStale
-	(*RequestForm)(nil),                   // 19: silo.plugin.v1.RequestForm
-	(*RequestField)(nil),                  // 20: silo.plugin.v1.RequestField
-	(*RequestFieldOption)(nil),            // 21: silo.plugin.v1.RequestFieldOption
-	(*RequestPart)(nil),                   // 22: silo.plugin.v1.RequestPart
-	(*RequestRecord)(nil),                 // 23: silo.plugin.v1.RequestRecord
-	(*GetRequestRecordsRequest)(nil),      // 24: silo.plugin.v1.GetRequestRecordsRequest
-	(*GetRequestRecordsResponse)(nil),     // 25: silo.plugin.v1.GetRequestRecordsResponse
-	(*FindRequestRecordsRequest)(nil),     // 26: silo.plugin.v1.FindRequestRecordsRequest
-	(*FindRequestRecordsResponse)(nil),    // 27: silo.plugin.v1.FindRequestRecordsResponse
-	(*RequestRecordWrite)(nil),            // 28: silo.plugin.v1.RequestRecordWrite
-	(*RequestRecordRef)(nil),              // 29: silo.plugin.v1.RequestRecordRef
-	(*CommitRequestRecordsRequest)(nil),   // 30: silo.plugin.v1.CommitRequestRecordsRequest
-	(*CommitRequestRecordsResponse)(nil),  // 31: silo.plugin.v1.CommitRequestRecordsResponse
-	(*RequestCommitProblem)(nil),          // 32: silo.plugin.v1.RequestCommitProblem
-	(*GetLibraryFactsRequest)(nil),        // 33: silo.plugin.v1.GetLibraryFactsRequest
-	(*GetLibraryFactsResponse)(nil),       // 34: silo.plugin.v1.GetLibraryFactsResponse
-	(*LibraryTitleFacts)(nil),             // 35: silo.plugin.v1.LibraryTitleFacts
-	(*LibrarySeasonFacts)(nil),            // 36: silo.plugin.v1.LibrarySeasonFacts
-	(*LibraryEpisodeFacts)(nil),           // 37: silo.plugin.v1.LibraryEpisodeFacts
-	(*LibraryFileFacts)(nil),              // 38: silo.plugin.v1.LibraryFileFacts
-	(*NotifyRequestRequest)(nil),          // 39: silo.plugin.v1.NotifyRequestRequest
-	(*NotifyRequestResponse)(nil),         // 40: silo.plugin.v1.NotifyRequestResponse
-	(*RequestEvent)(nil),                  // 41: silo.plugin.v1.RequestEvent
-	(*RequestPersonRemoved)(nil),          // 42: silo.plugin.v1.RequestPersonRemoved
-	(*RequestWatchlistRemoved)(nil),       // 43: silo.plugin.v1.RequestWatchlistRemoved
-	(*HandleRequestEventsRequest)(nil),    // 44: silo.plugin.v1.HandleRequestEventsRequest
-	(*HandleRequestEventsResponse)(nil),   // 45: silo.plugin.v1.HandleRequestEventsResponse
-	nil,                                   // 46: silo.plugin.v1.RequestTitle.ExternalIdsEntry
-	nil,                                   // 47: silo.plugin.v1.RequestInvalid.FieldErrorsEntry
-	(*structpb.Struct)(nil),               // 48: google.protobuf.Struct
-	(*structpb.Value)(nil),                // 49: google.protobuf.Value
-	(*timestamppb.Timestamp)(nil),         // 50: google.protobuf.Timestamp
+	(*RequestTitleSeason)(nil),            // 10: silo.plugin.v1.RequestTitleSeason
+	(*DescribeRequestSystemRequest)(nil),  // 11: silo.plugin.v1.DescribeRequestSystemRequest
+	(*DescribeRequestSystemResponse)(nil), // 12: silo.plugin.v1.DescribeRequestSystemResponse
+	(*RequestAction)(nil),                 // 13: silo.plugin.v1.RequestAction
+	(*RequestActionRequest)(nil),          // 14: silo.plugin.v1.RequestActionRequest
+	(*RequestActionResponse)(nil),         // 15: silo.plugin.v1.RequestActionResponse
+	(*RequestDone)(nil),                   // 16: silo.plugin.v1.RequestDone
+	(*RequestInvalid)(nil),                // 17: silo.plugin.v1.RequestInvalid
+	(*RequestRefused)(nil),                // 18: silo.plugin.v1.RequestRefused
+	(*RequestStale)(nil),                  // 19: silo.plugin.v1.RequestStale
+	(*RequestForm)(nil),                   // 20: silo.plugin.v1.RequestForm
+	(*RequestField)(nil),                  // 21: silo.plugin.v1.RequestField
+	(*RequestFieldOption)(nil),            // 22: silo.plugin.v1.RequestFieldOption
+	(*RequestPart)(nil),                   // 23: silo.plugin.v1.RequestPart
+	(*RequestRecord)(nil),                 // 24: silo.plugin.v1.RequestRecord
+	(*GetRequestRecordsRequest)(nil),      // 25: silo.plugin.v1.GetRequestRecordsRequest
+	(*GetRequestRecordsResponse)(nil),     // 26: silo.plugin.v1.GetRequestRecordsResponse
+	(*FindRequestRecordsRequest)(nil),     // 27: silo.plugin.v1.FindRequestRecordsRequest
+	(*FindRequestRecordsResponse)(nil),    // 28: silo.plugin.v1.FindRequestRecordsResponse
+	(*RequestRecordWrite)(nil),            // 29: silo.plugin.v1.RequestRecordWrite
+	(*RequestRecordRef)(nil),              // 30: silo.plugin.v1.RequestRecordRef
+	(*CommitRequestRecordsRequest)(nil),   // 31: silo.plugin.v1.CommitRequestRecordsRequest
+	(*CommitRequestRecordsResponse)(nil),  // 32: silo.plugin.v1.CommitRequestRecordsResponse
+	(*RequestCommitProblem)(nil),          // 33: silo.plugin.v1.RequestCommitProblem
+	(*GetLibraryFactsRequest)(nil),        // 34: silo.plugin.v1.GetLibraryFactsRequest
+	(*GetLibraryFactsResponse)(nil),       // 35: silo.plugin.v1.GetLibraryFactsResponse
+	(*LibraryTitleFacts)(nil),             // 36: silo.plugin.v1.LibraryTitleFacts
+	(*LibrarySeasonFacts)(nil),            // 37: silo.plugin.v1.LibrarySeasonFacts
+	(*LibraryEpisodeFacts)(nil),           // 38: silo.plugin.v1.LibraryEpisodeFacts
+	(*LibraryFileFacts)(nil),              // 39: silo.plugin.v1.LibraryFileFacts
+	(*NotifyRequestRequest)(nil),          // 40: silo.plugin.v1.NotifyRequestRequest
+	(*NotifyRequestResponse)(nil),         // 41: silo.plugin.v1.NotifyRequestResponse
+	(*RequestEvent)(nil),                  // 42: silo.plugin.v1.RequestEvent
+	(*RequestPersonRemoved)(nil),          // 43: silo.plugin.v1.RequestPersonRemoved
+	(*RequestWatchlistRemoved)(nil),       // 44: silo.plugin.v1.RequestWatchlistRemoved
+	(*HandleRequestEventsRequest)(nil),    // 45: silo.plugin.v1.HandleRequestEventsRequest
+	(*HandleRequestEventsResponse)(nil),   // 46: silo.plugin.v1.HandleRequestEventsResponse
+	nil,                                   // 47: silo.plugin.v1.RequestTitle.ExternalIdsEntry
+	nil,                                   // 48: silo.plugin.v1.RequestInvalid.FieldErrorsEntry
+	(*structpb.Struct)(nil),               // 49: google.protobuf.Struct
+	(*structpb.Value)(nil),                // 50: google.protobuf.Value
+	(*timestamppb.Timestamp)(nil),         // 51: google.protobuf.Timestamp
 }
 var file_silo_plugin_v1_request_system_proto_depIdxs = []int32{
 	0,  // 0: silo.plugin.v1.RequestPermission.suggested:type_name -> silo.plugin.v1.RequestPermissionLevel
 	0,  // 1: silo.plugin.v1.RequestGrant.level:type_name -> silo.plugin.v1.RequestPermissionLevel
 	7,  // 2: silo.plugin.v1.RequestViewer.grants:type_name -> silo.plugin.v1.RequestGrant
-	46, // 3: silo.plugin.v1.RequestTitle.external_ids:type_name -> silo.plugin.v1.RequestTitle.ExternalIdsEntry
+	47, // 3: silo.plugin.v1.RequestTitle.external_ids:type_name -> silo.plugin.v1.RequestTitle.ExternalIdsEntry
 	6,  // 4: silo.plugin.v1.DescribeRequestSystemResponse.permissions:type_name -> silo.plugin.v1.RequestPermission
 	1,  // 5: silo.plugin.v1.RequestAction.kind:type_name -> silo.plugin.v1.RequestActionKind
 	8,  // 6: silo.plugin.v1.RequestActionRequest.viewer:type_name -> silo.plugin.v1.RequestViewer
 	1,  // 7: silo.plugin.v1.RequestActionRequest.kind:type_name -> silo.plugin.v1.RequestActionKind
 	9,  // 8: silo.plugin.v1.RequestActionRequest.title:type_name -> silo.plugin.v1.RequestTitle
-	48, // 9: silo.plugin.v1.RequestActionRequest.values:type_name -> google.protobuf.Struct
-	19, // 10: silo.plugin.v1.RequestActionResponse.form:type_name -> silo.plugin.v1.RequestForm
-	15, // 11: silo.plugin.v1.RequestActionResponse.done:type_name -> silo.plugin.v1.RequestDone
-	16, // 12: silo.plugin.v1.RequestActionResponse.invalid:type_name -> silo.plugin.v1.RequestInvalid
-	17, // 13: silo.plugin.v1.RequestActionResponse.refused:type_name -> silo.plugin.v1.RequestRefused
-	18, // 14: silo.plugin.v1.RequestActionResponse.stale:type_name -> silo.plugin.v1.RequestStale
-	47, // 15: silo.plugin.v1.RequestInvalid.field_errors:type_name -> silo.plugin.v1.RequestInvalid.FieldErrorsEntry
-	20, // 16: silo.plugin.v1.RequestForm.fields:type_name -> silo.plugin.v1.RequestField
-	49, // 17: silo.plugin.v1.RequestField.default_value:type_name -> google.protobuf.Value
-	21, // 18: silo.plugin.v1.RequestField.options:type_name -> silo.plugin.v1.RequestFieldOption
-	2,  // 19: silo.plugin.v1.RequestPart.phase:type_name -> silo.plugin.v1.RequestPhase
-	3,  // 20: silo.plugin.v1.RequestRecord.approval:type_name -> silo.plugin.v1.RequestApproval
-	50, // 21: silo.plugin.v1.RequestRecord.created_at:type_name -> google.protobuf.Timestamp
-	50, // 22: silo.plugin.v1.RequestRecord.updated_at:type_name -> google.protobuf.Timestamp
-	9,  // 23: silo.plugin.v1.RequestRecord.title:type_name -> silo.plugin.v1.RequestTitle
-	2,  // 24: silo.plugin.v1.RequestRecord.phase:type_name -> silo.plugin.v1.RequestPhase
-	22, // 25: silo.plugin.v1.RequestRecord.parts:type_name -> silo.plugin.v1.RequestPart
-	12, // 26: silo.plugin.v1.RequestRecord.actions:type_name -> silo.plugin.v1.RequestAction
-	50, // 27: silo.plugin.v1.RequestRecord.due_at:type_name -> google.protobuf.Timestamp
-	23, // 28: silo.plugin.v1.GetRequestRecordsResponse.records:type_name -> silo.plugin.v1.RequestRecord
-	9,  // 29: silo.plugin.v1.FindRequestRecordsRequest.title:type_name -> silo.plugin.v1.RequestTitle
-	23, // 30: silo.plugin.v1.FindRequestRecordsResponse.records:type_name -> silo.plugin.v1.RequestRecord
-	23, // 31: silo.plugin.v1.RequestRecordWrite.create:type_name -> silo.plugin.v1.RequestRecord
-	23, // 32: silo.plugin.v1.RequestRecordWrite.update:type_name -> silo.plugin.v1.RequestRecord
-	29, // 33: silo.plugin.v1.RequestRecordWrite.delete:type_name -> silo.plugin.v1.RequestRecordRef
-	28, // 34: silo.plugin.v1.CommitRequestRecordsRequest.writes:type_name -> silo.plugin.v1.RequestRecordWrite
-	23, // 35: silo.plugin.v1.CommitRequestRecordsResponse.records:type_name -> silo.plugin.v1.RequestRecord
-	32, // 36: silo.plugin.v1.CommitRequestRecordsResponse.problem:type_name -> silo.plugin.v1.RequestCommitProblem
-	4,  // 37: silo.plugin.v1.RequestCommitProblem.code:type_name -> silo.plugin.v1.RequestCommitProblemCode
-	9,  // 38: silo.plugin.v1.GetLibraryFactsRequest.titles:type_name -> silo.plugin.v1.RequestTitle
-	35, // 39: silo.plugin.v1.GetLibraryFactsResponse.titles:type_name -> silo.plugin.v1.LibraryTitleFacts
-	38, // 40: silo.plugin.v1.LibraryTitleFacts.files:type_name -> silo.plugin.v1.LibraryFileFacts
-	36, // 41: silo.plugin.v1.LibraryTitleFacts.seasons:type_name -> silo.plugin.v1.LibrarySeasonFacts
-	37, // 42: silo.plugin.v1.LibrarySeasonFacts.episodes:type_name -> silo.plugin.v1.LibraryEpisodeFacts
-	38, // 43: silo.plugin.v1.LibraryEpisodeFacts.files:type_name -> silo.plugin.v1.LibraryFileFacts
-	9,  // 44: silo.plugin.v1.RequestEvent.library_changed:type_name -> silo.plugin.v1.RequestTitle
-	29, // 45: silo.plugin.v1.RequestEvent.record_due:type_name -> silo.plugin.v1.RequestRecordRef
-	42, // 46: silo.plugin.v1.RequestEvent.person_removed:type_name -> silo.plugin.v1.RequestPersonRemoved
-	43, // 47: silo.plugin.v1.RequestEvent.watchlist_removed:type_name -> silo.plugin.v1.RequestWatchlistRemoved
-	9,  // 48: silo.plugin.v1.RequestWatchlistRemoved.title:type_name -> silo.plugin.v1.RequestTitle
-	41, // 49: silo.plugin.v1.HandleRequestEventsRequest.events:type_name -> silo.plugin.v1.RequestEvent
-	10, // 50: silo.plugin.v1.RequestSystem.Describe:input_type -> silo.plugin.v1.DescribeRequestSystemRequest
-	13, // 51: silo.plugin.v1.RequestSystem.Act:input_type -> silo.plugin.v1.RequestActionRequest
-	44, // 52: silo.plugin.v1.RequestSystem.Handle:input_type -> silo.plugin.v1.HandleRequestEventsRequest
-	24, // 53: silo.plugin.v1.RequestSystemHost.GetRequestRecords:input_type -> silo.plugin.v1.GetRequestRecordsRequest
-	26, // 54: silo.plugin.v1.RequestSystemHost.FindRequestRecords:input_type -> silo.plugin.v1.FindRequestRecordsRequest
-	30, // 55: silo.plugin.v1.RequestSystemHost.CommitRequestRecords:input_type -> silo.plugin.v1.CommitRequestRecordsRequest
-	33, // 56: silo.plugin.v1.RequestSystemHost.GetLibraryFacts:input_type -> silo.plugin.v1.GetLibraryFactsRequest
-	39, // 57: silo.plugin.v1.RequestSystemHost.NotifyRequest:input_type -> silo.plugin.v1.NotifyRequestRequest
-	11, // 58: silo.plugin.v1.RequestSystem.Describe:output_type -> silo.plugin.v1.DescribeRequestSystemResponse
-	14, // 59: silo.plugin.v1.RequestSystem.Act:output_type -> silo.plugin.v1.RequestActionResponse
-	45, // 60: silo.plugin.v1.RequestSystem.Handle:output_type -> silo.plugin.v1.HandleRequestEventsResponse
-	25, // 61: silo.plugin.v1.RequestSystemHost.GetRequestRecords:output_type -> silo.plugin.v1.GetRequestRecordsResponse
-	27, // 62: silo.plugin.v1.RequestSystemHost.FindRequestRecords:output_type -> silo.plugin.v1.FindRequestRecordsResponse
-	31, // 63: silo.plugin.v1.RequestSystemHost.CommitRequestRecords:output_type -> silo.plugin.v1.CommitRequestRecordsResponse
-	34, // 64: silo.plugin.v1.RequestSystemHost.GetLibraryFacts:output_type -> silo.plugin.v1.GetLibraryFactsResponse
-	40, // 65: silo.plugin.v1.RequestSystemHost.NotifyRequest:output_type -> silo.plugin.v1.NotifyRequestResponse
-	58, // [58:66] is the sub-list for method output_type
-	50, // [50:58] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	49, // 9: silo.plugin.v1.RequestActionRequest.values:type_name -> google.protobuf.Struct
+	10, // 10: silo.plugin.v1.RequestActionRequest.title_seasons:type_name -> silo.plugin.v1.RequestTitleSeason
+	20, // 11: silo.plugin.v1.RequestActionResponse.form:type_name -> silo.plugin.v1.RequestForm
+	16, // 12: silo.plugin.v1.RequestActionResponse.done:type_name -> silo.plugin.v1.RequestDone
+	17, // 13: silo.plugin.v1.RequestActionResponse.invalid:type_name -> silo.plugin.v1.RequestInvalid
+	18, // 14: silo.plugin.v1.RequestActionResponse.refused:type_name -> silo.plugin.v1.RequestRefused
+	19, // 15: silo.plugin.v1.RequestActionResponse.stale:type_name -> silo.plugin.v1.RequestStale
+	48, // 16: silo.plugin.v1.RequestInvalid.field_errors:type_name -> silo.plugin.v1.RequestInvalid.FieldErrorsEntry
+	21, // 17: silo.plugin.v1.RequestForm.fields:type_name -> silo.plugin.v1.RequestField
+	50, // 18: silo.plugin.v1.RequestField.default_value:type_name -> google.protobuf.Value
+	22, // 19: silo.plugin.v1.RequestField.options:type_name -> silo.plugin.v1.RequestFieldOption
+	2,  // 20: silo.plugin.v1.RequestPart.phase:type_name -> silo.plugin.v1.RequestPhase
+	3,  // 21: silo.plugin.v1.RequestRecord.approval:type_name -> silo.plugin.v1.RequestApproval
+	51, // 22: silo.plugin.v1.RequestRecord.created_at:type_name -> google.protobuf.Timestamp
+	51, // 23: silo.plugin.v1.RequestRecord.updated_at:type_name -> google.protobuf.Timestamp
+	9,  // 24: silo.plugin.v1.RequestRecord.title:type_name -> silo.plugin.v1.RequestTitle
+	2,  // 25: silo.plugin.v1.RequestRecord.phase:type_name -> silo.plugin.v1.RequestPhase
+	23, // 26: silo.plugin.v1.RequestRecord.parts:type_name -> silo.plugin.v1.RequestPart
+	13, // 27: silo.plugin.v1.RequestRecord.actions:type_name -> silo.plugin.v1.RequestAction
+	51, // 28: silo.plugin.v1.RequestRecord.due_at:type_name -> google.protobuf.Timestamp
+	24, // 29: silo.plugin.v1.GetRequestRecordsResponse.records:type_name -> silo.plugin.v1.RequestRecord
+	9,  // 30: silo.plugin.v1.FindRequestRecordsRequest.title:type_name -> silo.plugin.v1.RequestTitle
+	24, // 31: silo.plugin.v1.FindRequestRecordsResponse.records:type_name -> silo.plugin.v1.RequestRecord
+	24, // 32: silo.plugin.v1.RequestRecordWrite.create:type_name -> silo.plugin.v1.RequestRecord
+	24, // 33: silo.plugin.v1.RequestRecordWrite.update:type_name -> silo.plugin.v1.RequestRecord
+	30, // 34: silo.plugin.v1.RequestRecordWrite.delete:type_name -> silo.plugin.v1.RequestRecordRef
+	29, // 35: silo.plugin.v1.CommitRequestRecordsRequest.writes:type_name -> silo.plugin.v1.RequestRecordWrite
+	24, // 36: silo.plugin.v1.CommitRequestRecordsResponse.records:type_name -> silo.plugin.v1.RequestRecord
+	33, // 37: silo.plugin.v1.CommitRequestRecordsResponse.problem:type_name -> silo.plugin.v1.RequestCommitProblem
+	4,  // 38: silo.plugin.v1.RequestCommitProblem.code:type_name -> silo.plugin.v1.RequestCommitProblemCode
+	9,  // 39: silo.plugin.v1.GetLibraryFactsRequest.titles:type_name -> silo.plugin.v1.RequestTitle
+	36, // 40: silo.plugin.v1.GetLibraryFactsResponse.titles:type_name -> silo.plugin.v1.LibraryTitleFacts
+	39, // 41: silo.plugin.v1.LibraryTitleFacts.files:type_name -> silo.plugin.v1.LibraryFileFacts
+	37, // 42: silo.plugin.v1.LibraryTitleFacts.seasons:type_name -> silo.plugin.v1.LibrarySeasonFacts
+	38, // 43: silo.plugin.v1.LibrarySeasonFacts.episodes:type_name -> silo.plugin.v1.LibraryEpisodeFacts
+	39, // 44: silo.plugin.v1.LibraryEpisodeFacts.files:type_name -> silo.plugin.v1.LibraryFileFacts
+	9,  // 45: silo.plugin.v1.RequestEvent.library_changed:type_name -> silo.plugin.v1.RequestTitle
+	30, // 46: silo.plugin.v1.RequestEvent.record_due:type_name -> silo.plugin.v1.RequestRecordRef
+	43, // 47: silo.plugin.v1.RequestEvent.person_removed:type_name -> silo.plugin.v1.RequestPersonRemoved
+	44, // 48: silo.plugin.v1.RequestEvent.watchlist_removed:type_name -> silo.plugin.v1.RequestWatchlistRemoved
+	9,  // 49: silo.plugin.v1.RequestWatchlistRemoved.title:type_name -> silo.plugin.v1.RequestTitle
+	42, // 50: silo.plugin.v1.HandleRequestEventsRequest.events:type_name -> silo.plugin.v1.RequestEvent
+	11, // 51: silo.plugin.v1.RequestSystem.Describe:input_type -> silo.plugin.v1.DescribeRequestSystemRequest
+	14, // 52: silo.plugin.v1.RequestSystem.Act:input_type -> silo.plugin.v1.RequestActionRequest
+	45, // 53: silo.plugin.v1.RequestSystem.Handle:input_type -> silo.plugin.v1.HandleRequestEventsRequest
+	25, // 54: silo.plugin.v1.RequestSystemHost.GetRequestRecords:input_type -> silo.plugin.v1.GetRequestRecordsRequest
+	27, // 55: silo.plugin.v1.RequestSystemHost.FindRequestRecords:input_type -> silo.plugin.v1.FindRequestRecordsRequest
+	31, // 56: silo.plugin.v1.RequestSystemHost.CommitRequestRecords:input_type -> silo.plugin.v1.CommitRequestRecordsRequest
+	34, // 57: silo.plugin.v1.RequestSystemHost.GetLibraryFacts:input_type -> silo.plugin.v1.GetLibraryFactsRequest
+	40, // 58: silo.plugin.v1.RequestSystemHost.NotifyRequest:input_type -> silo.plugin.v1.NotifyRequestRequest
+	12, // 59: silo.plugin.v1.RequestSystem.Describe:output_type -> silo.plugin.v1.DescribeRequestSystemResponse
+	15, // 60: silo.plugin.v1.RequestSystem.Act:output_type -> silo.plugin.v1.RequestActionResponse
+	46, // 61: silo.plugin.v1.RequestSystem.Handle:output_type -> silo.plugin.v1.HandleRequestEventsResponse
+	26, // 62: silo.plugin.v1.RequestSystemHost.GetRequestRecords:output_type -> silo.plugin.v1.GetRequestRecordsResponse
+	28, // 63: silo.plugin.v1.RequestSystemHost.FindRequestRecords:output_type -> silo.plugin.v1.FindRequestRecordsResponse
+	32, // 64: silo.plugin.v1.RequestSystemHost.CommitRequestRecords:output_type -> silo.plugin.v1.CommitRequestRecordsResponse
+	35, // 65: silo.plugin.v1.RequestSystemHost.GetLibraryFacts:output_type -> silo.plugin.v1.GetLibraryFactsResponse
+	41, // 66: silo.plugin.v1.RequestSystemHost.NotifyRequest:output_type -> silo.plugin.v1.NotifyRequestResponse
+	59, // [59:67] is the sub-list for method output_type
+	51, // [51:59] is the sub-list for method input_type
+	51, // [51:51] is the sub-list for extension type_name
+	51, // [51:51] is the sub-list for extension extendee
+	0,  // [0:51] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_request_system_proto_init() }
@@ -3676,23 +3776,23 @@ func file_silo_plugin_v1_request_system_proto_init() {
 		return
 	}
 	file_silo_plugin_v1_request_system_proto_msgTypes[2].OneofWrappers = []any{}
-	file_silo_plugin_v1_request_system_proto_msgTypes[9].OneofWrappers = []any{
+	file_silo_plugin_v1_request_system_proto_msgTypes[10].OneofWrappers = []any{
 		(*RequestActionResponse_Form)(nil),
 		(*RequestActionResponse_Done)(nil),
 		(*RequestActionResponse_Invalid)(nil),
 		(*RequestActionResponse_Refused)(nil),
 		(*RequestActionResponse_Stale)(nil),
 	}
-	file_silo_plugin_v1_request_system_proto_msgTypes[21].OneofWrappers = []any{
+	file_silo_plugin_v1_request_system_proto_msgTypes[22].OneofWrappers = []any{
 		(*FindRequestRecordsRequest_Title)(nil),
 		(*FindRequestRecordsRequest_UniqueKey)(nil),
 	}
-	file_silo_plugin_v1_request_system_proto_msgTypes[23].OneofWrappers = []any{
+	file_silo_plugin_v1_request_system_proto_msgTypes[24].OneofWrappers = []any{
 		(*RequestRecordWrite_Create)(nil),
 		(*RequestRecordWrite_Update)(nil),
 		(*RequestRecordWrite_Delete)(nil),
 	}
-	file_silo_plugin_v1_request_system_proto_msgTypes[36].OneofWrappers = []any{
+	file_silo_plugin_v1_request_system_proto_msgTypes[37].OneofWrappers = []any{
 		(*RequestEvent_LibraryChanged)(nil),
 		(*RequestEvent_RecordDue)(nil),
 		(*RequestEvent_PersonRemoved)(nil),
@@ -3704,7 +3804,7 @@ func file_silo_plugin_v1_request_system_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_silo_plugin_v1_request_system_proto_rawDesc), len(file_silo_plugin_v1_request_system_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   43,
+			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

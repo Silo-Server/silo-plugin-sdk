@@ -88,6 +88,9 @@ On a host without the service every method returns an error matching
   clients that show no plugin text act on them.
 - `stale`: the record changed since the person looked at it.
 
+To create a request for a series, `title_seasons` lists its seasons. Offer them
+as a `multiselect`; `seasons` holds those a client already chose.
+
 With `preview` set, only return a form and write nothing. With `interactive`
 false, as for a watchlist addition (`origin` is `watchlist`), nobody can answer
 a form: use your default choice or refuse.
@@ -214,9 +217,11 @@ changing it.
 ## Deletion
 
 The host reports a removal only after a title, season or file has been missing
-for a while, so replacing a file with a better one is not a removal. Move a
-delivered record from done to removed. It no longer holds its unique keys, so
-someone can ask again. Do not request it again on your own.
+for a while, so replacing a file with a better one is not a removal. Library
+facts are live and already show such a file as missing. While `settling` is set,
+leave delivered records as they are: `library_changed` follows if the loss is
+real. Then move a delivered record from done to removed. It no longer holds its
+unique keys, so someone can ask again. Do not request it again on your own.
 
 ## Crash recovery
 
@@ -233,7 +238,13 @@ A plugin can stop at any point. Before an outside write:
 If the plugin stops between these steps, the host returns the record through
 `Handle` after `due_at`. Look the order up at the outside service before sending
 it again. Keep a `due_at` on any record that needs another look, and clear it
-when the work is finished.
+when the work is finished. Acknowledging a `record_due` event also clears a
+`due_at` you left unchanged, so commit a new time to be asked again.
+
+The host checks access and approval when a record goes to `WORKING`, not while
+it stays there. Before another outside change that an administrator may have
+forbidden meanwhile, take the record back to `WAITING` first and start again
+from step 1.
 
 ## Checks
 
