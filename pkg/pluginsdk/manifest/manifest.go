@@ -174,11 +174,17 @@ func Validate(manifest *pluginv1.PluginManifest) error {
 		if err := validateScheduledTaskCapability(capability); err != nil {
 			return err
 		}
+		if err := validateRequestSystemCapability(capability); err != nil {
+			return err
+		}
 	}
 	if err := validateNetworkAuthPairing(manifest); err != nil {
 		return err
 	}
 	if err := validateIssueTrackerIDs(manifest); err != nil {
+		return err
+	}
+	if err := validateSingleRequestSystem(manifest); err != nil {
 		return err
 	}
 	for _, schema := range manifest.GlobalConfigSchema {

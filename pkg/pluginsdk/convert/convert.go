@@ -114,6 +114,17 @@ func DecodeCapability(record CapabilityRecord) (*pluginv1.CapabilityDescriptor, 
 		}
 		descriptor.IssueTracker = &typed
 	}
+	if system, ok := record.Metadata["request_system"]; ok {
+		data, err := json.Marshal(system)
+		if err != nil {
+			return nil, fmt.Errorf("encode request system descriptor: %w", err)
+		}
+		var typed pluginv1.RequestSystemDescriptor
+		if err := capabilityUnmarshal.Unmarshal(data, &typed); err != nil {
+			return nil, fmt.Errorf("decode request system descriptor: %w", err)
+		}
+		descriptor.RequestSystem = &typed
+	}
 	if task, ok := record.Metadata["scheduled_task"]; ok {
 		data, err := json.Marshal(task)
 		if err != nil {
@@ -204,6 +215,17 @@ func capabilityMetadata(descriptor *pluginv1.CapabilityDescriptor) (map[string]a
 			return nil, fmt.Errorf("decode issue tracker descriptor JSON: %w", err)
 		}
 		metadata["issue_tracker"] = value
+	}
+	if descriptor.GetRequestSystem() != nil {
+		data, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(descriptor.GetRequestSystem())
+		if err != nil {
+			return nil, fmt.Errorf("encode request system descriptor: %w", err)
+		}
+		var value map[string]any
+		if err := json.Unmarshal(data, &value); err != nil {
+			return nil, fmt.Errorf("decode request system descriptor JSON: %w", err)
+		}
+		metadata["request_system"] = value
 	}
 	if descriptor.GetScheduledTask() != nil {
 		data, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(descriptor.GetScheduledTask())
