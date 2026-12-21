@@ -61,6 +61,10 @@ The plugin serves `RequestSystem`:
 | `Act` | One action by one person: create, approve, decline, cancel, retry or your own. |
 | `Handle` | Up to 50 library, account and watchlist changes, and records that are due. |
 
+Every Silo server runs its own copy of the plugin. `Configure` can therefore
+come again while the plugin runs, with settings that a copy on another server
+saved. Replace the settings you hold with the ones it brings.
+
 The host serves `RequestSystemHost` to the same installation. Reach it with
 `runtime.Host().RequestSystem()`, after checking `runtime.Host()` for nil:
 
