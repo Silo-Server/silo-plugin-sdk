@@ -15,7 +15,7 @@ release builds resolve the SDK from a published module tag.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/config` — config-schema helpers.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/convert` — type conversions.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/events` — the host event catalog: event names, access classes, and typed payloads (see [docs/events.md](docs/events.md)).
-- `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/httpclient` — credentialed JSON-over-HTTP client with bounded responses and typed status errors.
+- `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/httpclient` — JSON client with bounded responses, typed status errors and optional authentication.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/httproute` — reads the signed-in viewer (account, role, verified profile) the host passes to an `http_routes.v1` handler.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/imagevariant` — canonical image-size variant strings.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/manifest` — manifest loading/rendering.
@@ -35,7 +35,7 @@ The SDK ships protobuf contracts for every capability the host understands:
 - `event_consumer.v1`
 - `auth_provider.v1`
 - `http_routes.v1`
-- `request_router.v1`
+- `request_router.v1` (see [planned requests](docs/request-fulfillment.md))
 - `scan_source.v1`
 - `watch_sync_provider.v1`
 - `network_access_provider.v1`
@@ -205,41 +205,46 @@ host hides the button.
 
 ## Request routers
 
-`request_router.v1` lets the host hand a media request to a download backend
-such as Sonarr, Radarr, or Seerr. The host owns the request lifecycle, policy,
-and quality governance; the plugin routes the request to a configured
-connection and reports its status.
+`request_router.v1` lets a plugin fulfill a media request. It can open a
+library ticket, call an external service or use a local tool. The host
+owns access, approval, quotas and tracking. The plugin decides which
+results it offers, how to obtain them and how to check an order.
 
-A series request may name seasons in `RequestDescriptor.seasons`. Season `0`
-is Specials, and an empty list means the whole series. Season numbers are the
-host's (TMDB's), and download services number some series differently, so
-`RequestDescriptor.season_details` also gives each requested season's first
-air date and episode count. A plugin finds a season's detail by its `number`
-and matches the season as the first that many regular episodes airing from
-that date, or the ones it finds when fewer match. A season with no detail, a
-detail without a date or count, and a detail that matches no episode are
-matched by number. A plugin that fulfils seasons individually declares it in
-its manifest:
+With [planned requests](docs/request-fulfillment.md), plugins can describe
+independently requestable results and the file attributes needed to verify
+them. The [example router](examples/hello-request-router) runs a manual
+desk that accepts any copy and a language desk that offers two 1080p
+versions on one connection. Run `go test ./examples/hello-request-router`
+to exercise both over gRPC.
+
+### Seasons
+
+A series request may name seasons in `RequestDescriptor.seasons`. Season
+`0` is Specials, and an empty list means the whole series. The plugin maps
+the host's numbers to its own service. For example, it can use matching
+season numbers directly. If the service splits or combines seasons, the
+plugin can use the first air date and episode count in `season_details`
+to identify the requested episodes. Look up details by `number` because
+some seasons may lack metadata.
+
+Declare individual season support in the manifest when the plugin can
+honor this scope.
 
 ```json
 {
   "type": "request_router.v1",
-  "id": "arr",
+  "id": "library",
   "request_router": { "supports_seasons": true }
 }
 ```
 
-A declaring plugin must acquire only the requested seasons. When the series
-already exists upstream, it adds those seasons to what is already tracked and
-leaves the other seasons alone, so a request for season 4 never stops tracking
-seasons 1–3. Repeating a request must converge rather than add the series
-again. `CheckStatus` receives the same descriptor, so status can cover the
-requested seasons.
+Acquire only the requested seasons and preserve existing orders for other
+seasons. Decline an order if the plugin cannot map it reliably. Repeating
+a request must avoid duplicate work. Use the same mapping when reporting
+status. The host sends requests for individual seasons only to plugins
+that declare `supports_seasons`.
 
-Plugins without the flag, including every plugin built before it existed, keep
-today's whole-series behaviour. The host requests only the missing seasons of a
-series it already has from plugins that declare `supports_seasons`, because
-any other plugin would add the whole series again.
+### Download progress
 
 A plugin that can read the downstream download queue reports progress from
 `CheckStatus` in `TargetStatus.progress`, and declares it in its manifest:
@@ -247,7 +252,7 @@ A plugin that can read the downstream download queue reports progress from
 ```json
 {
   "type": "request_router.v1",
-  "id": "arr",
+  "id": "downloads",
   "request_router": { "supports_seasons": true, "reports_download_progress": true }
 }
 ```
@@ -319,9 +324,14 @@ An admin can still enter a key or URL, and the plugin receives them. Plugins
 without the flags, including every plugin built before they existed, need both.
 A host that predates the flags still skips a connection without a key, and
 refuses to install a bare plugin binary that declares them; see
-[docs/compatibility.md](docs/compatibility.md). The SDK's `httpclient` refuses
-an empty key or base URL, so a plugin that declares either flag needs its own
-client for connections without them.
+[docs/compatibility.md](docs/compatibility.md).
+
+For a JSON service, `httpclient.NewJSON(baseURL, client)` leaves
+authentication to the supplied Go HTTP client and its transport. Pass
+`nil` for a service that needs no authentication. For a service that uses
+`X-Api-Key`, `httpclient.New(baseURL, key, client)` requires a nonempty key
+and sets that header. Both helpers need a base URL. Local tools can use
+the request RPCs without either helper.
 
 ### Wording
 
@@ -334,12 +344,12 @@ statuses in words that fit how it works:
 ```json
 {
   "type": "request_router.v1",
-  "id": "seerr",
+  "id": "library",
   "request_router": {
     "wording": {
       "step": "Processing",
-      "queued": { "label": "Sent to Seerr", "detail": "Seerr takes it from here." },
-      "downloading": { "label": "Processing", "detail": "Seerr is working on it." }
+      "queued": { "label": "Ticket opened", "detail": "The library received your order." },
+      "downloading": { "label": "Processing", "detail": "The library is preparing your copy." }
     }
   }
 }
@@ -368,7 +378,7 @@ about one request, it reports `wording` on that target from `Fulfill` or
     Status: "queued",
     Wording: &pluginv1.RequestStatusWording{
         Label:  "Not out yet",
-        Detail: "Radarr adds it once it's out, expected December 18, 2026.",
+        Detail: "The library expects this title on December 18, 2026.",
     },
 }
 ```

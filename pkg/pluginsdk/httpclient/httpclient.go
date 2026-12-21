@@ -1,10 +1,6 @@
-// Package httpclient is the shared outbound JSON-over-HTTP client for Silo
-// plugins that talk to a credentialed third-party API (Sonarr/Radarr, Seerr,
-// …). It carries an X-Api-Key header, decodes a response of up to 16 MiB, and
-// surfaces one typed error (*StatusError) for any non-2xx. A fully-empty 2xx body is treated
-// as success (zero-value dest); callers detect "created but no body returned"
-// by inspecting the decoded value (e.g. id == 0). The client is stateless;
-// every call carries its own base URL + key.
+// Package httpclient sends JSON requests for Silo plugins. It decodes
+// responses up to 16 MiB and returns *StatusError for non-2xx responses.
+// NewJSON leaves authentication to the plugin. New requires an API key.
 package httpclient
 
 import (
@@ -22,8 +18,6 @@ import (
 const (
 	defaultHTTPTimeout = 2 * time.Minute
 	// maxResponseBody caps the JSON value the client decodes from a 2xx body.
-	// Some lists run past 1 MiB, such as Sonarr's episodes for a series with
-	// 1,000+ episodes.
 	maxResponseBody = 16 << 20 // 16 MiB
 	// maxOtherBody caps every other read: an error body, a body nobody
 	// decodes, and the bytes left after the decoded value.
@@ -33,13 +27,13 @@ const (
 var errResponseTooLarge = fmt.Errorf("httpclient: response too large: over %d MiB", maxResponseBody>>20)
 
 // defaultHTTPClient is shared so its connection pool survives across calls
-// (each New(nil) reuses one pooled Transport rather than minting a fresh one).
+// when callers supply no HTTP client.
 var defaultHTTPClient = &http.Client{Timeout: defaultHTTPTimeout}
 
 // Client talks to one API instance.
 type Client struct {
 	baseURL    string
-	apiKey     string
+	apiKey     *string // nil for NewJSON, including when a transport handles auth
 	httpClient *http.Client
 }
 
@@ -63,15 +57,24 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("httpclient: HTTP %d: %s", e.StatusCode, msg)
 }
 
-// New builds a client. A nil hc gets a default 2m-timeout client. baseURL is
-// right-trimmed of "/"; apiKey is space-trimmed.
+// New builds a client for services that require X-Api-Key. Requests fail
+// before dispatch if the trimmed key is empty.
 func New(baseURL, apiKey string, hc *http.Client) *Client {
+	c := NewJSON(baseURL, hc)
+	apiKey = strings.TrimSpace(apiKey)
+	c.apiKey = &apiKey
+	return c
+}
+
+// NewJSON builds a client without adding authentication headers. A plugin
+// can supply its own http.Client with a transport that authenticates requests.
+// A nil hc uses a shared client with a two minute timeout.
+func NewJSON(baseURL string, hc *http.Client) *Client {
 	if hc == nil {
 		hc = defaultHTTPClient
 	}
 	return &Client{
 		baseURL:    strings.TrimRight(strings.TrimSpace(baseURL), "/"),
-		apiKey:     strings.TrimSpace(apiKey),
 		httpClient: hc,
 	}
 }
@@ -86,13 +89,13 @@ func (c *Client) PostJSON(ctx context.Context, path string, body, dest any) erro
 	return c.DoJSON(ctx, http.MethodPost, path, body, dest)
 }
 
-// DoJSON performs the request with the X-Api-Key header, mapping any non-2xx to
-// *StatusError. A fully-empty 2xx body decodes to the zero value with nil error.
+// DoJSON maps non-2xx responses to *StatusError. An empty successful
+// response leaves dest untouched.
 func (c *Client) DoJSON(ctx context.Context, method, path string, body, dest any) error {
 	if c.baseURL == "" {
 		return fmt.Errorf("httpclient: base url is required")
 	}
-	if c.apiKey == "" {
+	if c.apiKey != nil && *c.apiKey == "" {
 		return fmt.Errorf("httpclient: api key is required")
 	}
 
@@ -110,7 +113,9 @@ func (c *Client) DoJSON(ctx context.Context, method, path string, body, dest any
 		return fmt.Errorf("httpclient: create request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("X-Api-Key", c.apiKey)
+	if c.apiKey != nil {
+		req.Header.Set("X-Api-Key", *c.apiKey)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

@@ -52,6 +52,7 @@ type serveManifestOptions struct {
 	issueTracker                 pluginv1.IssueTrackerServer
 	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
+	requestFulfillment           pluginv1.RequestFulfillmentServer
 	configure                    ConfigureFunc
 }
 
@@ -312,6 +313,10 @@ func manifestServeConfig(
 	if err := checkIssueTrackerMessages(m, resolved.issueTrackerMessages != nil); err != nil {
 		return ServeConfig{}, err
 	}
+	fulfillment, err := bindFulfillment(m, resolved.requestFulfillment)
+	if err != nil {
+		return ServeConfig{}, err
+	}
 	servers.Runtime = &manifestRuntime{manifest: m, configure: resolved.configure}
 	return ServeConfig{
 		Servers: servers,
@@ -325,6 +330,7 @@ func manifestServeConfig(
 			issueTracker:                 resolved.issueTracker,
 			issueTrackerMessages:         resolved.issueTrackerMessages,
 			episodeOrders:                resolved.episodeOrders,
+			requestFulfillment:           fulfillment,
 		}),
 	}, nil
 }

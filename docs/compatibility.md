@@ -160,6 +160,39 @@ recognize, so a host can fall back to the default order when a provider drops
 an order. `EpisodeRecord.absolute_number`, `default_season_number` and
 `default_episode_number` are `optional` because season 0 holds specials.
 
+The [request fulfillment companion](request-fulfillment.md) uses
+`RequestRouterDescriptor.fulfillment`. Hosts that understand revision 1
+can select the new service for a new request. An absent descriptor or a host
+that ignored it retains the legacy protocol. An operation that was already
+submitted must keep the original service through status checks and retries.
+A host that installed a plugin before it could store this descriptor needs
+to refresh the installation before using the companion.
+
+Revision 1 plugins can optionally advertise `results.v1` in the fulfillment
+descriptor’s `features`. A supporting host sends a present `FulfillmentHost`
+when describing, validating, planning and submitting. An empty message
+advertises no file facts. Older hosts omit the message. The plugin must
+preserve safe original behavior for those callers. An upgraded host checks
+the installed feature declaration before using the extension, since an old
+binary may ignore unknown fields. If support disappears while work is pending,
+retain its result and recovery bindings and wait for a compatible provider.
+Never downgrade a saved operation to get it through dispatch.
+
+An earlier `results.v1` host using `ValidateResults` on a direct submission
+rejects the entire batch if a `no_write` refusal lacks the planned owner
+binding. Set `SubmitRequest.accepts_no_write` only on negotiated calls that
+use `ValidateSubmitResults` for direct replies. Keep using `ValidateResults`
+for status observations. A host using the original validator must leave
+the flag off.
+
+When the flag is absent or false, the provider omits only the unresolved
+target. The Go runtime enforces this for plugins registered through
+`WithRequestFulfillment`. This lets an older host save every other order
+in the reply. A provider built before the flag existed may ignore it. If
+the host cannot validate a reply, reconcile unconfirmed targets through
+`GetStatus` on the original service. Losing an acknowledgement never
+authorizes a second submission.
+
 ## Presence-Sensitive Optional Fields
 
 Some contract fields use proto3 `optional` because absence and zero have

@@ -24,16 +24,18 @@ const (
 )
 
 type RequestDescriptor struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	MediaType          string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"` // "movie" | "series"
-	Title              string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Year               int32                  `protobuf:"varint,3,opt,name=year,proto3" json:"year,omitempty"`
-	ExternalIds        map[string]string      `protobuf:"bytes,4,rep,name=external_ids,json=externalIds,proto3" json:"external_ids,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	IsAnime            bool                   `protobuf:"varint,5,opt,name=is_anime,json=isAnime,proto3" json:"is_anime,omitempty"`
-	RequesterUserId    int64                  `protobuf:"varint,6,opt,name=requester_user_id,json=requesterUserId,proto3" json:"requester_user_id,omitempty"`
-	RequesterProfileId string                 `protobuf:"bytes,7,opt,name=requester_profile_id,json=requesterProfileId,proto3" json:"requester_profile_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Media kind supported by both host and plugin. Silo currently requests
+	// "movie" and "series".
+	MediaType          string            `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Title              string            `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Year               int32             `protobuf:"varint,3,opt,name=year,proto3" json:"year,omitempty"`
+	ExternalIds        map[string]string `protobuf:"bytes,4,rep,name=external_ids,json=externalIds,proto3" json:"external_ids,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	IsAnime            bool              `protobuf:"varint,5,opt,name=is_anime,json=isAnime,proto3" json:"is_anime,omitempty"` // catalog hint, the plugin chooses how to use it
+	RequesterUserId    int64             `protobuf:"varint,6,opt,name=requester_user_id,json=requesterUserId,proto3" json:"requester_user_id,omitempty"`
+	RequesterProfileId string            `protobuf:"bytes,7,opt,name=requester_profile_id,json=requesterProfileId,proto3" json:"requester_profile_id,omitempty"`
 	// requester identity for plugins that attribute requests to a per-user account
-	// on the downstream service (e.g. Seerr). Empty when the host cannot resolve it.
+	// on the downstream service. Empty when the host cannot resolve it.
 	RequesterEmail    string `protobuf:"bytes,8,opt,name=requester_email,json=requesterEmail,proto3" json:"requester_email,omitempty"`
 	RequesterUsername string `protobuf:"bytes,9,opt,name=requester_username,json=requesterUsername,proto3" json:"requester_username,omitempty"`
 	// seasons lists the requested season numbers of a series; 0 is Specials.
@@ -42,13 +44,9 @@ type RequestDescriptor struct {
 	// declare RequestRouterDescriptor.supports_seasons must fulfil only these
 	// seasons; see that field for the full contract.
 	Seasons []int32 `protobuf:"varint,10,rep,packed,name=seasons,proto3" json:"seasons,omitempty"`
-	// season_details describes each requested season as the host's metadata
-	// source (TMDB) numbers it, so a plugin whose download service numbers the
-	// series differently can find the same episodes. It describes the seasons
-	// in `seasons` that the host has details for, in the same order, and may
-	// leave some out, so a plugin finds a season's detail by
-	// RequestedSeason.number rather than by position. It is empty for a
-	// whole-series request and for requests made before the field existed.
+	// The host includes available metadata for the requested seasons in the
+	// same order as seasons. Some entries may be missing. Match by number.
+	// This list is empty for a whole series or when no metadata is available.
 	SeasonDetails []*RequestedSeason `protobuf:"bytes,11,rep,name=season_details,json=seasonDetails,proto3" json:"season_details,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -161,26 +159,19 @@ func (x *RequestDescriptor) GetSeasonDetails() []*RequestedSeason {
 	return nil
 }
 
-// RequestedSeason is one requested season as the host's metadata source
-// numbers it. Download services can split or merge seasons differently (one
-// 24-episode season on TMDB can be two 12-episode seasons on Sonarr); a
-// plugin matches by air date rather than by number: the season is the first
-// episode_count regular episodes, in airing order, that air on or after
-// first_air_date. When fewer episodes match, the season is the ones that do.
-// The plugin matches the season by number instead when it has no detail, when
-// the detail has no date or a count of 0, or when no episode matches. Specials
-// (season 0) are not regular episodes and are always matched by number; a host
-// need not describe them.
+// RequestedSeason describes one season in the host's numbering. The plugin
+// owns the mapping to its provider. It can use matching season numbers,
+// episode metadata or another reliable mapping. Keep Specials (season 0)
+// separate. If the requested scope cannot be honored, decline the order.
 type RequestedSeason struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// number is the season number in `RequestDescriptor.seasons`.
 	Number int32 `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
 	// first_air_date is the season's first air date as YYYY-MM-DD, or empty
-	// when it has none yet; the plugin then matches the season by number.
+	// when the host has no date.
 	FirstAirDate string `protobuf:"bytes,2,opt,name=first_air_date,json=firstAirDate,proto3" json:"first_air_date,omitempty"`
 	// episode_count is the number of episodes the season had when the request
-	// was made, or 0 when unknown; the plugin then matches the season by
-	// number. Episodes the season gains later are not counted.
+	// was made, or 0 when unknown. Episodes added later are not counted.
 	EpisodeCount  int32 `protobuf:"varint,3,opt,name=episode_count,json=episodeCount,proto3" json:"episode_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -245,11 +236,9 @@ type RequestRouterDescriptor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// supports_seasons declares that Fulfill and CheckStatus honour
 	// RequestDescriptor.seasons. A declaring plugin acquires only the listed
-	// seasons; when the series already exists upstream it adds those seasons to
-	// what is already tracked and leaves other seasons unchanged. Repeating a
-	// request converges rather than duplicating work. The host sends a request
-	// for only the missing seasons of a series it already has only to plugins
-	// that set this flag, because other plugins would add the whole series.
+	// seasons and preserves any existing orders for other seasons. Repeating
+	// a request must not duplicate work. The host sends requests for missing
+	// seasons only to plugins that declare this support.
 	SupportsSeasons bool `protobuf:"varint,1,opt,name=supports_seasons,json=supportsSeasons,proto3" json:"supports_seasons,omitempty"`
 	// reports_download_progress declares that CheckStatus fills
 	// TargetStatus.progress for targets with downloads in flight. The host
@@ -271,8 +260,10 @@ type RequestRouterDescriptor struct {
 	// base_url_optional declares that the plugin works without a base URL. The
 	// host's admin form then saves and tests a server without one.
 	BaseUrlOptional bool `protobuf:"varint,5,opt,name=base_url_optional,json=baseUrlOptional,proto3" json:"base_url_optional,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Field 6 is allocated to requester options. Absent means legacy only.
+	Fulfillment   *RequestFulfillmentDescriptor `protobuf:"bytes,7,opt,name=fulfillment,proto3" json:"fulfillment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RequestRouterDescriptor) Reset() {
@@ -338,6 +329,13 @@ func (x *RequestRouterDescriptor) GetBaseUrlOptional() bool {
 		return x.BaseUrlOptional
 	}
 	return false
+}
+
+func (x *RequestRouterDescriptor) GetFulfillment() *RequestFulfillmentDescriptor {
+	if x != nil {
+		return x.Fulfillment
+	}
+	return nil
 }
 
 // RequestRouterWording names the part of a request that a request router
@@ -420,7 +418,7 @@ type RequestStatusWording struct {
 	// e.g. "Searching". At most 24 characters.
 	Label string `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
 	// detail is one sentence shown under the current step on the request's
-	// page, e.g. "Seerr takes it from here." At most 140 characters.
+	// page, e.g. "The library received your order." At most 140 characters.
 	Detail        string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -480,8 +478,8 @@ type RouterConnection struct {
 	// to Fulfill, CheckStatus and ListConfigOptions only for a plugin that
 	// declares RequestRouterDescriptor.api_key_optional.
 	ApiKey string `protobuf:"bytes,3,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"`
-	// plugin-declared config blob (e.g. service_kind, root_folder,
-	// quality_profile_id)
+	// Plugin-defined connection settings. Their keys and values are private
+	// to the plugin. Use the declared schema for editing and validation.
 	Config        *structpb.Struct `protobuf:"bytes,4,opt,name=config,proto3" json:"config,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -545,10 +543,9 @@ func (x *RouterConnection) GetConfig() *structpb.Struct {
 	return nil
 }
 
-// RequestedQuality is one quality tier the host wants fulfilled. The host owns
-// quality governance, so it stamps is4k rather than each plugin re-deriving it
-// from the id string. id is the tier identity echoed back as
-// FulfillmentTarget.quality (e.g. "1080p" / "2160p").
+// RequestedQuality belongs to the original Fulfill protocol. The host
+// supplies the tier and is4k flag. Echo the opaque id as FulfillmentTarget.quality.
+// Planned results use FulfillmentVariant.result_id and explicit requirements.
 type RequestedQuality struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -673,7 +670,7 @@ type FulfillmentTarget struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Quality      string                 `protobuf:"bytes,1,opt,name=quality,proto3" json:"quality,omitempty"`
 	ConnectionId string                 `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	ExternalId   string                 `protobuf:"bytes,3,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"` // upstream id, e.g. arr movie/series id
+	ExternalId   string                 `protobuf:"bytes,3,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"` // opaque provider reference
 	// raw upstream status passed through for display; status is the
 	// host-normalized value
 	ExternalStatus string `protobuf:"bytes,4,opt,name=external_status,json=externalStatus,proto3" json:"external_status,omitempty"`
@@ -769,7 +766,7 @@ func (x *FulfillmentTarget) GetWording() *RequestStatusWording {
 type FulfillResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Targets []*FulfillmentTarget   `protobuf:"bytes,1,rep,name=targets,proto3" json:"targets,omitempty"`
-	// set when zero targets, e.g. "no radarr instance configured"
+	// Set when there are no targets, e.g. "No destination is available."
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1058,8 +1055,8 @@ type TargetStatus struct {
 	Progress *DownloadProgress `protobuf:"bytes,6,opt,name=progress,proto3" json:"progress,omitempty"`
 	// wording describes where this target is, for everyone who can see the
 	// request, when the plugin knows more than its status says: e.g. label
-	// "Not out yet", detail "Radarr adds it once it's out, expected
-	// December 18, 2026." It replaces the manifest's wording for the target's
+	// "Not out yet", detail "Expected December 18, 2026."
+	// It replaces the manifest's wording for the target's
 	// status (RequestRouterWording.queued or .downloading): a label replaces
 	// both the label and the detail, and a detail alone replaces only the
 	// detail. Set it only while the status is queued or downloading. Each
@@ -1345,7 +1342,7 @@ func (x *ListConfigOptionsRequest) GetConnection() *RouterConnection {
 
 type ListConfigOptionsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// keyed by config field, e.g. "root_folder"
+	// Keyed by the plugin's declared configuration fields.
 	OptionsByField map[string]*ConfigOptionList `protobuf:"bytes,1,rep,name=options_by_field,json=optionsByField,proto3" json:"options_by_field,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1608,6 +1605,60 @@ func (x *ValidateResponse) GetFormError() string {
 	return ""
 }
 
+// An optional companion service. Standalone registration keeps the original
+// RequestRouter Go interface source-compatible with existing plugins.
+type RequestFulfillmentDescriptor struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revision      uint32                 `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"` // 1 for the initial protocol
+	Features      []string               `protobuf:"bytes,2,rep,name=features,proto3" json:"features,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestFulfillmentDescriptor) Reset() {
+	*x = RequestFulfillmentDescriptor{}
+	mi := &file_silo_plugin_v1_request_router_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestFulfillmentDescriptor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestFulfillmentDescriptor) ProtoMessage() {}
+
+func (x *RequestFulfillmentDescriptor) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_request_router_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestFulfillmentDescriptor.ProtoReflect.Descriptor instead.
+func (*RequestFulfillmentDescriptor) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_request_router_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *RequestFulfillmentDescriptor) GetRevision() uint32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *RequestFulfillmentDescriptor) GetFeatures() []string {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
 var File_silo_plugin_v1_request_router_proto protoreflect.FileDescriptor
 
 const file_silo_plugin_v1_request_router_proto_rawDesc = "" +
@@ -1633,13 +1684,14 @@ const file_silo_plugin_v1_request_router_proto_rawDesc = "" +
 	"\x0fRequestedSeason\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12$\n" +
 	"\x0efirst_air_date\x18\x02 \x01(\tR\ffirstAirDate\x12#\n" +
-	"\repisode_count\x18\x03 \x01(\x05R\fepisodeCount\"\x96\x02\n" +
+	"\repisode_count\x18\x03 \x01(\x05R\fepisodeCount\"\xe6\x02\n" +
 	"\x17RequestRouterDescriptor\x12)\n" +
 	"\x10supports_seasons\x18\x01 \x01(\bR\x0fsupportsSeasons\x12:\n" +
 	"\x19reports_download_progress\x18\x02 \x01(\bR\x17reportsDownloadProgress\x12>\n" +
 	"\awording\x18\x03 \x01(\v2$.silo.plugin.v1.RequestRouterWordingR\awording\x12(\n" +
 	"\x10api_key_optional\x18\x04 \x01(\bR\x0eapiKeyOptional\x12*\n" +
-	"\x11base_url_optional\x18\x05 \x01(\bR\x0fbaseUrlOptional\"\xb0\x01\n" +
+	"\x11base_url_optional\x18\x05 \x01(\bR\x0fbaseUrlOptional\x12N\n" +
+	"\vfulfillment\x18\a \x01(\v2,.silo.plugin.v1.RequestFulfillmentDescriptorR\vfulfillment\"\xb0\x01\n" +
 	"\x14RequestRouterWording\x12\x12\n" +
 	"\x04step\x18\x01 \x01(\tR\x04step\x12<\n" +
 	"\x06queued\x18\x02 \x01(\v2$.silo.plugin.v1.RequestStatusWordingR\x06queued\x12F\n" +
@@ -1735,7 +1787,10 @@ const file_silo_plugin_v1_request_router_proto_rawDesc = "" +
 	"form_error\x18\x02 \x01(\tR\tformError\x1a>\n" +
 	"\x10FieldErrorsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xcd\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"V\n" +
+	"\x1cRequestFulfillmentDescriptor\x12\x1a\n" +
+	"\brevision\x18\x01 \x01(\rR\brevision\x12\x1a\n" +
+	"\bfeatures\x18\x02 \x03(\tR\bfeatures2\xcd\x03\n" +
 	"\rRequestRouter\x12J\n" +
 	"\aFulfill\x12\x1e.silo.plugin.v1.FulfillRequest\x1a\x1f.silo.plugin.v1.FulfillResponse\x12V\n" +
 	"\vCheckStatus\x12\".silo.plugin.v1.CheckStatusRequest\x1a#.silo.plugin.v1.CheckStatusResponse\x12h\n" +
@@ -1755,79 +1810,81 @@ func file_silo_plugin_v1_request_router_proto_rawDescGZIP() []byte {
 	return file_silo_plugin_v1_request_router_proto_rawDescData
 }
 
-var file_silo_plugin_v1_request_router_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_silo_plugin_v1_request_router_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_silo_plugin_v1_request_router_proto_goTypes = []any{
-	(*RequestDescriptor)(nil),         // 0: silo.plugin.v1.RequestDescriptor
-	(*RequestedSeason)(nil),           // 1: silo.plugin.v1.RequestedSeason
-	(*RequestRouterDescriptor)(nil),   // 2: silo.plugin.v1.RequestRouterDescriptor
-	(*RequestRouterWording)(nil),      // 3: silo.plugin.v1.RequestRouterWording
-	(*RequestStatusWording)(nil),      // 4: silo.plugin.v1.RequestStatusWording
-	(*RouterConnection)(nil),          // 5: silo.plugin.v1.RouterConnection
-	(*RequestedQuality)(nil),          // 6: silo.plugin.v1.RequestedQuality
-	(*FulfillRequest)(nil),            // 7: silo.plugin.v1.FulfillRequest
-	(*FulfillmentTarget)(nil),         // 8: silo.plugin.v1.FulfillmentTarget
-	(*FulfillResponse)(nil),           // 9: silo.plugin.v1.FulfillResponse
-	(*TargetRef)(nil),                 // 10: silo.plugin.v1.TargetRef
-	(*CheckStatusRequest)(nil),        // 11: silo.plugin.v1.CheckStatusRequest
-	(*DownloadProgress)(nil),          // 12: silo.plugin.v1.DownloadProgress
-	(*TargetStatus)(nil),              // 13: silo.plugin.v1.TargetStatus
-	(*CheckStatusResponse)(nil),       // 14: silo.plugin.v1.CheckStatusResponse
-	(*ConfigOption)(nil),              // 15: silo.plugin.v1.ConfigOption
-	(*ConfigOptionList)(nil),          // 16: silo.plugin.v1.ConfigOptionList
-	(*ListConfigOptionsRequest)(nil),  // 17: silo.plugin.v1.ListConfigOptionsRequest
-	(*ListConfigOptionsResponse)(nil), // 18: silo.plugin.v1.ListConfigOptionsResponse
-	(*TestConnectionRequest)(nil),     // 19: silo.plugin.v1.TestConnectionRequest
-	(*TestConnectionResponse)(nil),    // 20: silo.plugin.v1.TestConnectionResponse
-	(*ValidateRequest)(nil),           // 21: silo.plugin.v1.ValidateRequest
-	(*ValidateResponse)(nil),          // 22: silo.plugin.v1.ValidateResponse
-	nil,                               // 23: silo.plugin.v1.RequestDescriptor.ExternalIdsEntry
-	nil,                               // 24: silo.plugin.v1.ListConfigOptionsResponse.OptionsByFieldEntry
-	nil,                               // 25: silo.plugin.v1.ValidateResponse.FieldErrorsEntry
-	(*structpb.Struct)(nil),           // 26: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),     // 27: google.protobuf.Timestamp
+	(*RequestDescriptor)(nil),            // 0: silo.plugin.v1.RequestDescriptor
+	(*RequestedSeason)(nil),              // 1: silo.plugin.v1.RequestedSeason
+	(*RequestRouterDescriptor)(nil),      // 2: silo.plugin.v1.RequestRouterDescriptor
+	(*RequestRouterWording)(nil),         // 3: silo.plugin.v1.RequestRouterWording
+	(*RequestStatusWording)(nil),         // 4: silo.plugin.v1.RequestStatusWording
+	(*RouterConnection)(nil),             // 5: silo.plugin.v1.RouterConnection
+	(*RequestedQuality)(nil),             // 6: silo.plugin.v1.RequestedQuality
+	(*FulfillRequest)(nil),               // 7: silo.plugin.v1.FulfillRequest
+	(*FulfillmentTarget)(nil),            // 8: silo.plugin.v1.FulfillmentTarget
+	(*FulfillResponse)(nil),              // 9: silo.plugin.v1.FulfillResponse
+	(*TargetRef)(nil),                    // 10: silo.plugin.v1.TargetRef
+	(*CheckStatusRequest)(nil),           // 11: silo.plugin.v1.CheckStatusRequest
+	(*DownloadProgress)(nil),             // 12: silo.plugin.v1.DownloadProgress
+	(*TargetStatus)(nil),                 // 13: silo.plugin.v1.TargetStatus
+	(*CheckStatusResponse)(nil),          // 14: silo.plugin.v1.CheckStatusResponse
+	(*ConfigOption)(nil),                 // 15: silo.plugin.v1.ConfigOption
+	(*ConfigOptionList)(nil),             // 16: silo.plugin.v1.ConfigOptionList
+	(*ListConfigOptionsRequest)(nil),     // 17: silo.plugin.v1.ListConfigOptionsRequest
+	(*ListConfigOptionsResponse)(nil),    // 18: silo.plugin.v1.ListConfigOptionsResponse
+	(*TestConnectionRequest)(nil),        // 19: silo.plugin.v1.TestConnectionRequest
+	(*TestConnectionResponse)(nil),       // 20: silo.plugin.v1.TestConnectionResponse
+	(*ValidateRequest)(nil),              // 21: silo.plugin.v1.ValidateRequest
+	(*ValidateResponse)(nil),             // 22: silo.plugin.v1.ValidateResponse
+	(*RequestFulfillmentDescriptor)(nil), // 23: silo.plugin.v1.RequestFulfillmentDescriptor
+	nil,                                  // 24: silo.plugin.v1.RequestDescriptor.ExternalIdsEntry
+	nil,                                  // 25: silo.plugin.v1.ListConfigOptionsResponse.OptionsByFieldEntry
+	nil,                                  // 26: silo.plugin.v1.ValidateResponse.FieldErrorsEntry
+	(*structpb.Struct)(nil),              // 27: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),        // 28: google.protobuf.Timestamp
 }
 var file_silo_plugin_v1_request_router_proto_depIdxs = []int32{
-	23, // 0: silo.plugin.v1.RequestDescriptor.external_ids:type_name -> silo.plugin.v1.RequestDescriptor.ExternalIdsEntry
+	24, // 0: silo.plugin.v1.RequestDescriptor.external_ids:type_name -> silo.plugin.v1.RequestDescriptor.ExternalIdsEntry
 	1,  // 1: silo.plugin.v1.RequestDescriptor.season_details:type_name -> silo.plugin.v1.RequestedSeason
 	3,  // 2: silo.plugin.v1.RequestRouterDescriptor.wording:type_name -> silo.plugin.v1.RequestRouterWording
-	4,  // 3: silo.plugin.v1.RequestRouterWording.queued:type_name -> silo.plugin.v1.RequestStatusWording
-	4,  // 4: silo.plugin.v1.RequestRouterWording.downloading:type_name -> silo.plugin.v1.RequestStatusWording
-	26, // 5: silo.plugin.v1.RouterConnection.config:type_name -> google.protobuf.Struct
-	0,  // 6: silo.plugin.v1.FulfillRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	6,  // 7: silo.plugin.v1.FulfillRequest.qualities:type_name -> silo.plugin.v1.RequestedQuality
-	5,  // 8: silo.plugin.v1.FulfillRequest.connections:type_name -> silo.plugin.v1.RouterConnection
-	4,  // 9: silo.plugin.v1.FulfillmentTarget.wording:type_name -> silo.plugin.v1.RequestStatusWording
-	8,  // 10: silo.plugin.v1.FulfillResponse.targets:type_name -> silo.plugin.v1.FulfillmentTarget
-	0,  // 11: silo.plugin.v1.CheckStatusRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
-	10, // 12: silo.plugin.v1.CheckStatusRequest.targets:type_name -> silo.plugin.v1.TargetRef
-	5,  // 13: silo.plugin.v1.CheckStatusRequest.connections:type_name -> silo.plugin.v1.RouterConnection
-	27, // 14: silo.plugin.v1.DownloadProgress.estimated_completion:type_name -> google.protobuf.Timestamp
-	12, // 15: silo.plugin.v1.TargetStatus.progress:type_name -> silo.plugin.v1.DownloadProgress
-	4,  // 16: silo.plugin.v1.TargetStatus.wording:type_name -> silo.plugin.v1.RequestStatusWording
-	13, // 17: silo.plugin.v1.CheckStatusResponse.statuses:type_name -> silo.plugin.v1.TargetStatus
-	15, // 18: silo.plugin.v1.ConfigOptionList.options:type_name -> silo.plugin.v1.ConfigOption
-	5,  // 19: silo.plugin.v1.ListConfigOptionsRequest.connection:type_name -> silo.plugin.v1.RouterConnection
-	24, // 20: silo.plugin.v1.ListConfigOptionsResponse.options_by_field:type_name -> silo.plugin.v1.ListConfigOptionsResponse.OptionsByFieldEntry
-	5,  // 21: silo.plugin.v1.TestConnectionRequest.connection:type_name -> silo.plugin.v1.RouterConnection
-	5,  // 22: silo.plugin.v1.ValidateRequest.connection:type_name -> silo.plugin.v1.RouterConnection
-	5,  // 23: silo.plugin.v1.ValidateRequest.siblings:type_name -> silo.plugin.v1.RouterConnection
-	25, // 24: silo.plugin.v1.ValidateResponse.field_errors:type_name -> silo.plugin.v1.ValidateResponse.FieldErrorsEntry
-	16, // 25: silo.plugin.v1.ListConfigOptionsResponse.OptionsByFieldEntry.value:type_name -> silo.plugin.v1.ConfigOptionList
-	7,  // 26: silo.plugin.v1.RequestRouter.Fulfill:input_type -> silo.plugin.v1.FulfillRequest
-	11, // 27: silo.plugin.v1.RequestRouter.CheckStatus:input_type -> silo.plugin.v1.CheckStatusRequest
-	17, // 28: silo.plugin.v1.RequestRouter.ListConfigOptions:input_type -> silo.plugin.v1.ListConfigOptionsRequest
-	19, // 29: silo.plugin.v1.RequestRouter.TestConnection:input_type -> silo.plugin.v1.TestConnectionRequest
-	21, // 30: silo.plugin.v1.RequestRouter.Validate:input_type -> silo.plugin.v1.ValidateRequest
-	9,  // 31: silo.plugin.v1.RequestRouter.Fulfill:output_type -> silo.plugin.v1.FulfillResponse
-	14, // 32: silo.plugin.v1.RequestRouter.CheckStatus:output_type -> silo.plugin.v1.CheckStatusResponse
-	18, // 33: silo.plugin.v1.RequestRouter.ListConfigOptions:output_type -> silo.plugin.v1.ListConfigOptionsResponse
-	20, // 34: silo.plugin.v1.RequestRouter.TestConnection:output_type -> silo.plugin.v1.TestConnectionResponse
-	22, // 35: silo.plugin.v1.RequestRouter.Validate:output_type -> silo.plugin.v1.ValidateResponse
-	31, // [31:36] is the sub-list for method output_type
-	26, // [26:31] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	23, // 3: silo.plugin.v1.RequestRouterDescriptor.fulfillment:type_name -> silo.plugin.v1.RequestFulfillmentDescriptor
+	4,  // 4: silo.plugin.v1.RequestRouterWording.queued:type_name -> silo.plugin.v1.RequestStatusWording
+	4,  // 5: silo.plugin.v1.RequestRouterWording.downloading:type_name -> silo.plugin.v1.RequestStatusWording
+	27, // 6: silo.plugin.v1.RouterConnection.config:type_name -> google.protobuf.Struct
+	0,  // 7: silo.plugin.v1.FulfillRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	6,  // 8: silo.plugin.v1.FulfillRequest.qualities:type_name -> silo.plugin.v1.RequestedQuality
+	5,  // 9: silo.plugin.v1.FulfillRequest.connections:type_name -> silo.plugin.v1.RouterConnection
+	4,  // 10: silo.plugin.v1.FulfillmentTarget.wording:type_name -> silo.plugin.v1.RequestStatusWording
+	8,  // 11: silo.plugin.v1.FulfillResponse.targets:type_name -> silo.plugin.v1.FulfillmentTarget
+	0,  // 12: silo.plugin.v1.CheckStatusRequest.request:type_name -> silo.plugin.v1.RequestDescriptor
+	10, // 13: silo.plugin.v1.CheckStatusRequest.targets:type_name -> silo.plugin.v1.TargetRef
+	5,  // 14: silo.plugin.v1.CheckStatusRequest.connections:type_name -> silo.plugin.v1.RouterConnection
+	28, // 15: silo.plugin.v1.DownloadProgress.estimated_completion:type_name -> google.protobuf.Timestamp
+	12, // 16: silo.plugin.v1.TargetStatus.progress:type_name -> silo.plugin.v1.DownloadProgress
+	4,  // 17: silo.plugin.v1.TargetStatus.wording:type_name -> silo.plugin.v1.RequestStatusWording
+	13, // 18: silo.plugin.v1.CheckStatusResponse.statuses:type_name -> silo.plugin.v1.TargetStatus
+	15, // 19: silo.plugin.v1.ConfigOptionList.options:type_name -> silo.plugin.v1.ConfigOption
+	5,  // 20: silo.plugin.v1.ListConfigOptionsRequest.connection:type_name -> silo.plugin.v1.RouterConnection
+	25, // 21: silo.plugin.v1.ListConfigOptionsResponse.options_by_field:type_name -> silo.plugin.v1.ListConfigOptionsResponse.OptionsByFieldEntry
+	5,  // 22: silo.plugin.v1.TestConnectionRequest.connection:type_name -> silo.plugin.v1.RouterConnection
+	5,  // 23: silo.plugin.v1.ValidateRequest.connection:type_name -> silo.plugin.v1.RouterConnection
+	5,  // 24: silo.plugin.v1.ValidateRequest.siblings:type_name -> silo.plugin.v1.RouterConnection
+	26, // 25: silo.plugin.v1.ValidateResponse.field_errors:type_name -> silo.plugin.v1.ValidateResponse.FieldErrorsEntry
+	16, // 26: silo.plugin.v1.ListConfigOptionsResponse.OptionsByFieldEntry.value:type_name -> silo.plugin.v1.ConfigOptionList
+	7,  // 27: silo.plugin.v1.RequestRouter.Fulfill:input_type -> silo.plugin.v1.FulfillRequest
+	11, // 28: silo.plugin.v1.RequestRouter.CheckStatus:input_type -> silo.plugin.v1.CheckStatusRequest
+	17, // 29: silo.plugin.v1.RequestRouter.ListConfigOptions:input_type -> silo.plugin.v1.ListConfigOptionsRequest
+	19, // 30: silo.plugin.v1.RequestRouter.TestConnection:input_type -> silo.plugin.v1.TestConnectionRequest
+	21, // 31: silo.plugin.v1.RequestRouter.Validate:input_type -> silo.plugin.v1.ValidateRequest
+	9,  // 32: silo.plugin.v1.RequestRouter.Fulfill:output_type -> silo.plugin.v1.FulfillResponse
+	14, // 33: silo.plugin.v1.RequestRouter.CheckStatus:output_type -> silo.plugin.v1.CheckStatusResponse
+	18, // 34: silo.plugin.v1.RequestRouter.ListConfigOptions:output_type -> silo.plugin.v1.ListConfigOptionsResponse
+	20, // 35: silo.plugin.v1.RequestRouter.TestConnection:output_type -> silo.plugin.v1.TestConnectionResponse
+	22, // 36: silo.plugin.v1.RequestRouter.Validate:output_type -> silo.plugin.v1.ValidateResponse
+	32, // [32:37] is the sub-list for method output_type
+	27, // [27:32] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_request_router_proto_init() }
@@ -1841,7 +1898,7 @@ func file_silo_plugin_v1_request_router_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_silo_plugin_v1_request_router_proto_rawDesc), len(file_silo_plugin_v1_request_router_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
