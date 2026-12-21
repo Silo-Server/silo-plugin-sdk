@@ -220,8 +220,11 @@ someone can ask again. Do not request it again on your own.
 
 A plugin can stop at any point. Before an outside write:
 
-1. Commit your intent in the record, with what you need to find the order
-   again in `data` and a `due_at` shortly ahead.
+1. Commit your intent in the record: phase `WORKING`, what you need to find the
+   order again in `data`, and a `due_at` later than the outside call can take.
+   The host refuses `WORKING` while approval is pending, so nothing goes out
+   for a request that has to be approved again. Send only after this commit
+   succeeded.
 2. Call the outside service.
 3. Commit the outcome.
 
