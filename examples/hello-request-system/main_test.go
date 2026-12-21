@@ -19,6 +19,7 @@ type silo struct {
 	t       *testing.T
 	records []*v1.RequestRecord
 	facts   *v1.LibraryTitleFacts
+	hidden  bool // the movie is in a library the person cannot open
 	acting  v1.RequestActionKind
 }
 
@@ -43,6 +44,13 @@ func (s *silo) LibraryFacts(context.Context, []*v1.RequestTitle) ([]*v1.LibraryT
 	return []*v1.LibraryTitleFacts{s.facts}, nil
 }
 
+func (s *silo) LibraryFactsFor(_ context.Context, account, profile string, _ []*v1.RequestTitle) ([]*v1.LibraryTitleFacts, error) {
+	if account != "7" || profile != "kid" {
+		s.t.Fatalf("asked for %s/%s", account, profile)
+	}
+	return []*v1.LibraryTitleFacts{{Present: s.facts.GetPresent() && !s.hidden}}, nil
+}
+
 func (s *silo) Commit(_ context.Context, writes []*v1.RequestRecordWrite, token string) ([]*v1.RequestRecord, *v1.RequestCommitProblem, error) {
 	if err := requestsystem.ValidateRecordWrite(writes[0]); err != nil {
 		s.t.Fatal(err)
@@ -54,6 +62,7 @@ func (s *silo) Commit(_ context.Context, writes []*v1.RequestRecordWrite, token 
 			}
 		}
 		record.Id, record.Revision, record.Approval = strconv.Itoa(len(s.records)+1), 1, v1.RequestApproval_REQUEST_APPROVAL_NOT_NEEDED
+		record.AccountId, record.ProfileId = "7", "kid"
 		if len(record.GetPermissions()) > 0 {
 			record.Approval = v1.RequestApproval_REQUEST_APPROVAL_PENDING
 		}
@@ -132,17 +141,35 @@ func TestShoppingList(t *testing.T) {
 	if got := ask(original).GetRefused().GetCode(); got != requestsystem.RefusedRequested {
 		t.Fatalf("a second request for the movie was refused as %q", got)
 	}
-	act(&v1.RequestActionRequest{Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE, RecordId: "1"})
+	decide := func(kind v1.RequestActionKind, n int) *v1.RequestActionResponse {
+		t.Helper()
+		return act(&v1.RequestActionRequest{Kind: kind, RecordId: strconv.Itoa(n), RecordRevision: s.records[n-1].GetRevision()})
+	}
+	const approve, decline = v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE, v1.RequestActionKind_REQUEST_ACTION_KIND_DECLINE
+	if act(&v1.RequestActionRequest{Kind: approve, RecordId: "1", RecordRevision: 1}).GetStale() == nil {
+		t.Fatal("an older version of the request was approved")
+	}
+	decide(approve, 1)
 	want("approved", 1, "On the shopping list", due("1"))
+	if decide(decline, 1).GetStale() == nil {
+		t.Fatal("an approved request was declined")
+	}
+	s.hidden = true
+	want("bought for a library they cannot open", 1, "On the shopping list", library(true, false))
+	s.hidden = false
 	want("bought", 1, "Available", library(true, false))
 	want("being replaced", 1, "Available", library(false, true))
 	want("deleted", 1, "Removed", library(false, false))
 
 	ask(original)
-	act(&v1.RequestActionRequest{Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL, RecordId: "2"})
+	decide(v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL, 2)
 	want("cancelled", 2, "Cancelled", library(true, false))
 	want("not asked for again", 1, "Removed", nil)
-	if act(&v1.RequestActionRequest{Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE, RecordId: "2"}).GetStale() == nil {
+	if decide(approve, 2).GetStale() == nil {
 		t.Fatal("a cancelled request was approved")
+	}
+	movie.ExternalIds = map[string]string{"imdb": "tt1254207"}
+	if ask(original).GetRefused() == nil {
+		t.Fatal("a movie without the ID its key is made of was taken")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"slices"
 
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -34,6 +35,7 @@ type host interface {
 	FindRecordsByTitle(ctx context.Context, title *v1.RequestTitle, openOnly bool) ([]*v1.RequestRecord, error)
 	Commit(ctx context.Context, writes []*v1.RequestRecordWrite, actToken string) ([]*v1.RequestRecord, *v1.RequestCommitProblem, error)
 	LibraryFacts(ctx context.Context, titles []*v1.RequestTitle) ([]*v1.LibraryTitleFacts, error)
+	LibraryFactsFor(ctx context.Context, accountID, profileID string, titles []*v1.RequestTitle) ([]*v1.LibraryTitleFacts, error)
 }
 
 type list struct {
@@ -64,7 +66,8 @@ func (l *list) Act(ctx context.Context, req *v1.RequestActionRequest) (*v1.Reque
 	if err != nil {
 		return nil, err
 	}
-	if len(records) == 0 || !requestsystem.OpenPhase(records[0].GetPhase()) {
+	// The person decided on what was on their screen.
+	if len(records) == 0 || records[0].GetRevision() != req.GetRecordRevision() || !offers(records[0], req.GetKind()) {
 		return stale(req.GetRecordId()), nil
 	}
 	record := records[0]
@@ -76,13 +79,15 @@ func (l *list) Act(ctx context.Context, req *v1.RequestActionRequest) (*v1.Reque
 		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_ENDED, "Declined"
 	case v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL:
 		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_ENDED, "Cancelled"
-	default:
-		return stale(record.GetId()), nil
 	}
 	return l.save(ctx, req, &v1.RequestRecordWrite{Write: &v1.RequestRecordWrite_Update{Update: draw(record)}})
 }
 
 func (l *list) create(ctx context.Context, req *v1.RequestActionRequest) (*v1.RequestActionResponse, error) {
+	tmdb := req.GetTitle().GetExternalIds()["tmdb"]
+	if tmdb == "" { // every such movie would share one key
+		return refused("unknown_title", "This movie can't be requested."), nil
+	}
 	version := req.GetValues().GetFields()[versionField].GetStringValue()
 	if req.GetPreview() || version == "" && req.GetInteractive() {
 		return form(req.GetTitle()), nil
@@ -90,7 +95,7 @@ func (l *list) create(ctx context.Context, req *v1.RequestActionRequest) (*v1.Re
 	record := &v1.RequestRecord{
 		Title: req.GetTitle(), Phase: v1.RequestPhase_REQUEST_PHASE_WAITING, Label: "Requested",
 		// Only one open request can hold this key.
-		UniqueKeys: []string{"movie:" + req.GetTitle().GetExternalIds()["tmdb"]},
+		UniqueKeys: []string{"movie:tmdb:" + tmdb},
 		// Look at it again at once: only then does it say whether it needs
 		// approval.
 		DueAt: timestamppb.Now(),
@@ -146,6 +151,11 @@ func stale(id string) *v1.RequestActionResponse {
 
 func refused(code, message string) *v1.RequestActionResponse {
 	return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Refused{Refused: &v1.RequestRefused{Code: code, Message: message}}}
+}
+
+// offers reports whether a record has an action of this kind.
+func offers(record *v1.RequestRecord, kind v1.RequestActionKind) bool {
+	return slices.ContainsFunc(draw(record).GetActions(), func(action *v1.RequestAction) bool { return action.GetKind() == kind })
 }
 
 // draw offers what can be done with a record. The host shows approve and
@@ -207,25 +217,29 @@ func (l *list) handle(ctx context.Context, event *v1.RequestEvent) error {
 
 // update draws a record as the library and its approval have it now.
 func (l *list) update(ctx context.Context, record *v1.RequestRecord) error {
-	facts, err := l.host().LibraryFacts(ctx, []*v1.RequestTitle{record.GetTitle()})
-	if err != nil {
-		return err
-	}
-	there, settling := facts[0].GetPresent(), facts[0].GetSettling()
+	title := []*v1.RequestTitle{record.GetTitle()}
 	switch {
 	case record.GetPhase() == v1.RequestPhase_REQUEST_PHASE_DONE:
-		if there || settling { // a better copy may be on its way
-			return nil
+		facts, err := l.host().LibraryFacts(ctx, title)
+		if err != nil || facts[0].GetPresent() || facts[0].GetSettling() { // a better copy may be on its way
+			return err
 		}
 		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_REMOVED, "Removed"
 	case !requestsystem.OpenPhase(record.GetPhase()):
 		return nil
 	case record.GetApproval() == v1.RequestApproval_REQUEST_APPROVAL_PENDING:
 		record.Label = "Waiting for approval"
-	case there:
-		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_DONE, "Available"
 	default:
+		// Only what this person can open is available to them. "Available"
+		// for anything else would tell them of a library they may not see.
+		facts, err := l.host().LibraryFactsFor(ctx, record.GetAccountId(), record.GetProfileId(), title)
+		if err != nil {
+			return err
+		}
 		record.Label = "On the shopping list"
+		if facts[0].GetPresent() {
+			record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_DONE, "Available"
+		}
 	}
 	record.DueAt = nil
 	// No token: nobody is acting.
