@@ -117,3 +117,13 @@ func TestRequestSystemLimits(t *testing.T) {
 		}
 	}
 }
+
+// Leaving the person out would answer with files they may not see.
+func TestLibraryFactsForNeedsThePerson(t *testing.T) {
+	c := (&runtimehost.Client{}).RequestSystem()
+	for _, person := range [][2]string{{"", ""}, {"1", ""}, {"", "p"}} {
+		if _, err := c.LibraryFactsFor(context.Background(), person[0], person[1], nil); err == nil {
+			t.Errorf("LibraryFactsFor(%q, %q) asked for the whole library", person[0], person[1])
+		}
+	}
+}

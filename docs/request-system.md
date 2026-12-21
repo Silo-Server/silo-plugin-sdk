@@ -69,7 +69,8 @@ The host serves `RequestSystemHost` to the same installation. Reach it with
 | `GetRecords` | Up to 100 records by ID, with their private data. |
 | `FindRecordsByTitle`, `FindRecordsByUniqueKey` | The two lookups. There is no general query. |
 | `Commit` | Up to 50 creates, updates and deletes. All apply or none. |
-| `LibraryFacts` | What the library holds for up to 50 titles: seasons, episodes, heights, audio languages and air dates. |
+| `LibraryFacts` | What the whole library holds for up to 50 titles: seasons, episodes, heights, audio languages and air dates. Use it to decide on work, never to show someone. |
+| `LibraryFactsFor` | The same, limited to what one account and profile may see. |
 | `Notify` | Tell the requester or the approvers about a record. |
 
 On a host without the service every method returns an error matching
@@ -87,8 +88,14 @@ On a host without the service every method returns an error matching
 
 With `preview` set, only return a form and write nothing. With `interactive`
 false, as for a watchlist addition (`origin` is `watchlist`), nobody can answer
-a form: use your default choice or refuse. A repeated `idempotency_key` must get
-the first result, so check for work already committed before doing it again.
+a form: use your default choice or refuse.
+
+`act_token` is what ties your commit to this person and this action. Pass it to
+`Commit` while you answer the call. It stops working when the call ends, so
+never store, log or forward it. `idempotency_key` only marks a repeated action
+and says nothing about who is acting. The host answers a repeated key with the
+first result when that action committed; an action that never committed reaches
+you again.
 
 Keep `Act` short. Commit the decision and leave outside work to `Handle`, so a
 closed app cannot strand an order.
@@ -114,8 +121,8 @@ The host removes options and actions whose permission the person lacks.
 The plugin is the only writer of records. The host sets `id`, `revision`,
 `account_id`, `profile_id`, `approval`, `created_at` and `updated_at`.
 
-Only a create during `Act` can add a record: pass that call's idempotency key
-to `Commit`, and the record belongs to the person acting. `title` and `seasons`
+Only a commit that carries an `act_token` can add a record, and the record
+belongs to the person acting. `title` and `seasons`
 are fixed after that. An update names the record by ID and revision and
 replaces all the plugin's fields, so change a record you have just read and
 send it back whole.
@@ -164,17 +171,30 @@ limit over a number of days, separately for movies and series. `viewer.grants`
 lists what they hold for this call, so you can shape the form. The host checks
 again in `Commit`.
 
+A declined or failed request gives its slot of a limit back. A request the
+person withdraws does not, or requesting and withdrawing could repeat without
+limit.
+
 Name every permission a record uses in `permissions`, and the permission of
-each option and action. An action of kind `OTHER` must name one.
+each option and action. The host always applies `request` as well. It cannot
+see what you order from another service, so a record that can fetch 4K has to
+name `request.4k`; leaving it out breaks the administrator's rules. An action of kind `OTHER` must name one.
+
+## Personal data
+
+`viewer.email` is empty unless you set `uses_requester_email` in the capability's
+`request_system` descriptor, an administrator allows it, and the address is
+known. Declare it only to match people to accounts on another service, and keep
+working without it.
 
 ## Approval
 
 The host owns `approval`. If any permission on a record needs approval, it
 starts as pending, and you cannot move the record to working or done. Offer
 actions of kind `APPROVE` and `DECLINE`; the host shows them only to people who
-may approve. Approval is granted in the same commit that answers an `APPROVE`
-action, so pass that call's idempotency key. The host checks access again when
-a waiting record starts working.
+may approve. Approval is granted in the commit that answers an `APPROVE`
+action, through its `act_token`. Nothing you send from `Handle` can approve. The
+host checks access again when a waiting record starts working.
 
 ## Events
 

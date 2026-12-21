@@ -49,6 +49,10 @@ service RequestSystemHost {
 message RequestSystemDescriptor {
   // Contract revision the plugin implements. The current revision is 1.
   uint32 revision = 1;
+  // The plugin matches people to accounts on another service by email. The
+  // host fills RequestViewer.email only when this is set and an administrator
+  // has allowed it.
+  bool uses_requester_email = 2;
 }
 
 // RequestPermission is a permission the plugin adds. The host stores who has
@@ -90,7 +94,9 @@ message RequestViewer {
   string account_id = 1;
   string profile_id = 2;
   string display_name = 3;
-  string email = 4; // empty when unknown
+  // Personal data. Empty unless the plugin declares uses_requester_email, an
+  // administrator allowed it and the address is known.
+  string email = 4;
   bool admin = 5;
   // Manages the household's profiles. This grants no server rights.
   bool primary_profile = 6;
@@ -157,7 +163,8 @@ message RequestActionRequest {
   // Revision the person was looking at. Answer STALE when it no longer fits.
   int64 record_revision = 8;
   google.protobuf.Struct values = 9;
-  // The same key always gets the first result.
+  // Identifies a repeated action, which gets the first result. It says nothing
+  // about who is acting.
   string idempotency_key = 10;
   // False when nobody can answer a form, such as a watchlist addition. Use
   // the default choice or refuse.
@@ -165,6 +172,10 @@ message RequestActionRequest {
   string origin = 12; // "direct" or "watchlist"
   // Only describe what the action needs. Return a form and write nothing.
   bool preview = 13;
+  // Random, made by the host for this call and bound to the installation,
+  // viewer, action and record. Pass it to CommitRequestRecords. It stops
+  // working when the call ends. Never store, log or forward it.
+  string act_token = 14;
 }
 
 message RequestActionResponse {
@@ -253,7 +264,8 @@ message RequestPart {
 }
 
 message RequestRecord {
-  // Set by the host. A write leaves them empty.
+  // Set by the host. A create leaves them empty. An update sends id and the
+  // revision it read.
   string id = 1;
   int64 revision = 2;
   string account_id = 3;
@@ -265,8 +277,10 @@ message RequestRecord {
   // Set when the record is created and fixed afterwards.
   RequestTitle title = 8;
   repeated int32 seasons = 9;
-  // Every permission this record uses. The host refuses one the requester
-  // lacks and waits for approval when any of them needs it.
+  // Every permission this record uses beside "request", which the host always
+  // applies. The host refuses one the requester lacks and waits for approval
+  // when any of them needs it. It cannot see what the plugin orders, so name
+  // each version the order can produce.
   repeated string permissions = 10;
 
   RequestPhase phase = 11;
@@ -306,7 +320,8 @@ message FindRequestRecordsResponse {
 
 message RequestRecordWrite {
   oneof write {
-    // Creates a record for the viewer of the Act call named by act_token.
+    // Creates a record for the viewer of the Act call act_token belongs to.
+    // The host sets the owner. A commit without a token cannot create.
     RequestRecord create = 1;
     // Replaces the plugin's fields when revision still matches.
     RequestRecord update = 2;
@@ -321,9 +336,10 @@ message RequestRecordRef {
 
 message CommitRequestRecordsRequest {
   repeated RequestRecordWrite writes = 1; // at most 50
-  // Copied from the call being answered. The host uses it to know who is
-  // acting and whether this is an approval. Handle events have none.
-  string idempotency_key = 2;
+  // From the Act call being answered. The host takes the person, the action
+  // and any approval from it alone. Leave it empty while handling events: such
+  // a commit can update or delete records, but cannot create one or approve.
+  string act_token = 2;
 }
 
 message CommitRequestRecordsResponse {
@@ -351,6 +367,11 @@ enum RequestCommitProblemCode {
 
 message GetLibraryFactsRequest {
   repeated RequestTitle titles = 1; // at most 50
+  // Limits the answer to files this person may see. Set both before showing
+  // anything from the answer to them. Without them the answer covers the
+  // whole server and is for deciding on work, never for display.
+  string account_id = 2;
+  string profile_id = 3;
 }
 
 message GetLibraryFactsResponse {

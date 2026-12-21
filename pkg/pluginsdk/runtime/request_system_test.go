@@ -21,7 +21,7 @@ type requestSystem struct {
 func (requestSystem) Act(ctx context.Context, req *pluginv1.RequestActionRequest) (*pluginv1.RequestActionResponse, error) {
 	records, _, err := Host().RequestSystem().Commit(ctx, []*pluginv1.RequestRecordWrite{{
 		Write: &pluginv1.RequestRecordWrite_Create{Create: &pluginv1.RequestRecord{Title: req.GetTitle()}},
-	}}, req.GetIdempotencyKey())
+	}}, req.GetActToken())
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ type requestRecords struct {
 
 func (requestRecords) CommitRequestRecords(_ context.Context, req *pluginv1.CommitRequestRecordsRequest) (*pluginv1.CommitRequestRecordsResponse, error) {
 	return &pluginv1.CommitRequestRecordsResponse{Records: []*pluginv1.RequestRecord{{
-		Id: req.GetIdempotencyKey() + "/" + req.GetWrites()[0].GetCreate().GetTitle().GetName(),
+		Id: req.GetActToken() + "/" + req.GetWrites()[0].GetCreate().GetTitle().GetName(),
 	}}}, nil
 }
 
@@ -81,13 +81,13 @@ func TestRequestSystemRoundTrip(t *testing.T) {
 		t.Fatalf("BindHostBroker = %v", err)
 	}
 	resp, err := client.RequestSystem().Act(ctx, &pluginv1.RequestActionRequest{
-		Title: &pluginv1.RequestTitle{Name: "Film"}, IdempotencyKey: "key",
+		Title: &pluginv1.RequestTitle{Name: "Film"}, IdempotencyKey: "key", ActToken: "token",
 	})
 	if err != nil {
 		t.Fatalf("Act = %v", err)
 	}
-	if ids := resp.GetDone().GetRecordIds(); len(ids) != 1 || ids[0] != "key/Film" {
-		t.Fatalf("record ids = %v, want [key/Film]", ids)
+	if ids := resp.GetDone().GetRecordIds(); len(ids) != 1 || ids[0] != "token/Film" {
+		t.Fatalf("record ids = %v, want [token/Film]", ids)
 	}
 }
 

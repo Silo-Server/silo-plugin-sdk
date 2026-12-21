@@ -320,9 +320,13 @@ func (RequestCommitProblemCode) EnumDescriptor() ([]byte, []int) {
 type RequestSystemDescriptor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Contract revision the plugin implements. The current revision is 1.
-	Revision      uint32 `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Revision uint32 `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	// The plugin matches people to accounts on another service by email. The
+	// host fills RequestViewer.email only when this is set and an administrator
+	// has allowed it.
+	UsesRequesterEmail bool `protobuf:"varint,2,opt,name=uses_requester_email,json=usesRequesterEmail,proto3" json:"uses_requester_email,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *RequestSystemDescriptor) Reset() {
@@ -360,6 +364,13 @@ func (x *RequestSystemDescriptor) GetRevision() uint32 {
 		return x.Revision
 	}
 	return 0
+}
+
+func (x *RequestSystemDescriptor) GetUsesRequesterEmail() bool {
+	if x != nil {
+		return x.UsesRequesterEmail
+	}
+	return false
 }
 
 // RequestPermission is a permission the plugin adds. The host stores who has
@@ -517,8 +528,10 @@ type RequestViewer struct {
 	AccountId   string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	ProfileId   string                 `protobuf:"bytes,2,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
 	DisplayName string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	Email       string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"` // empty when unknown
-	Admin       bool                   `protobuf:"varint,5,opt,name=admin,proto3" json:"admin,omitempty"`
+	// Personal data. Empty unless the plugin declares uses_requester_email, an
+	// administrator allowed it and the address is known.
+	Email string `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
+	Admin bool   `protobuf:"varint,5,opt,name=admin,proto3" json:"admin,omitempty"`
 	// Manages the household's profiles. This grants no server rights.
 	PrimaryProfile bool            `protobuf:"varint,6,opt,name=primary_profile,json=primaryProfile,proto3" json:"primary_profile,omitempty"`
 	GroupIds       []string        `protobuf:"bytes,7,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
@@ -918,14 +931,19 @@ type RequestActionRequest struct {
 	// Revision the person was looking at. Answer STALE when it no longer fits.
 	RecordRevision int64            `protobuf:"varint,8,opt,name=record_revision,json=recordRevision,proto3" json:"record_revision,omitempty"`
 	Values         *structpb.Struct `protobuf:"bytes,9,opt,name=values,proto3" json:"values,omitempty"`
-	// The same key always gets the first result.
+	// Identifies a repeated action, which gets the first result. It says nothing
+	// about who is acting.
 	IdempotencyKey string `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// False when nobody can answer a form, such as a watchlist addition. Use
 	// the default choice or refuse.
 	Interactive bool   `protobuf:"varint,11,opt,name=interactive,proto3" json:"interactive,omitempty"`
 	Origin      string `protobuf:"bytes,12,opt,name=origin,proto3" json:"origin,omitempty"` // "direct" or "watchlist"
 	// Only describe what the action needs. Return a form and write nothing.
-	Preview       bool `protobuf:"varint,13,opt,name=preview,proto3" json:"preview,omitempty"`
+	Preview bool `protobuf:"varint,13,opt,name=preview,proto3" json:"preview,omitempty"`
+	// Random, made by the host for this call and bound to the installation,
+	// viewer, action and record. Pass it to CommitRequestRecords. It stops
+	// working when the call ends. Never store, log or forward it.
+	ActToken      string `protobuf:"bytes,14,opt,name=act_token,json=actToken,proto3" json:"act_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1049,6 +1067,13 @@ func (x *RequestActionRequest) GetPreview() bool {
 		return x.Preview
 	}
 	return false
+}
+
+func (x *RequestActionRequest) GetActToken() string {
+	if x != nil {
+		return x.ActToken
+	}
+	return ""
 }
 
 type RequestActionResponse struct {
@@ -1684,7 +1709,8 @@ func (x *RequestPart) GetTotal() int64 {
 
 type RequestRecord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Set by the host. A write leaves them empty.
+	// Set by the host. A create leaves them empty. An update sends id and the
+	// revision it read.
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Revision  int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	AccountId string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
@@ -1695,8 +1721,10 @@ type RequestRecord struct {
 	// Set when the record is created and fixed afterwards.
 	Title   *RequestTitle `protobuf:"bytes,8,opt,name=title,proto3" json:"title,omitempty"`
 	Seasons []int32       `protobuf:"varint,9,rep,packed,name=seasons,proto3" json:"seasons,omitempty"`
-	// Every permission this record uses. The host refuses one the requester
-	// lacks and waits for approval when any of them needs it.
+	// Every permission this record uses beside "request", which the host always
+	// applies. The host refuses one the requester lacks and waits for approval
+	// when any of them needs it. It cannot see what the plugin orders, so name
+	// each version the order can produce.
 	Permissions []string         `protobuf:"bytes,10,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	Phase       RequestPhase     `protobuf:"varint,11,opt,name=phase,proto3,enum=silo.plugin.v1.RequestPhase" json:"phase,omitempty"`
 	Label       string           `protobuf:"bytes,12,opt,name=label,proto3" json:"label,omitempty"`
@@ -2181,7 +2209,8 @@ type isRequestRecordWrite_Write interface {
 }
 
 type RequestRecordWrite_Create struct {
-	// Creates a record for the viewer of the Act call named by act_token.
+	// Creates a record for the viewer of the Act call act_token belongs to.
+	// The host sets the owner. A commit without a token cannot create.
 	Create *RequestRecord `protobuf:"bytes,1,opt,name=create,proto3,oneof"`
 }
 
@@ -2255,11 +2284,12 @@ func (x *RequestRecordRef) GetRevision() int64 {
 type CommitRequestRecordsRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Writes []*RequestRecordWrite  `protobuf:"bytes,1,rep,name=writes,proto3" json:"writes,omitempty"` // at most 50
-	// Copied from the call being answered. The host uses it to know who is
-	// acting and whether this is an approval. Handle events have none.
-	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// From the Act call being answered. The host takes the person, the action
+	// and any approval from it alone. Leave it empty while handling events: such
+	// a commit can update or delete records, but cannot create one or approve.
+	ActToken      string `protobuf:"bytes,2,opt,name=act_token,json=actToken,proto3" json:"act_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CommitRequestRecordsRequest) Reset() {
@@ -2299,9 +2329,9 @@ func (x *CommitRequestRecordsRequest) GetWrites() []*RequestRecordWrite {
 	return nil
 }
 
-func (x *CommitRequestRecordsRequest) GetIdempotencyKey() string {
+func (x *CommitRequestRecordsRequest) GetActToken() string {
 	if x != nil {
-		return x.IdempotencyKey
+		return x.ActToken
 	}
 	return ""
 }
@@ -2429,8 +2459,13 @@ func (x *RequestCommitProblem) GetRecordId() string {
 }
 
 type GetLibraryFactsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Titles        []*RequestTitle        `protobuf:"bytes,1,rep,name=titles,proto3" json:"titles,omitempty"` // at most 50
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Titles []*RequestTitle        `protobuf:"bytes,1,rep,name=titles,proto3" json:"titles,omitempty"` // at most 50
+	// Limits the answer to files this person may see. Set both before showing
+	// anything from the answer to them. Without them the answer covers the
+	// whole server and is for deciding on work, never for display.
+	AccountId     string `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	ProfileId     string `protobuf:"bytes,3,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2470,6 +2505,20 @@ func (x *GetLibraryFactsRequest) GetTitles() []*RequestTitle {
 		return x.Titles
 	}
 	return nil
+}
+
+func (x *GetLibraryFactsRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *GetLibraryFactsRequest) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
 }
 
 type GetLibraryFactsResponse struct {
@@ -3196,9 +3245,10 @@ var File_silo_plugin_v1_request_system_proto protoreflect.FileDescriptor
 
 const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\n" +
-	"#silo/plugin/v1/request_system.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"5\n" +
+	"#silo/plugin/v1/request_system.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"g\n" +
 	"\x17RequestSystemDescriptor\x12\x1a\n" +
-	"\brevision\x18\x01 \x01(\rR\brevision\"\xc2\x01\n" +
+	"\brevision\x18\x01 \x01(\rR\brevision\x120\n" +
+	"\x14uses_requester_email\x18\x02 \x01(\bR\x12usesRequesterEmail\"\xc2\x01\n" +
 	"\x11RequestPermission\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -3255,7 +3305,7 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x05style\x18\x05 \x01(\tR\x05style\x12!\n" +
 	"\fconfirm_text\x18\x06 \x01(\tR\vconfirmText\x12\x1f\n" +
 	"\vneeds_input\x18\a \x01(\bR\n" +
-	"needsInput\"\x88\x04\n" +
+	"needsInput\"\xa5\x04\n" +
 	"\x14RequestActionRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x125\n" +
 	"\x06viewer\x18\x02 \x01(\v2\x1d.silo.plugin.v1.RequestViewerR\x06viewer\x12\x1b\n" +
@@ -3270,7 +3320,8 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	" \x01(\tR\x0eidempotencyKey\x12 \n" +
 	"\vinteractive\x18\v \x01(\bR\vinteractive\x12\x16\n" +
 	"\x06origin\x18\f \x01(\tR\x06origin\x12\x18\n" +
-	"\apreview\x18\r \x01(\bR\apreview\"\xb5\x02\n" +
+	"\apreview\x18\r \x01(\bR\apreview\x12\x1b\n" +
+	"\tact_token\x18\x0e \x01(\tR\bactToken\"\xb5\x02\n" +
 	"\x15RequestActionResponse\x121\n" +
 	"\x04form\x18\x01 \x01(\v2\x1b.silo.plugin.v1.RequestFormH\x00R\x04form\x121\n" +
 	"\x04done\x18\x02 \x01(\v2\x1b.silo.plugin.v1.RequestDoneH\x00R\x04done\x12:\n" +
@@ -3363,10 +3414,10 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x05write\">\n" +
 	"\x10RequestRecordRef\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
-	"\brevision\x18\x02 \x01(\x03R\brevision\"\x82\x01\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision\"v\n" +
 	"\x1bCommitRequestRecordsRequest\x12:\n" +
-	"\x06writes\x18\x01 \x03(\v2\".silo.plugin.v1.RequestRecordWriteR\x06writes\x12'\n" +
-	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"\x97\x01\n" +
+	"\x06writes\x18\x01 \x03(\v2\".silo.plugin.v1.RequestRecordWriteR\x06writes\x12\x1b\n" +
+	"\tact_token\x18\x02 \x01(\tR\bactToken\"\x97\x01\n" +
 	"\x1cCommitRequestRecordsResponse\x127\n" +
 	"\arecords\x18\x01 \x03(\v2\x1d.silo.plugin.v1.RequestRecordR\arecords\x12>\n" +
 	"\aproblem\x18\x02 \x01(\v2$.silo.plugin.v1.RequestCommitProblemR\aproblem\"\xb2\x01\n" +
@@ -3377,9 +3428,13 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\n" +
 	"permission\x18\x03 \x01(\tR\n" +
 	"permission\x12\x1b\n" +
-	"\trecord_id\x18\x04 \x01(\tR\brecordId\"N\n" +
+	"\trecord_id\x18\x04 \x01(\tR\brecordId\"\x8c\x01\n" +
 	"\x16GetLibraryFactsRequest\x124\n" +
-	"\x06titles\x18\x01 \x03(\v2\x1c.silo.plugin.v1.RequestTitleR\x06titles\"T\n" +
+	"\x06titles\x18\x01 \x03(\v2\x1c.silo.plugin.v1.RequestTitleR\x06titles\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x03 \x01(\tR\tprofileId\"T\n" +
 	"\x17GetLibraryFactsResponse\x129\n" +
 	"\x06titles\x18\x01 \x03(\v2!.silo.plugin.v1.LibraryTitleFactsR\x06titles\"\xa3\x01\n" +
 	"\x11LibraryTitleFacts\x12\x18\n" +

@@ -77,7 +77,7 @@ func (c *RequestSystemClient) find(ctx context.Context, req *pluginv1.FindReques
 }
 
 // Commit applies every write or none. It takes at most
-// requestsystem.MaxCommitWrites writes. idempotencyKey is the key of the Act
+// requestsystem.MaxCommitWrites writes. actToken is the act_token of the Act
 // call being answered; pass "" from Handle.
 //
 // A host that refuses the batch returns a problem and a nil error, and no
@@ -86,14 +86,14 @@ func (c *RequestSystemClient) find(ctx context.Context, req *pluginv1.FindReques
 func (c *RequestSystemClient) Commit(
 	ctx context.Context,
 	writes []*pluginv1.RequestRecordWrite,
-	idempotencyKey string,
+	actToken string,
 ) ([]*pluginv1.RequestRecord, *pluginv1.RequestCommitProblem, error) {
 	if err := checkCount("record writes", len(writes), requestsystem.MaxCommitWrites); err != nil {
 		return nil, nil, err
 	}
 	resp, err := c.rpc.CommitRequestRecords(ctx, &pluginv1.CommitRequestRecordsRequest{
-		Writes:         writes,
-		IdempotencyKey: idempotencyKey,
+		Writes:   writes,
+		ActToken: actToken,
 	})
 	if err != nil {
 		return nil, nil, requestSystemError(err)
@@ -101,13 +101,28 @@ func (c *RequestSystemClient) Commit(
 	return resp.GetRecords(), resp.GetProblem(), nil
 }
 
-// LibraryFacts reports what the library holds for each title, in the order
-// given. It takes at most requestsystem.MaxFactTitles titles.
+// LibraryFacts reports what the whole library holds for each title, in the
+// order given. It includes libraries the requester may not see: use it to
+// decide on work, never to show someone. It takes at most
+// requestsystem.MaxFactTitles titles.
 func (c *RequestSystemClient) LibraryFacts(ctx context.Context, titles []*pluginv1.RequestTitle) ([]*pluginv1.LibraryTitleFacts, error) {
+	return c.facts(ctx, &pluginv1.GetLibraryFactsRequest{Titles: titles})
+}
+
+// LibraryFactsFor is LibraryFacts limited to the files this person may see.
+func (c *RequestSystemClient) LibraryFactsFor(ctx context.Context, accountID, profileID string, titles []*pluginv1.RequestTitle) ([]*pluginv1.LibraryTitleFacts, error) {
+	if accountID == "" || profileID == "" {
+		return nil, fmt.Errorf("runtimehost: account and profile are required")
+	}
+	return c.facts(ctx, &pluginv1.GetLibraryFactsRequest{Titles: titles, AccountId: accountID, ProfileId: profileID})
+}
+
+func (c *RequestSystemClient) facts(ctx context.Context, req *pluginv1.GetLibraryFactsRequest) ([]*pluginv1.LibraryTitleFacts, error) {
+	titles := req.GetTitles()
 	if err := checkCount("titles", len(titles), requestsystem.MaxFactTitles); err != nil {
 		return nil, err
 	}
-	resp, err := c.rpc.GetLibraryFacts(ctx, &pluginv1.GetLibraryFactsRequest{Titles: titles})
+	resp, err := c.rpc.GetLibraryFacts(ctx, req)
 	if err != nil {
 		return nil, requestSystemError(err)
 	}
