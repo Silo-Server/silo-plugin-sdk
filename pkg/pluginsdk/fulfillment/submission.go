@@ -33,6 +33,9 @@ func validateJob(host *v1.FulfillmentHost, j *v1.FulfillmentJob) error {
 // The caller must also check ownership, authorization and the saved plan.
 // A known external ID belongs in GetStatus, never a fresh submission.
 func ValidateSubmission(req *v1.SubmitRequest) error {
+	if req.GetAcceptsNoWrite() && req.GetHost() == nil {
+		return errors.New("no_write replies require negotiated fulfillment results")
+	}
 	if len(req.GetOperations()) == 0 || len(req.Operations) > MaxJobs || len(req.Connections) > MaxJobs ||
 		!id.MatchString(req.CapabilityId) || !id.MatchString(req.RequestId) || req.PlanRevision < 1 || req.Request == nil {
 		return errors.New("invalid fulfillment submission")

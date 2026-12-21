@@ -3,12 +3,14 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/capability"
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/fulfillment"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 // WithRequestFulfillment registers the companion for all request routers
@@ -120,12 +122,29 @@ func (s *boundFulfillment) Submit(ctx context.Context, req *pluginv1.SubmitReque
 	}
 	// Older clients may omit request metadata. Still reject a negotiated
 	// job if a caller dropped the host declaration between Plan and Submit.
-	if req.Host != nil || usesResults(req.Operations) {
+	acceptsNoWrite := req.GetAcceptsNoWrite()
+	if req.Host != nil || acceptsNoWrite || usesResults(req.Operations) {
 		if err := fulfillment.ValidateSubmission(req); err != nil {
 			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
 	}
-	return s.server.Submit(ctx, req)
+	reply, err := s.server.Submit(ctx, req)
+	if err != nil || acceptsNoWrite {
+		return reply, err
+	}
+	// Earlier hosts reject the entire batch if a refusal lacks owner
+	// proof. Omit only that target so they can record accepted siblings.
+	noWrite := (*pluginv1.FulfillmentResult).GetNoWrite
+	if slices.ContainsFunc(reply.GetResults(), noWrite) {
+		// Validate before filtering. Otherwise a refusal and acceptance
+		// for the same target could look like a single valid acceptance.
+		if err := fulfillment.ValidateSubmitResults(req.Operations, reply); err != nil {
+			return nil, status.Error(codes.DataLoss, "invalid provider reply after submission")
+		}
+		reply = proto.CloneOf(reply)
+		reply.Results = slices.DeleteFunc(reply.Results, noWrite)
+	}
+	return reply, nil
 }
 
 func (s *boundFulfillment) GetStatus(ctx context.Context, req *pluginv1.GetStatusRequest) (*pluginv1.GetStatusResponse, error) {

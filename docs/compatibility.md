@@ -179,10 +179,19 @@ retain its result and recovery bindings and wait for a compatible provider.
 Never downgrade a saved operation to get it through dispatch.
 
 An earlier `results.v1` host using `ValidateResults` on a direct submission
-will reject a `no_write` reply that omits the planned owner binding. It
-must hold the operation as uncertain. Use `ValidateSubmitResults` for
-direct replies before relying on automatic retry after an account lookup
-failure. Keep using `ValidateResults` for status observations.
+rejects the entire batch if a `no_write` refusal lacks the planned owner
+binding. Set `SubmitRequest.accepts_no_write` only on negotiated calls that
+use `ValidateSubmitResults` for direct replies. Keep using `ValidateResults`
+for status observations. A host using the original validator must leave
+the flag off.
+
+When the flag is absent or false, the provider omits only the unresolved
+target. The Go runtime enforces this for plugins registered through
+`WithRequestFulfillment`. This lets an older host save every other order
+in the reply. A provider built before the flag existed may ignore it. If
+the host cannot validate a reply, reconcile unconfirmed targets through
+`GetStatus` on the original service. Losing an acknowledgement never
+authorizes a second submission.
 
 ## Presence-Sensitive Optional Fields
 

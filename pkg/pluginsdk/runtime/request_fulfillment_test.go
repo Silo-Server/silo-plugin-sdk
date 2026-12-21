@@ -1,12 +1,73 @@
 package runtime
 
 import (
+	"context"
 	"testing"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
+	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/fulfillment"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
+
+type mixedReplyProvider struct {
+	pluginv1.UnimplementedRequestFulfillmentServer
+	reply *pluginv1.SubmitResponse
+}
+
+func (p mixedReplyProvider) Submit(_ context.Context, req *pluginv1.SubmitRequest) (*pluginv1.SubmitResponse, error) {
+	if req.RequestId == "conflict" {
+		return &pluginv1.SubmitResponse{Results: []*pluginv1.FulfillmentResult{
+			{TargetId: "b", Outcome: pluginv1.FulfillmentOutcome_FULFILLMENT_OUTCOME_RETRYABLE, NoWrite: true},
+			p.reply.Results[1],
+		}}, nil
+	}
+	return p.reply, nil
+}
+
+func TestSubmitPreservesAcceptedSiblings(t *testing.T) {
+	m := &pluginv1.PluginManifest{Capabilities: []*pluginv1.CapabilityDescriptor{
+		{Type: "request_router.v1", Id: "desk", RequestRouter: &pluginv1.RequestRouterDescriptor{Fulfillment: &pluginv1.RequestFulfillmentDescriptor{Revision: 1, Features: []string{fulfillment.ResultsFeature}}}},
+	}}
+	provider := mixedReplyProvider{reply: &pluginv1.SubmitResponse{Results: []*pluginv1.FulfillmentResult{
+		{TargetId: "a", Outcome: pluginv1.FulfillmentOutcome_FULFILLMENT_OUTCOME_RETRYABLE, NoWrite: true},
+		{TargetId: "b", Outcome: pluginv1.FulfillmentOutcome_FULFILLMENT_OUTCOME_ACCEPTED, ExternalId: "order", OwnerBinding: []byte("owner-b")},
+	}}}
+	servers := CapabilityServers{RequestRouter: pluginv1.UnimplementedRequestRouterServer{}}
+	cfg, err := manifestServeConfig(m, servers, WithRequestFulfillment(provider))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := serveConfigClient(t, cfg).RequestFulfillment()
+	req := &pluginv1.SubmitRequest{
+		CapabilityId: "desk", RequestId: "title", PlanRevision: 1, Host: &pluginv1.FulfillmentHost{},
+		Request: &pluginv1.RequestDescriptor{MediaType: "movie"}, Connections: []*pluginv1.RouterConnection{{Id: "desk"}},
+	}
+	for _, id := range []string{"a", "b"} {
+		job := &pluginv1.FulfillmentJob{Key: id, ActionIds: []string{id}, ConnectionId: "desk", VariantId: id, ResultId: id,
+			Recovery: &pluginv1.FulfillmentRecovery{OwnerBinding: []byte("owner-" + id)}}
+		req.Operations = append(req.Operations, &pluginv1.FulfillmentOperation{TargetId: id, OperationKey: id, Job: job})
+	}
+	// The same provider reply may be reused for a newer client.
+	reply, err := client.Submit(t.Context(), req)
+	if err != nil || len(reply.GetResults()) != 1 || reply.Results[0].ExternalId != "order" || fulfillment.ValidateResults(req.Operations, reply.Results) != nil {
+		t.Fatalf("older client lost its accepted order: %v, %v", reply, err)
+	}
+	req.RequestId = "conflict"
+	if _, err := client.Submit(t.Context(), req); status.Code(err) != codes.DataLoss {
+		t.Fatalf("filtering hid a contradictory reply: %v", err)
+	}
+	req.RequestId = "title"
+	req.AcceptsNoWrite = true
+	reply, err = client.Submit(t.Context(), req)
+	if err != nil || len(reply.GetResults()) != 2 || !reply.Results[0].NoWrite || fulfillment.ValidateSubmitResults(req.Operations, reply) != nil {
+		t.Fatalf("client opted into both results: %v, %v", reply, err)
+	}
+	req.Host, req.Operations = nil, nil
+	if _, err := client.Submit(t.Context(), req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("no_write requires negotiation: %v", err)
+	}
+}
 
 func TestFulfillmentRegistration(t *testing.T) {
 	m := &pluginv1.PluginManifest{Capabilities: []*pluginv1.CapabilityDescriptor{

@@ -500,8 +500,9 @@ type DescribeConnectionResponse struct {
 	Diagnostics        []*FulfillmentDiagnostic `protobuf:"bytes,8,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
 	Revision           string                   `protobuf:"bytes,9,opt,name=revision,proto3" json:"revision,omitempty"`
 	ConnectionTypes    []string                 `protobuf:"bytes,10,rep,name=connection_types,json=connectionTypes,proto3" json:"connection_types,omitempty"`
-	// Role-specific string selects. Default values describe the effective
-	// destination settings. Option values are private to the host and plugin.
+	// Role-specific string selects. A default describes the effective
+	// destination setting and must be an offered value. Omit it until the
+	// options are known. Option values are private to the host and plugin.
 	RequesterFields []*AdminFormField `protobuf:"bytes,11,rep,name=requester_fields,json=requesterFields,proto3" json:"requester_fields,omitempty"`
 	ApproverFields  []*AdminFormField `protobuf:"bytes,12,rep,name=approver_fields,json=approverFields,proto3" json:"approver_fields,omitempty"`
 	// Nonsecret suggestions only. Never overwrite an existing value silently.
@@ -1339,16 +1340,20 @@ func (x *FulfillmentOperation) GetExternalId() string {
 }
 
 type SubmitRequest struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	CapabilityId  string                  `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
-	Request       *RequestDescriptor      `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
-	Connections   []*RouterConnection     `protobuf:"bytes,3,rep,name=connections,proto3" json:"connections,omitempty"`
-	Operations    []*FulfillmentOperation `protobuf:"bytes,4,rep,name=operations,proto3" json:"operations,omitempty"`
-	RequestId     string                  `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	PlanRevision  int64                   `protobuf:"varint,6,opt,name=plan_revision,json=planRevision,proto3" json:"plan_revision,omitempty"`
-	Host          *FulfillmentHost        `protobuf:"bytes,7,opt,name=host,proto3" json:"host,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState  `protogen:"open.v1"`
+	CapabilityId string                  `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
+	Request      *RequestDescriptor      `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
+	Connections  []*RouterConnection     `protobuf:"bytes,3,rep,name=connections,proto3" json:"connections,omitempty"`
+	Operations   []*FulfillmentOperation `protobuf:"bytes,4,rep,name=operations,proto3" json:"operations,omitempty"`
+	RequestId    string                  `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	PlanRevision int64                   `protobuf:"varint,6,opt,name=plan_revision,json=planRevision,proto3" json:"plan_revision,omitempty"`
+	Host         *FulfillmentHost        `protobuf:"bytes,7,opt,name=host,proto3" json:"host,omitempty"`
+	// Set only with a present host when the caller understands explicit
+	// no_write refusals in direct Submit replies. Otherwise the provider
+	// omits those targets and still returns observations for other jobs.
+	AcceptsNoWrite bool `protobuf:"varint,8,opt,name=accepts_no_write,json=acceptsNoWrite,proto3" json:"accepts_no_write,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SubmitRequest) Reset() {
@@ -1430,6 +1435,13 @@ func (x *SubmitRequest) GetHost() *FulfillmentHost {
 	return nil
 }
 
+func (x *SubmitRequest) GetAcceptsNoWrite() bool {
+	if x != nil {
+		return x.AcceptsNoWrite
+	}
+	return false
+}
+
 type FulfillmentResult struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	TargetId         string                 `protobuf:"bytes,1,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
@@ -1443,10 +1455,11 @@ type FulfillmentResult struct {
 	// Return the binding only after verifying the observation belongs to
 	// the original owner. Omit unproven observations.
 	OwnerBinding []byte `protobuf:"bytes,9,opt,name=owner_binding,json=ownerBinding,proto3" json:"owner_binding,omitempty"`
-	// Direct Submit reply only. If owner resolution failed, a provider may
-	// report RETRYABLE or REJECTED without the planned owner binding when it
-	// can rule out every upstream write for this operation key, including
-	// earlier or concurrent attempts. Never set this on a status lookup.
+	// Only for a direct Submit reply when the caller set accepts_no_write.
+	// If owner resolution failed, the provider may report RETRYABLE or
+	// REJECTED without the planned owner binding when it can rule out every
+	// upstream write for this key, including earlier or concurrent attempts.
+	// Never set this on a status lookup.
 	NoWrite       bool `protobuf:"varint,10,opt,name=no_write,json=noWrite,proto3" json:"no_write,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1856,7 +1869,7 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"\roperation_key\x18\x02 \x01(\tR\foperationKey\x120\n" +
 	"\x03job\x18\x03 \x01(\v2\x1e.silo.plugin.v1.FulfillmentJobR\x03job\x12\x1f\n" +
 	"\vexternal_id\x18\x04 \x01(\tR\n" +
-	"externalId\"\xf4\x02\n" +
+	"externalId\"\x9e\x03\n" +
 	"\rSubmitRequest\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12;\n" +
 	"\arequest\x18\x02 \x01(\v2!.silo.plugin.v1.RequestDescriptorR\arequest\x12B\n" +
@@ -1867,7 +1880,8 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x05 \x01(\tR\trequestId\x12#\n" +
 	"\rplan_revision\x18\x06 \x01(\x03R\fplanRevision\x123\n" +
-	"\x04host\x18\a \x01(\v2\x1f.silo.plugin.v1.FulfillmentHostR\x04host\"\xda\x03\n" +
+	"\x04host\x18\a \x01(\v2\x1f.silo.plugin.v1.FulfillmentHostR\x04host\x12(\n" +
+	"\x10accepts_no_write\x18\b \x01(\bR\x0eacceptsNoWrite\"\xda\x03\n" +
 	"\x11FulfillmentResult\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12<\n" +
 	"\aoutcome\x18\x02 \x01(\x0e2\".silo.plugin.v1.FulfillmentOutcomeR\aoutcome\x12\x1f\n" +

@@ -157,7 +157,7 @@ func ValidateDescription(d *v1.DescribeConnectionResponse) error {
 // Only string selects cross the requester and approver boundaries. Values
 // can contain private provider IDs or paths and must stay on the host.
 func validChoiceField(f *v1.AdminFormField) bool {
-	if f.Control != v1.AdminFormControl_ADMIN_FORM_CONTROL_SELECT || f.DefaultValue != nil && f.DefaultValue.GetStringValue() == "" {
+	if f.Control != v1.AdminFormControl_ADMIN_FORM_CONTROL_SELECT {
 		return false
 	}
 	seen := map[string]bool{}
@@ -167,7 +167,9 @@ func validChoiceField(f *v1.AdminFormField) bool {
 		}
 		seen[opt.Value] = true
 	}
-	return true
+	// Discovery may declare a field before it can load destination choices.
+	// A default, when supplied, must be one of the offered string values.
+	return f.DefaultValue == nil || seen[f.DefaultValue.GetStringValue()]
 }
 
 // ValidateResults checks order observations, including GetStatus replies.

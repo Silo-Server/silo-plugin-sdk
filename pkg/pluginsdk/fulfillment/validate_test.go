@@ -118,7 +118,9 @@ func TestChoiceDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, edit := range map[string]func(*v1.AdminFormField){
-		"numeric default": func(f *v1.AdminFormField) { f.DefaultValue = structpb.NewNumberValue(1) },
+		"numeric default":         func(f *v1.AdminFormField) { f.DefaultValue = structpb.NewNumberValue(1) },
+		"unlisted default":        func(f *v1.AdminFormField) { f.DefaultValue = structpb.NewStringValue("2") },
+		"default without options": func(f *v1.AdminFormField) { f.Options = nil },
 		"duplicate": func(f *v1.AdminFormField) {
 			f.Options = append(f.Options, &v1.AdminFormOption{Value: "1", Label: "SD"})
 		},
@@ -129,7 +131,11 @@ func TestChoiceDomains(t *testing.T) {
 			c := proto.CloneOf(d)
 			edit(c.ApproverFields[0])
 			if fulfillment.ValidateDescription(c) == nil {
-				t.Fatal("invalid choice accepted")
+				t.Fatal("invalid approver choice accepted")
+			}
+			c.RequesterFields, c.ApproverFields = c.ApproverFields, c.RequesterFields
+			if fulfillment.ValidateDescription(c) == nil {
+				t.Fatal("invalid requester choice accepted")
 			}
 		})
 	}
