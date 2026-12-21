@@ -17,6 +17,15 @@ const (
 	PermissionApprove = "request.approve"
 )
 
+// Refusal codes the host and older clients act on. A plugin can use any other
+// code beside its message.
+const (
+	// RefusedRequested: an open request already covers what was asked for.
+	RefusedRequested = "already_requested"
+	// RefusedAvailable: the library already has it.
+	RefusedAvailable = "already_available"
+)
+
 // Limits on one call or record.
 const (
 	MaxReadRecords  = 100

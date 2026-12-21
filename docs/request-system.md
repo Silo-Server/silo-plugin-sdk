@@ -83,7 +83,9 @@ On a host without the service every method returns an error matching
 - `form`: the action needs input. Write nothing.
 - `done`: the change is committed. Name the records.
 - `invalid`: a value in the form is wrong.
-- `refused`: a code and a sentence the person can read.
+- `refused`: a code and a sentence the person can read. Use
+  `requestsystem.RefusedRequested` and `RefusedAvailable` when they apply:
+  clients that show no plugin text act on them.
 - `stale`: the record changed since the person looked at it.
 
 With `preview` set, only return a form and write nothing. With `interactive`
