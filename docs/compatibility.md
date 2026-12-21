@@ -356,10 +356,20 @@ never stops idle plugins, it changes nothing.
 Manifest validation refuses a capability type its SDK doesn't know, and it
 refuses the whole plugin, not only that capability: an older host fails to
 install or load it with `plugin capability "<id>": unknown type "<type>"`.
-A plugin that declares a newer type, such as `notification_channel.v1` or
-`issue_tracker.v1`, therefore needs a host built on an SDK that knows it. Ship
+A plugin that declares a newer type, such as `notification_channel.v1`,
+`issue_tracker.v1` or `request_system.v1`, therefore needs a host built on an SDK that knows it. Ship
 a new capability type in its own plugin rather than adding it to one that must
 keep working on older hosts.
+
+### Request systems
+
+[`request_system.v1`](request-system.md) lets a plugin run requests. A host
+must support the capability: it serves `RequestSystemHost`, stores the records
+and enforces permissions. No released Silo version does yet. `RequestSystem`
+and `RequestSystemHost` are new services, so existing plugins and hosts do not
+change. A plugin on a host without `RequestSystemHost` gets
+`runtimehost.ErrRequestSystemUnsupported`. The descriptor's `revision` may be
+newer than the validating SDK knows.
 
 ### Watch-sync batch size
 

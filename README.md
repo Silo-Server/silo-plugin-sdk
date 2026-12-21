@@ -19,6 +19,7 @@ release builds resolve the SDK from a published module tag.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/httproute` — reads the signed-in viewer (account, role, verified profile) the host passes to an `http_routes.v1` handler.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/imagevariant` — canonical image-size variant strings.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/manifest` — manifest loading/rendering.
+- `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/requestsystem` — permission keys, limits and shape checks for `request_system.v1` plugins and hosts.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtime` — `manifest` subcommand + `Runtime` server scaffolding, including `ServeManifestWithOptions` options such as `WithConfigure`, `WithAuthProviderChecks` and `WithConfigurationChecks`.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtimedefault` — default `Runtime` implementation with `BindHostBroker` already wired; embed it to skip boilerplate.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtimehost` — typed client for the host's `RuntimeHost` service, including event publishing, host info, catalog browsing, installed-plugin discovery, scoped streams, plugin-to-plugin HTTP calls, and plugin-owned config writes.
@@ -41,6 +42,7 @@ The SDK ships protobuf contracts for every capability the host understands:
 - `network_access_provider.v1`
 - `notification_channel.v1` (see [docs/notification-channel.md](docs/notification-channel.md))
 - `issue_tracker.v1` (see [docs/issue-tracker.md](docs/issue-tracker.md))
+- `request_system.v1` (see [docs/request-system.md](docs/request-system.md); no released Silo version supports it yet)
 - `audiobook_backend.v1`
 - `ebook_backend.v1`
 
