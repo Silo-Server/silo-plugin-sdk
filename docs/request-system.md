@@ -78,7 +78,7 @@ On a host that does not support `RequestSystemHost`, every method returns an err
 - `refused`: a machine code and a user-facing message. Use `requestsystem.RefusedRequested` and `requestsystem.RefusedAvailable` when they apply so clients that do not display plugin copy can handle them.
 - `stale`: the record changed after the user loaded it.
 
-For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected.
+For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected. `title_facts` provides title details from the host, such as genres, original language, and whether the title is anime. It is unset when the host could not look up the title.
 
 When `preview` is true, return only a form and write nothing. When `interactive` is false (such as a watchlist addition where `origin` is `watchlist`), no user is present to fill out a form, so apply your defaults or refuse.
 
@@ -141,6 +141,15 @@ Users hold each permission as off, needs approval, or allowed, with an optional 
 A declined or failed request frees its limit slot. A request withdrawn by the requester keeps its slot so users cannot bypass limits by requesting and canceling repeatedly.
 
 List every permission a record requires in `permissions`, and set `permission` on gated form options and actions. The host always applies `request` automatically. Because the host cannot inspect what you order from an external service, any record that can fetch 4K must include `request.4k`; omitting it bypasses the administrator's rules. Every `OTHER` action must name a permission.
+
+## Several services and rules
+
+The contract does not limit how many services a plugin orders from or how it chooses one:
+
+- **Choose by title, user, or form.** `title_facts` describes the title, `viewer.group_ids` lists the user's access groups, and a form field can let the user choose. Save the result in the record's `data`, because `Handle` sees the record, not the user or `title_facts`.
+- **Restrict choices.** Declare a permission for each version or service an administrator may want to restrict, and include it on both the form option and the record.
+- **Add steps.** An `OTHER` action can do anything the plugin needs, such as its own second approval. Silo's approval still applies.
+- **Settings.** `global_config_schema` works for a fixed set of entries, which Silo renders and validates. For a list of services or rules, serve a page with `http_routes.v1` and save entries with `SetGlobalConfigEntry` under your own keys. Those entries reach `Configure` on every Silo server like any other entry, and Silo does not show them to administrators.
 
 ## Personal data
 
