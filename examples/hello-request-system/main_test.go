@@ -158,6 +158,13 @@ func TestShoppingList(t *testing.T) {
 	if act(&v1.RequestActionRequest{Kind: approve, RecordId: "1", RecordRevision: 1}).GetStale() == nil {
 		t.Fatal("an older version of the request was approved")
 	}
+	for _, kind := range []v1.RequestActionKind{approve, decline, v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL} {
+		before := proto.CloneOf(s.records[0])
+		preview := &v1.RequestActionRequest{Kind: kind, RecordId: "1", RecordRevision: before.GetRevision(), Preview: true}
+		if act(preview).GetForm() == nil || !proto.Equal(s.records[0], before) {
+			t.Fatalf("a preview of %v did more than ask", kind)
+		}
+	}
 	decide(approve, 1)
 	want("approved", 1, "On the shopping list", due("1"))
 	if decide(decline, 1).GetStale() == nil {

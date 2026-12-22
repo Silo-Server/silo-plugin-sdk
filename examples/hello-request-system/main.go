@@ -73,6 +73,9 @@ func (l *list) Act(ctx context.Context, req *v1.RequestActionRequest) (*v1.Reque
 		return stale(req.GetRecordId()), nil
 	}
 	record := records[0]
+	if req.GetPreview() { // writes nothing, and none of these needs input
+		return formResult(&v1.RequestForm{Title: record.GetTitle().GetName()}), nil
+	}
 	switch req.GetKind() {
 	case v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE:
 		// The host grants the approval with the commit, because of the token.
@@ -115,7 +118,7 @@ func (l *list) create(ctx context.Context, req *v1.RequestActionRequest) (*v1.Re
 }
 
 func form(title *v1.RequestTitle) *v1.RequestActionResponse {
-	return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Form{Form: &v1.RequestForm{
+	return formResult(&v1.RequestForm{
 		Title: "Request " + title.GetName(), SubmitLabel: "Request",
 		Fields: []*v1.RequestField{{
 			Id: versionField, Type: "select", Label: "Version", Required: true, DefaultValue: structpb.NewStringValue(original),
@@ -125,7 +128,11 @@ func form(title *v1.RequestTitle) *v1.RequestActionResponse {
 				{Value: dubbed, Label: "Dubbed", Permission: permissionDubbed},
 			},
 		}},
-	}}}
+	})
+}
+
+func formResult(form *v1.RequestForm) *v1.RequestActionResponse {
+	return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Form{Form: form}}
 }
 
 // save commits the answer to an action. The token ties it to the person.
