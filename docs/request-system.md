@@ -60,7 +60,7 @@ The host exposes `RequestSystemHost` to installations that declare `request_syst
 | Method | Purpose |
 | --- | --- |
 | `GetRecords` | Reads up to 100 records by ID, including private `data`. |
-| `FindRecordsByTitle`, `FindRecordsByUniqueKey` | Looks up to 100 records, newest first, with `ENDED` ones after all others. General queries are not supported. |
+| `FindRecordsByTitle`, `FindRecordsByUniqueKey` | Returns up to 100 matching records, newest first, with `ENDED` records last. General queries are not supported. |
 | `Commit` | Applies up to 50 creates, updates, and deletes atomically. |
 | `LibraryFacts` | Returns server-wide library holdings for up to 50 titles: seasons, episodes, quality, audio languages, and air dates. Use this for fulfillment decisions, never for user display. |
 | `LibraryFactsFor` | Returns the same facts filtered to what a specific account and profile may see. |
@@ -113,9 +113,9 @@ When the host rejects a `Commit` batch, it returns a `RequestCommitProblem` with
 | `LIMIT` | The user has reached their request limit for the window. |
 | `APPROVAL` | The record is still waiting for approval (or was declined). |
 
-A write that breaks a rule of the contract returns an `INVALID_ARGUMENT` error instead, however often you repeat it. Examples are changing a title or its seasons, moving a delivered record to anything but `DONE` or `REMOVED`, and reopening an `ENDED` record without a user acting on it. Each `act_token` allows one commit; a second one returns `FAILED_PRECONDITION`.
+A write that violates the contract returns an `INVALID_ARGUMENT` error instead and cannot succeed on retry. Examples are changing a title or its seasons, moving a delivered record to anything but `DONE` or `REMOVED`, and reopening an `ENDED` record without a user acting on it. Each `act_token` allows one commit. Repeating that commit returns the same records; a different one returns `FAILED_PRECONDITION`.
 
-`phase` is the standard state every client understands, while `label` holds your custom text. Leave `label` empty where the phase already says it, such as waiting for approval, done, or removed: clients then use their own words in the viewer's language. The same applies to an action's `label`, except for actions of kind `OTHER`, which need one.
+`phase` is the standard state every client understands, while `label` holds custom text. Leave `label` empty when the phase and approval state already describe the status, such as waiting for approval, done, or removed, so each client uses its own translated label. Do the same for an action's `label`, so each client uses its own label for the action's kind. Only actions of kind `OTHER` require a `label`.
 
 | Phase | Meaning | Open |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ Expose `APPROVE` and `DECLINE` actions on records that need a decision; the host
 
 ## Events
 
-`Handle` delivers events up to 50 at a time. The host retries unacknowledged events until their IDs appear in `handled_ids`, and events can arrive out of order. Always read the latest record before updating it. Acknowledge events of a kind you do not know, because a later host may add some. Do not acknowledge an event whose commit returned a problem, or the change is lost.
+`Handle` delivers events up to 50 at a time. The host retries unacknowledged events until their IDs appear in `handled_ids`, and events can arrive out of order. Always read the latest record before updating it. Acknowledge unknown event kinds, because newer hosts may add new ones. Do not acknowledge an event whose commit returned a problem, or the change is lost.
 
 | Event | Action |
 | --- | --- |
@@ -165,7 +165,7 @@ Expose `APPROVE` and `DECLINE` actions on records that need a decision; the host
 
 ## Deletion
 
-The host delays reporting a removal until a title, season, or file has stayed missing past its grace period, preventing file upgrades from looking like deletions. `LibraryFacts` reflects live library state, so a file being replaced can appear missing immediately. While `settling` is true on a title's facts, leave delivered records unchanged; `library_changed` arrives once the host knows whether the file is gone or was replaced. Once a removal is confirmed, move the delivered record from `DONE` to `REMOVED`. That releases its unique keys so users can request the title again. Never re-request deleted titles automatically.
+The host delays reporting a removal until a title, season, or file has stayed missing past its grace period, preventing file upgrades from looking like deletions. `LibraryFacts` reflects live library state, so a file being replaced can appear missing immediately. In `LibraryFacts`, `settling` is true on a title while a copy the plugin was told about is missing and may still return or be replaced. Leave delivered records unchanged while `settling` is true. The host sends `library_changed` once that is decided, even if nothing was lost. Once a removal is confirmed, move the delivered record from `DONE` to `REMOVED`. That releases its unique keys so users can request the title again. Never re-request deleted titles automatically.
 
 ## Crash recovery
 
