@@ -133,6 +133,21 @@ message RequestTitleSeason {
   string air_date = 4; // YYYY-MM-DD, empty when unknown
 }
 
+// RequestTitleFacts describes a title for a plugin's own rules. IDs are TMDB's.
+message RequestTitleFacts {
+  // Japanese animation, as the host decides it.
+  bool anime = 1;
+  string original_language = 2; // ISO 639-1, such as "ja"
+  repeated string origin_countries = 3; // ISO 3166-1, such as "JP"
+  repeated int32 genre_ids = 4;
+  repeated int32 keyword_ids = 5;
+  repeated int32 network_ids = 6; // of a series
+  repeated int32 company_ids = 7; // of a movie
+  // The US rating ("PG", "TV-14"), else the title's own country's with the
+  // country in front ("JP:PG12"). Empty when unknown.
+  string content_rating = 8;
+}
+
 message DescribeRequestSystemRequest {
   string capability_id = 1;
 }
@@ -200,6 +215,10 @@ message RequestActionRequest {
   // For CREATE of a series, the seasons to offer in a form. Empty when the
   // host does not know them.
   repeated RequestTitleSeason title_seasons = 15;
+  // For CREATE, what the host knows about the title, for rules that pick a
+  // service or an option by it. Unset when the host could not look it up, or
+  // predates the field. Keep what a later order needs in the record's data.
+  RequestTitleFacts title_facts = 16;
 }
 
 message RequestActionResponse {
