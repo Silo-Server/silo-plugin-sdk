@@ -2084,8 +2084,10 @@ type FindRequestRecordsRequest struct {
 	//
 	//	*FindRequestRecordsRequest_Title
 	//	*FindRequestRecordsRequest_UniqueKey
-	By            isFindRequestRecordsRequest_By `protobuf_oneof:"by"`
-	OpenOnly      bool                           `protobuf:"varint,3,opt,name=open_only,json=openOnly,proto3" json:"open_only,omitempty"`
+	By       isFindRequestRecordsRequest_By `protobuf_oneof:"by"`
+	OpenOnly bool                           `protobuf:"varint,3,opt,name=open_only,json=openOnly,proto3" json:"open_only,omitempty"`
+	// next_page_token of the previous answer, to read on from there.
+	PageToken     string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2152,6 +2154,13 @@ func (x *FindRequestRecordsRequest) GetOpenOnly() bool {
 	return false
 }
 
+func (x *FindRequestRecordsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
 type isFindRequestRecordsRequest_By interface {
 	isFindRequestRecordsRequest_By()
 }
@@ -2170,9 +2179,11 @@ func (*FindRequestRecordsRequest_UniqueKey) isFindRequestRecordsRequest_By() {}
 
 type FindRequestRecordsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// At most 100, newest first. ENDED records come after all others, so a title
-	// that is asked for often loses only those.
-	Records       []*RequestRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
+	// At most 100, newest first. A record keeps its place whatever happens to
+	// it, so reading on neither skips nor repeats one.
+	Records []*RequestRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
+	// Set when there are more.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2212,6 +2223,13 @@ func (x *FindRequestRecordsResponse) GetRecords() []*RequestRecord {
 		return x.Records
 	}
 	return nil
+}
+
+func (x *FindRequestRecordsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
 }
 
 type RequestRecordWrite struct {
@@ -3504,15 +3522,18 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x18GetRequestRecordsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"T\n" +
 	"\x19GetRequestRecordsResponse\x127\n" +
-	"\arecords\x18\x01 \x03(\v2\x1d.silo.plugin.v1.RequestRecordR\arecords\"\x95\x01\n" +
+	"\arecords\x18\x01 \x03(\v2\x1d.silo.plugin.v1.RequestRecordR\arecords\"\xb4\x01\n" +
 	"\x19FindRequestRecordsRequest\x124\n" +
 	"\x05title\x18\x01 \x01(\v2\x1c.silo.plugin.v1.RequestTitleH\x00R\x05title\x12\x1f\n" +
 	"\n" +
 	"unique_key\x18\x02 \x01(\tH\x00R\tuniqueKey\x12\x1b\n" +
-	"\topen_only\x18\x03 \x01(\bR\bopenOnlyB\x04\n" +
-	"\x02by\"U\n" +
+	"\topen_only\x18\x03 \x01(\bR\bopenOnly\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tR\tpageTokenB\x04\n" +
+	"\x02by\"}\n" +
 	"\x1aFindRequestRecordsResponse\x127\n" +
-	"\arecords\x18\x01 \x03(\v2\x1d.silo.plugin.v1.RequestRecordR\arecords\"\xcb\x01\n" +
+	"\arecords\x18\x01 \x03(\v2\x1d.silo.plugin.v1.RequestRecordR\arecords\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xcb\x01\n" +
 	"\x12RequestRecordWrite\x127\n" +
 	"\x06create\x18\x01 \x01(\v2\x1d.silo.plugin.v1.RequestRecordH\x00R\x06create\x127\n" +
 	"\x06update\x18\x02 \x01(\v2\x1d.silo.plugin.v1.RequestRecordH\x00R\x06update\x12:\n" +

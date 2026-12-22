@@ -60,7 +60,7 @@ The host exposes `RequestSystemHost` to installations that declare `request_syst
 | Method | Purpose |
 | --- | --- |
 | `GetRecords` | Reads up to 100 records by ID, including private `data`. |
-| `FindRecordsByTitle`, `FindRecordsByUniqueKey` | Returns up to 100 matching records, newest first, with `ENDED` records last. General queries are not supported. |
+| `FindRecordsByTitle`, `FindRecordsByUniqueKey` | Returns every matching record, newest first. General queries are not supported. |
 | `Commit` | Applies up to 50 creates, updates, and deletes atomically. |
 | `LibraryFacts` | Returns server-wide library holdings for up to 50 titles: seasons, episodes, quality, audio languages, and air dates. Use this for fulfillment decisions, never for user display. |
 | `LibraryFactsFor` | Returns the same facts filtered to what a specific account and profile may see. |

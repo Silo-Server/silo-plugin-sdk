@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -95,6 +96,41 @@ func TestRequestSystemCommitProblemAndErrors(t *testing.T) {
 	// Other statuses reach the plugin unchanged.
 	if _, err := client.GetRecords(ctx, []string{"1"}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("GetRecords = %v, want PermissionDenied", err)
+	}
+}
+
+// pagedRecords answers with the page a token names, and says which is next.
+type pagedRecords struct {
+	pluginv1.UnimplementedRequestSystemHostServer
+	next map[string]string
+}
+
+func (p pagedRecords) FindRequestRecords(_ context.Context, req *pluginv1.FindRequestRecordsRequest) (*pluginv1.FindRequestRecordsResponse, error) {
+	if req.GetTitle().GetName() != "Heat" || !req.GetOpenOnly() {
+		return nil, status.Error(codes.InvalidArgument, "a page of another question")
+	}
+	return &pluginv1.FindRequestRecordsResponse{
+		Records: []*pluginv1.RequestRecord{{Id: "record" + req.GetPageToken()}}, NextPageToken: p.next[req.GetPageToken()],
+	}, nil
+}
+
+// A plugin that saw only the first page would never touch the other records.
+func TestFindRecordsReadsEveryPage(t *testing.T) {
+	find := func(next map[string]string) (ids []string, err error) {
+		client := requestHostClient(t, func(s *grpc.Server) {
+			pluginv1.RegisterRequestSystemHostServer(s, pagedRecords{next: next})
+		})
+		records, err := client.FindRecordsByTitle(t.Context(), &pluginv1.RequestTitle{Name: "Heat"}, true)
+		for _, record := range records {
+			ids = append(ids, record.GetId())
+		}
+		return ids, err
+	}
+	if ids, err := find(map[string]string{"": "2", "2": "3"}); err != nil || !slices.Equal(ids, []string{"record", "record2", "record3"}) {
+		t.Fatalf("found %v, %v", ids, err)
+	}
+	if ids, err := find(map[string]string{"": "2", "2": "2"}); err == nil {
+		t.Fatalf("a host that repeats a page gave %v", ids)
 	}
 }
 

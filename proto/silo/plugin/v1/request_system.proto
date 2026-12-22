@@ -337,12 +337,16 @@ message FindRequestRecordsRequest {
     string unique_key = 2;
   }
   bool open_only = 3;
+  // next_page_token of the previous answer, to read on from there.
+  string page_token = 4;
 }
 
 message FindRequestRecordsResponse {
-  // At most 100, newest first. ENDED records come after all others, so a title
-  // that is asked for often loses only those.
+  // At most 100, newest first. A record keeps its place whatever happens to
+  // it, so reading on neither skips nor repeats one.
   repeated RequestRecord records = 1;
+  // Set when there are more.
+  string next_page_token = 2;
 }
 
 message RequestRecordWrite {

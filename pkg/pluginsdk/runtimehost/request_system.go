@@ -43,8 +43,7 @@ func (c *RequestSystemClient) GetRecords(ctx context.Context, ids []string) ([]*
 	return resp.GetRecords(), nil
 }
 
-// FindRecordsByTitle returns the records for a title, at most
-// requestsystem.MaxReadRecords, newest first and ENDED ones last. openOnly
+// FindRecordsByTitle returns every record for a title, newest first. openOnly
 // keeps the records whose phase is open (see requestsystem.OpenPhase).
 func (c *RequestSystemClient) FindRecordsByTitle(ctx context.Context, title *pluginv1.RequestTitle, openOnly bool) ([]*pluginv1.RequestRecord, error) {
 	if title == nil {
@@ -56,8 +55,8 @@ func (c *RequestSystemClient) FindRecordsByTitle(ctx context.Context, title *plu
 	})
 }
 
-// FindRecordsByUniqueKey returns the records that hold or held a unique key, at
-// most requestsystem.MaxReadRecords, newest first and ENDED ones last.
+// FindRecordsByUniqueKey returns every record that holds or held a unique key,
+// newest first.
 func (c *RequestSystemClient) FindRecordsByUniqueKey(ctx context.Context, key string, openOnly bool) ([]*pluginv1.RequestRecord, error) {
 	if key == "" {
 		return nil, fmt.Errorf("runtimehost: request unique key is required")
@@ -68,12 +67,24 @@ func (c *RequestSystemClient) FindRecordsByUniqueKey(ctx context.Context, key st
 	})
 }
 
+// find reads all pages.
 func (c *RequestSystemClient) find(ctx context.Context, req *pluginv1.FindRequestRecordsRequest) ([]*pluginv1.RequestRecord, error) {
-	resp, err := c.rpc.FindRequestRecords(ctx, req)
-	if err != nil {
-		return nil, requestSystemError(err)
+	var records []*pluginv1.RequestRecord
+	for {
+		resp, err := c.rpc.FindRequestRecords(ctx, req)
+		if err != nil {
+			return nil, requestSystemError(err)
+		}
+		records = append(records, resp.GetRecords()...)
+		next := resp.GetNextPageToken()
+		if next == "" {
+			return records, nil
+		}
+		if next == req.GetPageToken() {
+			return nil, errors.New("runtimehost: the host answered with the same page of request records twice")
+		}
+		req.PageToken = next
 	}
-	return resp.GetRecords(), nil
 }
 
 // Commit applies every write or none. It takes at most
