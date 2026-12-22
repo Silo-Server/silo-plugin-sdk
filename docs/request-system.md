@@ -161,7 +161,7 @@ Expose `APPROVE` and `DECLINE` actions on records that need a decision; the host
 | `library_changed` | Call `LibraryFacts` and update affected records for that title. |
 | `record_due` | Continue background work for the record. |
 | `person_removed` | Stop external work for that user; the host deletes their records and private `data` before the event arrives. |
-| `watchlist_removed` | Decide whether to cancel any open request. |
+| `watchlist_removed` | Decide whether to cancel any open request. If you cancel one, acknowledge the event only after the commit that ends the request. The host counts a request as withdrawn, and keeps its place in the limit, when it ends while the event is still waiting. |
 
 On `person_removed`, you can no longer read which external orders belonged to that person; orders already placed stay with the external service, so keep your own list outside the records if you must cancel them.
 
