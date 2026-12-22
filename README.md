@@ -199,7 +199,22 @@ runtime.ServeManifestWithOptions(manifestJSON, version, servers,
 ```
 
 Answer a failed check with `ok: false` and a `message` that says what to
-change; never put secrets in it. `ServeManifestWithOptions` refuses to start a
+change; never put secrets in it. `field_errors` attaches each error to the field
+of the edited entry (`edited_key`) that caused it, and `options_by_field`
+populates the menus for fields that declare `dynamic_options`, such as the
+folders on a server.
+
+Two fields of a `global_config_schema` entry go further:
+
+- `check_before_save` makes the host run the check with `before_save` set before
+  storing the entry. Nothing is stored if the check fails. An entry with no
+  values removes the settings.
+- `destination_fields` names the fields that determine where the entry's secrets
+  are sent, such as the server's address. An administrator can then test or
+  change other fields without re-entering a saved secret, but must enter it
+  again for a new address.
+
+`ServeManifestWithOptions` refuses to start a
 plugin that declares the key without a server. Without the declaration, the
 host keeps its built-in probes: a test search for a metadata provider and a
 statistics call for a marker provider. Other plugins have no check, and the

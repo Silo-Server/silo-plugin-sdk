@@ -84,6 +84,9 @@ func ValidateDestinationSchema(schema *pluginv1.ConfigSchema) error {
 	if err := validateConfigSchema(schema); err != nil {
 		return err
 	}
+	if err := refuseGlobalConfigChecks(schema); err != nil {
+		return err
+	}
 	var root map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(schema.GetJsonSchema()), &root); err != nil {
 		return fmt.Errorf("destination_schema json_schema is not a JSON object: %w", err)

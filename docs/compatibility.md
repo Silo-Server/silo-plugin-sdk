@@ -142,6 +142,13 @@ older than v0.38.0 don't know the capability at all.
 key, so a host that predates the service ignores the key, and a plugin built
 before it keeps the host's built-in probes.
 
+`ConfigSchema.check_before_save` and `destination_fields`, and the
+`edited_key`, `before_save`, `options_by_field` and `field_errors` of a
+configuration check, are additions after v0.41.0. An older host ignores them: it
+stores an entry without asking, offers no choices for a `dynamic_options` field
+of global configuration, and shows only `message`. A plugin must therefore still
+refuse unsuitable settings when it uses them.
+
 `EpisodeOrders` (v0.37.0) is declared by the `metadata_provider.v1` capability metadata
 key `"episode_orders": true`. Hosts call `ListEpisodeOrders`, and set
 `GetSeasonsRequest.ordering` and `GetEpisodesRequest.ordering`, only for

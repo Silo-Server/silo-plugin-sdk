@@ -139,15 +139,26 @@ func (x *SupportedPlatform) GetArch() string {
 }
 
 type ConfigSchema struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	JsonSchema    string                 `protobuf:"bytes,4,opt,name=json_schema,json=jsonSchema,proto3" json:"json_schema,omitempty"`
-	Required      bool                   `protobuf:"varint,5,opt,name=required,proto3" json:"required,omitempty"`
-	AdminForm     *AdminFormDescriptor   `protobuf:"bytes,6,opt,name=admin_form,json=adminForm,proto3" json:"admin_form,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Key         string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Title       string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	JsonSchema  string                 `protobuf:"bytes,4,opt,name=json_schema,json=jsonSchema,proto3" json:"json_schema,omitempty"`
+	Required    bool                   `protobuf:"varint,5,opt,name=required,proto3" json:"required,omitempty"`
+	AdminForm   *AdminFormDescriptor   `protobuf:"bytes,6,opt,name=admin_form,json=adminForm,proto3" json:"admin_form,omitempty"`
+	// Global configuration only: the host runs
+	// ConfigurationChecks.TestConfiguration before it stores this entry for an
+	// administrator, and stores nothing when the check fails. Needs the manifest
+	// metadata key "configuration_check": true.
+	CheckBeforeSave bool `protobuf:"varint,7,opt,name=check_before_save,json=checkBeforeSave,proto3" json:"check_before_save,omitempty"`
+	// Global configuration only: the top-level fields that decide where this
+	// entry's secrets are sent, such as a server address. While they are
+	// unchanged, the host may pass a stored secret to a check of other edits.
+	// Once one changes, a secret the administrator does not enter again is
+	// neither passed on nor kept.
+	DestinationFields []string `protobuf:"bytes,8,rep,name=destination_fields,json=destinationFields,proto3" json:"destination_fields,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ConfigSchema) Reset() {
@@ -218,6 +229,20 @@ func (x *ConfigSchema) GetRequired() bool {
 func (x *ConfigSchema) GetAdminForm() *AdminFormDescriptor {
 	if x != nil {
 		return x.AdminForm
+	}
+	return nil
+}
+
+func (x *ConfigSchema) GetCheckBeforeSave() bool {
+	if x != nil {
+		return x.CheckBeforeSave
+	}
+	return false
+}
+
+func (x *ConfigSchema) GetDestinationFields() []string {
+	if x != nil {
+		return x.DestinationFields
 	}
 	return nil
 }
@@ -295,7 +320,7 @@ type AdminFormField struct {
 	DefaultValue   *structpb.Value        `protobuf:"bytes,9,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
 	Options        []*AdminFormOption     `protobuf:"bytes,10,rep,name=options,proto3" json:"options,omitempty"`
 	Rows           int32                  `protobuf:"varint,11,opt,name=rows,proto3" json:"rows,omitempty"`
-	DynamicOptions bool                   `protobuf:"varint,12,opt,name=dynamic_options,json=dynamicOptions,proto3" json:"dynamic_options,omitempty"` // populate options from ListConfigOptions[key]
+	DynamicOptions bool                   `protobuf:"varint,12,opt,name=dynamic_options,json=dynamicOptions,proto3" json:"dynamic_options,omitempty"` // options come from the plugin: RequestRouter.ListConfigOptions, or TestConfiguration for global configuration
 	ShowWhen       []*AdminFormCondition  `protobuf:"bytes,13,rep,name=show_when,json=showWhen,proto3" json:"show_when,omitempty"`                    // conditional visibility
 	Validation     *AdminFormValidation   `protobuf:"bytes,14,opt,name=validation,proto3" json:"validation,omitempty"`                                // per-field constraints
 	// exclusive_group_field names another config field whose value defines a
@@ -1877,7 +1902,7 @@ const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"\x1bsilo/plugin/v1/common.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\"silo/plugin/v1/issue_tracker.proto\x1a,silo/plugin/v1/network_access_provider.proto\x1a#silo/plugin/v1/request_router.proto\x1a#silo/plugin/v1/request_system.proto\x1a(silo/plugin/v1/watch_sync_provider.proto\"7\n" +
 	"\x11SupportedPlatform\x12\x0e\n" +
 	"\x02os\x18\x01 \x01(\tR\x02os\x12\x12\n" +
-	"\x04arch\x18\x02 \x01(\tR\x04arch\"\xd9\x01\n" +
+	"\x04arch\x18\x02 \x01(\tR\x04arch\"\xb4\x02\n" +
 	"\fConfigSchema\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1886,7 +1911,9 @@ const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"jsonSchema\x12\x1a\n" +
 	"\brequired\x18\x05 \x01(\bR\brequired\x12B\n" +
 	"\n" +
-	"admin_form\x18\x06 \x01(\v2#.silo.plugin.v1.AdminFormDescriptorR\tadminForm\"_\n" +
+	"admin_form\x18\x06 \x01(\v2#.silo.plugin.v1.AdminFormDescriptorR\tadminForm\x12*\n" +
+	"\x11check_before_save\x18\a \x01(\bR\x0fcheckBeforeSave\x12-\n" +
+	"\x12destination_fields\x18\b \x03(\tR\x11destinationFields\"_\n" +
 	"\x0fAdminFormOption\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +
