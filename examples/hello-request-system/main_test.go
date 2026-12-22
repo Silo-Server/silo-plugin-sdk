@@ -88,7 +88,9 @@ func TestShoppingList(t *testing.T) {
 	ctx := t.Context()
 	s := &silo{t: t, facts: &v1.LibraryTitleFacts{}}
 	l := &list{host: func() host { return s }}
-	movie := &v1.RequestTitle{MediaType: "movie", ExternalIds: map[string]string{"tmdb": "10378"}, Name: "Big Buck Bunny", Year: 2008}
+	// The longest name a host may send has to fit in every answer.
+	longest := strings.Repeat("a", requestsystem.MaxTextRunes)
+	movie := &v1.RequestTitle{MediaType: "movie", ExternalIds: map[string]string{"tmdb": "10378"}, Name: longest, Year: 2008}
 
 	description, err := l.Describe(ctx, nil)
 	if err == nil {

@@ -74,7 +74,7 @@ func (l *list) Act(ctx context.Context, req *v1.RequestActionRequest) (*v1.Reque
 	}
 	record := records[0]
 	if req.GetPreview() { // writes nothing, and none of these needs input
-		return formResult(&v1.RequestForm{Title: record.GetTitle().GetName()}), nil
+		return formResult(&v1.RequestForm{Title: "Change this request"}), nil
 	}
 	switch req.GetKind() {
 	case v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE:
@@ -95,7 +95,7 @@ func (l *list) create(ctx context.Context, req *v1.RequestActionRequest) (*v1.Re
 	}
 	version := req.GetValues().GetFields()[versionField].GetStringValue()
 	if req.GetPreview() || version == "" && req.GetInteractive() {
-		return form(req.GetTitle()), nil
+		return form(), nil
 	}
 	record := &v1.RequestRecord{
 		Title: req.GetTitle(), Phase: v1.RequestPhase_REQUEST_PHASE_WAITING,
@@ -117,9 +117,11 @@ func (l *list) create(ctx context.Context, req *v1.RequestActionRequest) (*v1.Re
 	return l.save(ctx, req, &v1.RequestRecordWrite{Write: &v1.RequestRecordWrite_Create{Create: draw(record)}})
 }
 
-func form(title *v1.RequestTitle) *v1.RequestActionResponse {
+// form asks for the version. A heading holds fewer characters than the name of
+// a movie may have, so it leaves the name out.
+func form() *v1.RequestActionResponse {
 	return formResult(&v1.RequestForm{
-		Title: "Request " + title.GetName(), SubmitLabel: "Request",
+		Title: "Request this movie", SubmitLabel: "Request",
 		Fields: []*v1.RequestField{{
 			Id: versionField, Type: "select", Label: "Version", Required: true, DefaultValue: structpb.NewStringValue(original),
 			Options: []*v1.RequestFieldOption{

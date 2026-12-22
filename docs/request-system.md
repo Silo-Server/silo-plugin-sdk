@@ -165,7 +165,7 @@ Expose `APPROVE` and `DECLINE` actions on records that need a decision; the host
 
 ## Deletion
 
-The host delays reporting a removal until a title, season, or file has stayed missing past its grace period, preventing file upgrades from looking like deletions. `LibraryFacts` reflects live library state, so a file being replaced can appear missing immediately. In `LibraryFacts`, `settling` is true on a title while a copy the plugin was told about is missing and may still return or be replaced. Leave delivered records unchanged while `settling` is true. The host sends `library_changed` once that is decided, even if nothing was lost. Once a removal is confirmed, move the delivered record from `DONE` to `REMOVED`. That releases its unique keys so users can request the title again. Never re-request deleted titles automatically.
+The host delays reporting a removal until a title, season, or file has stayed missing past its grace period, preventing file upgrades from looking like deletions. `LibraryFacts` reflects live library state, so a file being replaced can appear missing immediately. In `LibraryFacts`, `settling` is true on a title while a copy the plugin was told about is missing and may still return or be replaced. Leave delivered records unchanged while `settling` is true. The host sends `library_changed` once that is decided, even if nothing was lost. Once a removal is confirmed, move the delivered record from `DONE` to `REMOVED`. Users can then request the title again. Never re-request deleted titles automatically.
 
 ## Crash recovery
 
