@@ -43,9 +43,9 @@ func (c *RequestSystemClient) GetRecords(ctx context.Context, ids []string) ([]*
 	return resp.GetRecords(), nil
 }
 
-// FindRecordsByTitle returns the records for a title, newest first, at most
-// requestsystem.MaxReadRecords. openOnly keeps the records whose phase is
-// open (see requestsystem.OpenPhase).
+// FindRecordsByTitle returns the records for a title, at most
+// requestsystem.MaxReadRecords, newest first and ENDED ones last. openOnly
+// keeps the records whose phase is open (see requestsystem.OpenPhase).
 func (c *RequestSystemClient) FindRecordsByTitle(ctx context.Context, title *pluginv1.RequestTitle, openOnly bool) ([]*pluginv1.RequestRecord, error) {
 	if title == nil {
 		return nil, fmt.Errorf("runtimehost: request title is required")
@@ -56,8 +56,8 @@ func (c *RequestSystemClient) FindRecordsByTitle(ctx context.Context, title *plu
 	})
 }
 
-// FindRecordsByUniqueKey returns the records that hold or held a unique key,
-// newest first, at most requestsystem.MaxReadRecords.
+// FindRecordsByUniqueKey returns the records that hold or held a unique key, at
+// most requestsystem.MaxReadRecords, newest first and ENDED ones last.
 func (c *RequestSystemClient) FindRecordsByUniqueKey(ctx context.Context, key string, openOnly bool) ([]*pluginv1.RequestRecord, error) {
 	if key == "" {
 		return nil, fmt.Errorf("runtimehost: request unique key is required")

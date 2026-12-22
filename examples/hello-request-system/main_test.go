@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -21,6 +22,7 @@ type silo struct {
 	facts   *v1.LibraryTitleFacts
 	hidden  bool // the movie is in a library the person cannot open
 	acting  v1.RequestActionKind
+	problem v1.RequestCommitProblemCode // stands in the way of every commit
 }
 
 func (s *silo) GetRecords(_ context.Context, ids []string) (out []*v1.RequestRecord, _ error) {
@@ -54,6 +56,9 @@ func (s *silo) LibraryFactsFor(_ context.Context, account, profile string, _ []*
 func (s *silo) Commit(_ context.Context, writes []*v1.RequestRecordWrite, token string) ([]*v1.RequestRecord, *v1.RequestCommitProblem, error) {
 	if err := requestsystem.ValidateRecordWrite(writes[0]); err != nil {
 		s.t.Fatal(err)
+	}
+	if s.problem != 0 {
+		return nil, &v1.RequestCommitProblem{Code: s.problem}, nil
 	}
 	if record := proto.CloneOf(writes[0].GetCreate()); record != nil {
 		for _, other := range s.records {
@@ -116,7 +121,11 @@ func TestShoppingList(t *testing.T) {
 				t.Fatalf("%s: %v, %v", when, response, err)
 			}
 		}
-		if got := s.records[n-1].GetLabel(); got != label {
+		got := s.records[n-1].GetLabel()
+		if got == "" { // the client's own word for the phase
+			got = strings.TrimPrefix(s.records[n-1].GetPhase().String(), "REQUEST_PHASE_")
+		}
+		if got != label {
 			t.Fatalf("%s: the request says %q, want %q", when, got, label)
 		}
 	}
@@ -137,7 +146,7 @@ func TestShoppingList(t *testing.T) {
 	if ask(dubbed).GetDone() == nil {
 		t.Fatal("the dubbed version was not taken")
 	}
-	want("after asking", 1, "Waiting for approval", due("1"))
+	want("after asking", 1, "WAITING", due("1"))
 	if got := ask(original).GetRefused().GetCode(); got != requestsystem.RefusedRequested {
 		t.Fatalf("a second request for the movie was refused as %q", got)
 	}
@@ -154,17 +163,24 @@ func TestShoppingList(t *testing.T) {
 	if decide(decline, 1).GetStale() == nil {
 		t.Fatal("an approved request was declined")
 	}
+	// An administrator took the permission away. Acknowledging the event would
+	// leave the request as it is for good.
+	s.problem = v1.RequestCommitProblemCode_REQUEST_COMMIT_PROBLEM_CODE_PERMISSION
+	if response, err := l.Handle(ctx, &v1.HandleRequestEventsRequest{Events: []*v1.RequestEvent{library(true, false)}}); err == nil {
+		t.Fatalf("nothing was saved, and yet: %v", response)
+	}
+	s.problem = 0
 	s.hidden = true
 	want("bought for a library they cannot open", 1, "On the shopping list", library(true, false))
 	s.hidden = false
-	want("bought", 1, "Available", library(true, false))
-	want("being replaced", 1, "Available", library(false, true))
-	want("deleted", 1, "Removed", library(false, false))
+	want("bought", 1, "DONE", library(true, false))
+	want("being replaced", 1, "DONE", library(false, true))
+	want("deleted", 1, "REMOVED", library(false, false))
 
 	ask(original)
 	decide(v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL, 2)
 	want("cancelled", 2, "Cancelled", library(true, false))
-	want("not asked for again", 1, "Removed", nil)
+	want("not asked for again", 1, "REMOVED", nil)
 	if decide(approve, 2).GetStale() == nil {
 		t.Fatal("a cancelled request was approved")
 	}

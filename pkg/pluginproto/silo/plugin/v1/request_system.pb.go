@@ -898,7 +898,9 @@ type RequestAction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Kind  RequestActionKind      `protobuf:"varint,2,opt,name=kind,proto3,enum=silo.plugin.v1.RequestActionKind" json:"kind,omitempty"`
-	Label string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	// Empty means the client's own word for kind, in the viewer's language.
+	// Required for OTHER.
+	Label string `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
 	// Permission needed beside the rule for kind. Required for OTHER.
 	Permission string `protobuf:"bytes,4,opt,name=permission,proto3" json:"permission,omitempty"`
 	// "primary", "danger" or empty. Clients ignore a style they do not know.
@@ -1805,13 +1807,15 @@ type RequestRecord struct {
 	// applies. The host refuses one the requester lacks and waits for approval
 	// when any of them needs it. It cannot see what the plugin orders, so name
 	// each version the order can produce.
-	Permissions []string         `protobuf:"bytes,10,rep,name=permissions,proto3" json:"permissions,omitempty"`
-	Phase       RequestPhase     `protobuf:"varint,11,opt,name=phase,proto3,enum=silo.plugin.v1.RequestPhase" json:"phase,omitempty"`
-	Label       string           `protobuf:"bytes,12,opt,name=label,proto3" json:"label,omitempty"`
-	Detail      string           `protobuf:"bytes,13,opt,name=detail,proto3" json:"detail,omitempty"`
-	Reason      string           `protobuf:"bytes,14,opt,name=reason,proto3" json:"reason,omitempty"` // why it was declined or failed
-	Parts       []*RequestPart   `protobuf:"bytes,15,rep,name=parts,proto3" json:"parts,omitempty"`
-	Actions     []*RequestAction `protobuf:"bytes,16,rep,name=actions,proto3" json:"actions,omitempty"`
+	Permissions []string     `protobuf:"bytes,10,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	Phase       RequestPhase `protobuf:"varint,11,opt,name=phase,proto3,enum=silo.plugin.v1.RequestPhase" json:"phase,omitempty"`
+	// Your own words for the phase, such as "Searching". Empty means the
+	// client's, in the viewer's language.
+	Label   string           `protobuf:"bytes,12,opt,name=label,proto3" json:"label,omitempty"`
+	Detail  string           `protobuf:"bytes,13,opt,name=detail,proto3" json:"detail,omitempty"`
+	Reason  string           `protobuf:"bytes,14,opt,name=reason,proto3" json:"reason,omitempty"` // why it was declined or failed
+	Parts   []*RequestPart   `protobuf:"bytes,15,rep,name=parts,proto3" json:"parts,omitempty"`
+	Actions []*RequestAction `protobuf:"bytes,16,rep,name=actions,proto3" json:"actions,omitempty"`
 	// At most one open record holds a key. DONE, ENDED and REMOVED records
 	// release their keys.
 	UniqueKeys []string `protobuf:"bytes,17,rep,name=unique_keys,json=uniqueKeys,proto3" json:"unique_keys,omitempty"`
@@ -2165,8 +2169,10 @@ func (*FindRequestRecordsRequest_Title) isFindRequestRecordsRequest_By() {}
 func (*FindRequestRecordsRequest_UniqueKey) isFindRequestRecordsRequest_By() {}
 
 type FindRequestRecordsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Records       []*RequestRecord       `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"` // newest first, at most 100
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 100, newest first. ENDED records come after all others, so a title
+	// that is asked for often loses only those.
+	Records       []*RequestRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2651,8 +2657,9 @@ type LibraryTitleFacts struct {
 	Files   []*LibraryFileFacts    `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty"`     // movies
 	Seasons []*LibrarySeasonFacts  `protobuf:"bytes,3,rep,name=seasons,proto3" json:"seasons,omitempty"` // series
 	// A file the plugin knew of is not there, and the host is still waiting to
-	// see whether it was only replaced. Nothing missing here is a removal yet;
-	// library_changed follows if it is one. Only set for the whole server.
+	// see whether it was only replaced. Nothing missing here is a removal yet.
+	// library_changed follows once the host knows, whichever it is. Only set for
+	// the whole server.
 	Settling      bool `protobuf:"varint,4,opt,name=settling,proto3" json:"settling,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2829,9 +2836,11 @@ func (x *LibraryEpisodeFacts) GetFiles() []*LibraryFileFacts {
 }
 
 type LibraryFileFacts struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Height         int32                  `protobuf:"varint,1,opt,name=height,proto3" json:"height,omitempty"` // 0 when unknown
-	AudioLanguages []string               `protobuf:"bytes,2,rep,name=audio_languages,json=audioLanguages,proto3" json:"audio_languages,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The quality Silo shows for the file: 480, 720, 1080, 2160. A widescreen
+	// 4K film is 2160 although its picture has fewer lines. 0 when unknown.
+	Height         int32    `protobuf:"varint,1,opt,name=height,proto3" json:"height,omitempty"`
+	AudioLanguages []string `protobuf:"bytes,2,rep,name=audio_languages,json=audioLanguages,proto3" json:"audio_languages,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }

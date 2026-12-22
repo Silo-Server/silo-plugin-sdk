@@ -1,36 +1,28 @@
 # Request systems
 
-A `request_system.v1` plugin is a whole request system. It decides what people
-can request, what each request says and what happens to it. The host stores
-the records, enforces permissions and draws the records in every client. One
-request system is active on a server at a time.
+A `request_system.v1` plugin runs media requests end to end. The plugin decides what users can ask for, how each request is displayed, and how it is fulfilled. The host stores request records, enforces permissions and limits, and renders requests across all Silo clients. Only one request system is active on a server at a time.
 
-The host must support this capability. No released Silo version does yet. A
-host whose SDK predates the capability refuses to install the whole plugin (see
-[compatibility](compatibility.md#new-capability-types)).
+Hosts must support `request_system.v1`, which no released Silo version includes yet. A host built on an older SDK refuses to install a plugin that declares it; see [compatibility](compatibility.md#new-capability-types).
 
-This differs from `request_router.v1`, where Silo runs requests and the plugin
-only [fulfills them](request-fulfillment.md).
+This capability differs from `request_router.v1`, where Silo owns the request lifecycle and the plugin only [fulfills orders](request-fulfillment.md).
 
 ## Who decides what
 
 | The plugin | The host |
 | --- | --- |
-| What can be requested, and the choices offered | Who is asking |
-| Every write to a request record | Where records are stored, and their IDs, revisions and timestamps |
-| Phase, label, detail, parts and actions | Which actions and options each person sees |
-| Which permissions a record uses | Who holds them, their limits and approval |
-| What happens at an outside service | Library contents and notification delivery |
+| What users can request and which options appear | Who is making the request |
+| Every write to a request record | Record storage, IDs, revisions, and timestamps |
+| Phase, label, detail, parts, and available actions | Which actions and options each user can see |
+| Which permissions a record requires | Who holds permissions, their limits, and approval state |
+| Calls to external services | Library state and notification delivery |
 
-A plugin can be stricter than the host's rules and never looser. A blocked
-account or profile, or a title over the person's rating limit, never reaches
-the plugin.
+A plugin can enforce stricter rules than the host, never looser ones. Blocked accounts, blocked profiles, and titles above a profile's content-rating limit never reach the plugin.
 
-The host answers title badges and request lists from the stored records. It
-does not call the plugin to draw a page, so records stay readable while the
-plugin is down.
+The host serves title badges and request lists directly from stored records without calling the plugin. Requests remain visible even when the plugin is offline.
 
 ## Declaring and serving
+
+Declare the capability in the manifest:
 
 ```json
 {
@@ -40,224 +32,155 @@ plugin is down.
 }
 ```
 
-The descriptor is required. A manifest declares at most one such capability,
-and its `id` is a lowercase slug.
+The `request_system` descriptor is required. A manifest can declare at most one `request_system.v1` capability, and its `id` must be a path-safe lowercase slug.
+
+Register the server with `runtime.WithRequestSystem`:
 
 ```go
 runtime.ServeManifestWithOptions(manifest, version, runtime.CapabilityServers{},
     runtime.WithRequestSystem(server))
 ```
 
-The plugin does not start if the capability and `WithRequestSystem` do not come
-together.
+Startup fails if the manifest declares `request_system.v1` without `WithRequestSystem`, or if `WithRequestSystem` is passed without the capability.
 
 ## Calls
 
-The plugin serves `RequestSystem`:
+The plugin implements `RequestSystem`:
 
 | Call | Purpose |
 | --- | --- |
-| `Describe` | Media types, the permissions the plugin adds, and whether it is set up. Do not write or wait for an outside service here. |
-| `Act` | One action by one person: create, approve, decline, cancel, retry or your own. |
-| `Handle` | Up to 50 library, account and watchlist changes, and records that are due. |
+| `Describe` | Reports supported media types, plugin permissions, and readiness. Must not write state or wait on external services. |
+| `Act` | Handles one user action: create, approve, decline, cancel, retry, or a plugin-defined action. |
+| `Handle` | Processes up to 50 events covering library, account, and watchlist changes, plus records whose `due_at` has passed. |
 
-Every Silo server runs its own copy of the plugin. `Configure` can therefore
-come again while the plugin runs, with settings that a copy on another server
-saved. Replace the settings you hold with the ones it brings.
+Each Silo server runs its own copy of the plugin. Because another server may save updated settings, the host can call `Configure` again while the plugin is running. Replace your in-memory settings with the ones delivered by `Configure`.
 
-The host serves `RequestSystemHost` to the same installation. Reach it with
-`runtime.Host().RequestSystem()`, after checking `runtime.Host()` for nil:
+The host exposes `RequestSystemHost` to installations that declare `request_system.v1`. Access it through `runtime.Host().RequestSystem()` after checking that `runtime.Host()` is not nil:
 
 | Method | Purpose |
 | --- | --- |
-| `GetRecords` | Up to 100 records by ID, with their private data. |
-| `FindRecordsByTitle`, `FindRecordsByUniqueKey` | The two lookups. There is no general query. |
-| `Commit` | Up to 50 creates, updates and deletes. All apply or none. |
-| `LibraryFacts` | What the whole library holds for up to 50 titles: seasons, episodes, heights, audio languages and air dates. Use it to decide on work, never to show someone. |
-| `LibraryFactsFor` | The same, limited to what one account and profile may see. |
-| `Notify` | Tell the requester or the approvers about a record. |
+| `GetRecords` | Reads up to 100 records by ID, including private `data`. |
+| `FindRecordsByTitle`, `FindRecordsByUniqueKey` | Looks up to 100 records, newest first, with `ENDED` ones after all others. General queries are not supported. |
+| `Commit` | Applies up to 50 creates, updates, and deletes atomically. |
+| `LibraryFacts` | Returns server-wide library holdings for up to 50 titles: seasons, episodes, quality, audio languages, and air dates. Use this for fulfillment decisions, never for user display. |
+| `LibraryFactsFor` | Returns the same facts filtered to what a specific account and profile may see. |
+| `Notify` | Sends a notification about a record to the requester or to approvers. |
 
-On a host without the service every method returns an error matching
-`runtimehost.ErrRequestSystemUnsupported` with `errors.Is`.
+On a host that does not support `RequestSystemHost`, every method returns an error matching `runtimehost.ErrRequestSystemUnsupported` via `errors.Is`.
 
 ### Acting
 
 `Act` returns one of five results:
 
-- `form`: the action needs input. Write nothing.
-- `done`: the change is committed. Name the records.
-- `invalid`: a value in the form is wrong.
-- `refused`: a code and a sentence the person can read. Use
-  `requestsystem.RefusedRequested` and `RefusedAvailable` when they apply:
-  clients that show no plugin text act on them.
-- `stale`: the record changed since the person looked at it.
+- `form`: more input is needed. Write nothing.
+- `done`: the change was committed. Return the affected record IDs.
+- `invalid`: one or more submitted form values failed validation.
+- `refused`: a machine code and a user-facing message. Use `requestsystem.RefusedRequested` and `requestsystem.RefusedAvailable` when they apply so clients that do not display plugin copy can handle them.
+- `stale`: the record changed after the user loaded it.
 
-To create a request for a series, `title_seasons` lists its seasons. Offer them
-as a `multiselect`; `seasons` holds those a client already chose.
+For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected.
 
-With `preview` set, only return a form and write nothing. With `interactive`
-false, as for a watchlist addition (`origin` is `watchlist`), nobody can answer
-a form: use your default choice or refuse.
+When `preview` is true, return only a form and write nothing. When `interactive` is false (such as a watchlist addition where `origin` is `watchlist`), no user is present to fill out a form, so apply your defaults or refuse.
 
-`act_token` is what ties your commit to this person and this action. Pass it to
-`Commit` while you answer the call. It stops working when the call ends, so
-never store, log or forward it. `idempotency_key` only marks a repeated action
-and says nothing about who is acting. The host answers a repeated key with the
-first result when that action committed; an action that never committed reaches
-you again.
+`act_token` binds your `Commit` call to the acting user and action. Pass it to `Commit` while handling `Act`. The token expires as soon as the call finishes; never store, log, or forward it.
 
-Keep `Act` short. Commit the decision and leave outside work to `Handle`, so a
-closed app cannot strand an order.
+`idempotency_key` identifies a retried request and carries no identity information. When `Act` finishes with `done`, `refused`, or `stale` (or commits before failing), the host returns that saved result for retries using the same key. If `Act` returns `form` or `invalid`, or fails without committing, a retry reaches the plugin again.
 
-### Forms and drawing
+Keep `Act` fast. Commit the user's decision and defer external service calls to `Handle` so a disconnected client cannot strand an order.
 
-Clients draw what a plugin sends; a plugin ships no interface of its own. A
-client can draw:
+### Forms and display
 
-- a form with a title, a submit label and fields of type `select`,
-  `multiselect`, `toggle`, `text` or `info`, with help, defaults and options.
-  A field with `reloads` asks for a new form when it changes.
-- a record with its title, phase, label, detail, reason, parts with progress,
-  and action buttons with a `primary` or `danger` style and a confirmation.
+Clients render forms and records from the data the plugin returns; plugins ship no UI for requests. Clients support:
 
-`viewer.vocabulary` is the highest form vocabulary the client can draw,
-currently 1. A client skips an optional field whose type it does not know and
-sends the person to the web for a required one. It ignores an unknown style.
-The host removes options and actions whose permission the person lacks.
+- Forms with a title, a submit label, and fields of type `select`, `multiselect`, `toggle`, `text`, or `info`, including help text, default values, and options. Setting `reloads` on a field tells the client to fetch a fresh form when its value changes.
+- Records with a title, phase, label, detail, reason, progress parts, and action buttons with an optional `primary` or `danger` style and confirmation text.
+
+`viewer.vocabulary` reports the highest form vocabulary version the client supports (currently 1). Clients skip optional fields of unknown types, direct the user to the web app for unknown required fields, and ignore unknown button styles. Before returning a form or record to the client, the host strips any option or action whose permission the user lacks.
 
 ## Records and phases
 
-The plugin is the only writer of records. The host sets `id`, `revision`,
-`account_id`, `profile_id`, `approval`, `created_at` and `updated_at`.
+Only the plugin writes request records. The host sets `id`, `revision`, `account_id`, `profile_id`, `approval`, `created_at`, and `updated_at`.
 
-Only a commit that carries an `act_token` can add a record, and the record
-belongs to the person acting. `title` and `seasons`
-are fixed after that. An update names the record by ID and revision and
-replaces all the plugin's fields, so change a record you have just read and
-send it back whole.
+Creating a record requires an `act_token`, and the host assigns ownership to the acting user. Once created, `title` and `seasons` cannot change. Updates identify a record by `id` and `revision` and replace all plugin-owned fields, so read the current record, modify it, and send the full record back.
 
-`Commit` returns a problem, with no error, when the host refuses a batch:
+When the host rejects a `Commit` batch, it returns a `RequestCommitProblem` with a nil error and writes nothing:
 
 | Problem | Meaning |
 | --- | --- |
-| `STALE` | A revision no longer matches. Read the record again. |
-| `DUPLICATE` | An open record already holds a unique key. |
-| `PERMISSION` | The person lacks a permission the record names, or it was never declared. |
-| `LIMIT` | The person has no requests left in the window. |
-| `APPROVAL` | The record still waits for approval. |
+| `STALE` | A record's revision no longer matches. Read the record again. |
+| `DUPLICATE` | An open record already holds one of the unique keys. |
+| `PERMISSION` | The user lacks a named permission, or the permission was not declared. |
+| `LIMIT` | The user has reached their request limit for the window. |
+| `APPROVAL` | The record is still waiting for approval (or was declined). |
 
-`phase` is the part every client understands. `label` carries your own words.
+A write that breaks a rule of the contract returns an `INVALID_ARGUMENT` error instead, however often you repeat it. Examples are changing a title or its seasons, moving a delivered record to anything but `DONE` or `REMOVED`, and reopening an `ENDED` record without a user acting on it. Each `act_token` allows one commit; a second one returns `FAILED_PRECONDITION`.
+
+`phase` is the standard state every client understands, while `label` holds your custom text. Leave `label` empty where the phase already says it, such as waiting for approval, done, or removed: clients then use their own words in the viewer's language. The same applies to an action's `label`, except for actions of kind `OTHER`, which need one.
 
 | Phase | Meaning | Open |
 | --- | --- | --- |
-| `WAITING` | For approval, votes or a release | yes |
-| `WORKING` | Being fetched or processed | yes |
-| `ATTENTION` | Someone has to step in | yes |
+| `WAITING` | Waiting for approval, votes, or a release | yes |
+| `WORKING` | Fetching or processing | yes |
+| `ATTENTION` | Needs manual intervention | yes |
 | `DONE` | Delivered | no |
-| `ENDED` | Declined, cancelled or given up | no |
-| `REMOVED` | Delivered earlier and deleted since | no |
+| `ENDED` | Declined, canceled, or abandoned | no |
+| `REMOVED` | Delivered earlier and later deleted | no |
 
-At most one open record holds a unique key. Use unique keys to stop two people,
-or two servers, from ordering the same thing. A record that leaves the open
-phases releases its keys.
+At most one open record can hold a given unique key. Use unique keys to prevent duplicate orders across users or servers. Moving a record out of the open phases releases its keys.
 
-`data` is private to the plugin, up to 64 KiB, and the host stores it
-encrypted. The other fields are shown to people or used by the host.
+`data` holds up to 64 KiB of plugin-private bytes, stored encrypted by the host. All other record fields are used by the host or shown to users.
 
 ## Permissions
 
-The shared keys are `request`, `request.4k` and `request.approve`. Their
-settings stay when an administrator changes plugins. Your own keys are 1 to 64
-lowercase letters, digits, dots, dashes or underscores, must not start with
-`request.`, and belong to your plugin.
+Three permission keys are shared across request systems: `request`, `request.4k`, and `request.approve`. Their settings carry over if an administrator switches plugins. Plugin-specific keys must be 1 to 64 lowercase letters, digits, dots, dashes, or underscores, must not start with `request.`, and belong only to your plugin.
 
-Declare permissions in `Describe` with a name, a description, media types and a
-suggested level. Declaring one never grants it. An administrator confirms the
-suggestions at first setup; a permission added in a later version starts off.
+Declare permissions in `Describe` with a key, name, description, media types, and suggested level. Declaring a permission never grants it. An administrator can accept suggested levels once during initial setup; permissions added in later versions start off.
 
-A person holds a permission as off, needs approval or allowed, with an optional
-limit over a number of days, separately for movies and series. `viewer.grants`
-lists what they hold for this call, so you can shape the form. The host checks
-again in `Commit`.
+Users hold each permission as off, needs approval, or allowed, with an optional count limit over a day window tracked separately for movies and series. `viewer.grants` lists what the user holds for the current call so you can tailor forms. The host checks permissions again during `Commit`.
 
-A declined or failed request gives its slot of a limit back. A request the
-person withdraws does not, or requesting and withdrawing could repeat without
-limit.
+A declined or failed request frees its limit slot. A request withdrawn by the requester keeps its slot so users cannot bypass limits by requesting and canceling repeatedly.
 
-Name every permission a record uses in `permissions`, and the permission of
-each option and action. The host always applies `request` as well. It cannot
-see what you order from another service, so a record that can fetch 4K has to
-name `request.4k`; leaving it out breaks the administrator's rules. An action of kind `OTHER` must name one.
+List every permission a record requires in `permissions`, and set `permission` on gated form options and actions. The host always applies `request` automatically. Because the host cannot inspect what you order from an external service, any record that can fetch 4K must include `request.4k`; omitting it bypasses the administrator's rules. Every `OTHER` action must name a permission.
 
 ## Personal data
 
-`viewer.email` is empty unless you set `uses_requester_email` in the capability's
-`request_system` descriptor, an administrator allows it, and the address is
-known. Declare it only to match people to accounts on another service, and keep
-working without it.
+`viewer.email` is empty unless your `request_system` descriptor sets `uses_requester_email`, an administrator enables email sharing, and the account has an email address. Declare this flag only to match Silo users to accounts on an external service, and handle an empty value gracefully.
 
 ## Approval
 
-The host owns `approval`. If any permission on a record needs approval, it
-starts as pending, and you cannot move the record to working or done. Offer
-actions of kind `APPROVE` and `DECLINE`; the host shows them only to people who
-may approve. Approval is granted in the commit that answers an `APPROVE`
-action, through its `act_token`. Nothing you send from `Handle` can approve. The
-host checks access again when a waiting record starts working.
+The host owns `approval`. If any permission on a record requires approval, the record starts as pending and cannot move to `WORKING`, `DONE`, or `REMOVED` until approved (with one exception: a record using only `request` can move to `DONE` if the title is already in the library).
+
+Expose `APPROVE` and `DECLINE` actions on records that need a decision; the host displays them only to users who may approve. Approval is granted only inside the `Commit` answering an `APPROVE` call through its `act_token`. Commits from `Handle` can never approve a record. The host rechecks access when a waiting record moves to `WORKING`.
 
 ## Events
 
-`Handle` delivers these events. Deliveries repeat until you acknowledge the ID
-in `handled_ids` and can arrive out of order, so read the current record before
-changing it.
+`Handle` delivers events up to 50 at a time. The host retries unacknowledged events until their IDs appear in `handled_ids`, and events can arrive out of order. Always read the latest record before updating it. Acknowledge events of a kind you do not know, because a later host may add some. Do not acknowledge an event whose commit returned a problem, or the change is lost.
 
-| Event | Do |
+| Event | Action |
 | --- | --- |
-| `library_changed` | Read `LibraryFacts` and update the title's records. |
-| `record_due` | Continue the work on that record. |
-| `person_removed` | Stop outside work for them. Their records are already deleted. |
-| `watchlist_removed` | Decide whether to cancel. |
+| `library_changed` | Call `LibraryFacts` and update affected records for that title. |
+| `record_due` | Continue background work for the record. |
+| `person_removed` | Stop external work for that user; the host has already deleted their records. |
+| `watchlist_removed` | Decide whether to cancel any open request. |
 
 ## Deletion
 
-The host reports a removal only after a title, season or file has been missing
-for a while, so replacing a file with a better one is not a removal. Library
-facts are live and already show such a file as missing. While `settling` is set,
-leave delivered records as they are: `library_changed` follows if the loss is
-real. Then move a delivered record from done to removed. It no longer holds its
-unique keys, so someone can ask again. Do not request it again on your own.
+The host delays reporting a removal until a title, season, or file has stayed missing past its grace period, preventing file upgrades from looking like deletions. `LibraryFacts` reflects live library state, so a file being replaced can appear missing immediately. While `settling` is true on a title's facts, leave delivered records unchanged; `library_changed` arrives once the host knows whether the file is gone or was replaced. Once a removal is confirmed, move the delivered record from `DONE` to `REMOVED`. That releases its unique keys so users can request the title again. Never re-request deleted titles automatically.
 
 ## Crash recovery
 
-A plugin can stop at any point. Before an outside write:
+Assume the plugin process can exit at any point. Follow this sequence before writing to an external service:
 
-1. Commit your intent in the record: phase `WORKING`, what you need to find the
-   order again in `data`, and a `due_at` later than the outside call can take.
-   The host refuses `WORKING` while approval is pending, so nothing goes out
-   for a request that has to be approved again. Send only after this commit
-   succeeded.
-2. Call the outside service.
-3. Commit the outcome.
+1. Commit your intent first: set phase to `WORKING`, save the lookup details you need in `data`, and set `due_at` later than the external call can take. The host rejects `WORKING` while approval is pending, preventing orders on records that need re-approval. Call the external service only after this commit succeeds.
+2. Call the external service.
+3. Commit the result.
 
-If the plugin stops between these steps, the host returns the record through
-`Handle` after `due_at`. Look the order up at the outside service before sending
-it again. Keep a `due_at` on any record that needs another look, and clear it
-when the work is finished. Acknowledging a `record_due` event also clears a
-`due_at` you left unchanged, so commit a new time to be asked again.
+If the plugin crashes between steps, the host delivers a `record_due` event to `Handle` once `due_at` passes. Check the external service for an existing order before sending a new one. Keep `due_at` set on any record that still needs polling or follow-up, and clear it once work finishes. Acknowledging `record_due` clears `due_at` if you did not change it, so commit a new `due_at` when you want another callback.
 
-The host checks access and approval when a record goes to `WORKING`, not while
-it stays there. Before another outside change that an administrator may have
-forbidden meanwhile, take the record back to `WAITING` first and start again
-from step 1.
+The host checks access and approval when a record enters `WORKING`, and skips those checks while it stays in `WORKING`. Before making a later external change that an administrator might have disallowed in the meantime, move the record back to `WAITING` and restart from step 1.
 
-## Checks
+## Validation helpers
 
-`pkg/pluginsdk/requestsystem` has the shared keys, the limits, `OpenPhase` and
-the checks a plugin and a host can both run: `ValidateDescription`,
-`ValidateActionResponse`, `ValidateRecordWrite` and `ValidateNotification`.
-Run them in your tests. They check shape only, such as string lengths and
-required fields. The host still checks declared permissions, limits, approval,
-revisions and unique keys.
+`pkg/pluginsdk/requestsystem` exports the shared permission keys, contract limits, `OpenPhase`, and shape checks shared by plugins and hosts: `ValidateDescription`, `ValidateActionResponse`, `ValidateRecordWrite`, and `ValidateNotification`. Run these in your tests. They validate message shape, field lengths, and required values; the host still enforces declared permissions, limits, approval, revisions, and unique keys.
 
-Names, labels and form titles hold up to 120 characters. Details, reasons,
-messages, help and title names hold up to 500.
+String limits: names, labels, and form titles allow up to 120 characters; details, reasons, messages, help text, and title names allow up to 500 characters.

@@ -45,7 +45,8 @@ type RequestSystemClient interface {
 	Act(ctx context.Context, in *RequestActionRequest, opts ...grpc.CallOption) (*RequestActionResponse, error)
 	// Handle delivers library, account and watchlist changes, and records whose
 	// due_at has passed. Deliveries repeat until acknowledged and can arrive out
-	// of order, so read the current record before changing it.
+	// of order, so read the current record before changing it. Acknowledge an
+	// event of a kind you do not know: a later host may send new ones.
 	Handle(ctx context.Context, in *HandleRequestEventsRequest, opts ...grpc.CallOption) (*HandleRequestEventsResponse, error)
 }
 
@@ -108,7 +109,8 @@ type RequestSystemServer interface {
 	Act(context.Context, *RequestActionRequest) (*RequestActionResponse, error)
 	// Handle delivers library, account and watchlist changes, and records whose
 	// due_at has passed. Deliveries repeat until acknowledged and can arrive out
-	// of order, so read the current record before changing it.
+	// of order, so read the current record before changing it. Acknowledge an
+	// event of a kind you do not know: a later host may send new ones.
 	Handle(context.Context, *HandleRequestEventsRequest) (*HandleRequestEventsResponse, error)
 }
 
@@ -246,7 +248,15 @@ type RequestSystemHostClient interface {
 	// FindRequestRecords looks records up by title or unique key.
 	FindRequestRecords(ctx context.Context, in *FindRequestRecordsRequest, opts ...grpc.CallOption) (*FindRequestRecordsResponse, error)
 	// CommitRequestRecords applies every write or none. The host checks limits,
-	// permissions, approval and unique keys in the same transaction.
+	// permissions, approval and unique keys in the same transaction, and answers
+	// with a problem when one of them is in the way.
+	//
+	// A write that breaks a rule of this contract is an INVALID_ARGUMENT error,
+	// however often it is repeated: a changed title or season list, a delivered
+	// record (DONE or REMOVED) that becomes anything else, or an ENDED record
+	// opened by anything but a person's action on it. An act_token takes one
+	// commit. A second one, or one after the call ended, is a
+	// FAILED_PRECONDITION error.
 	CommitRequestRecords(ctx context.Context, in *CommitRequestRecordsRequest, opts ...grpc.CallOption) (*CommitRequestRecordsResponse, error)
 	GetLibraryFacts(ctx context.Context, in *GetLibraryFactsRequest, opts ...grpc.CallOption) (*GetLibraryFactsResponse, error)
 	// NotifyRequest tells people about a record. The host applies their
@@ -324,7 +334,15 @@ type RequestSystemHostServer interface {
 	// FindRequestRecords looks records up by title or unique key.
 	FindRequestRecords(context.Context, *FindRequestRecordsRequest) (*FindRequestRecordsResponse, error)
 	// CommitRequestRecords applies every write or none. The host checks limits,
-	// permissions, approval and unique keys in the same transaction.
+	// permissions, approval and unique keys in the same transaction, and answers
+	// with a problem when one of them is in the way.
+	//
+	// A write that breaks a rule of this contract is an INVALID_ARGUMENT error,
+	// however often it is repeated: a changed title or season list, a delivered
+	// record (DONE or REMOVED) that becomes anything else, or an ENDED record
+	// opened by anything but a person's action on it. An act_token takes one
+	// commit. A second one, or one after the call ended, is a
+	// FAILED_PRECONDITION error.
 	CommitRequestRecords(context.Context, *CommitRequestRecordsRequest) (*CommitRequestRecordsResponse, error)
 	GetLibraryFacts(context.Context, *GetLibraryFactsRequest) (*GetLibraryFactsResponse, error)
 	// NotifyRequest tells people about a record. The host applies their

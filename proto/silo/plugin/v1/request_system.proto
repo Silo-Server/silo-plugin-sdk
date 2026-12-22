@@ -24,7 +24,8 @@ service RequestSystem {
   rpc Act(RequestActionRequest) returns (RequestActionResponse);
   // Handle delivers library, account and watchlist changes, and records whose
   // due_at has passed. Deliveries repeat until acknowledged and can arrive out
-  // of order, so read the current record before changing it.
+  // of order, so read the current record before changing it. Acknowledge an
+  // event of a kind you do not know: a later host may send new ones.
   rpc Handle(HandleRequestEventsRequest) returns (HandleRequestEventsResponse);
 }
 
@@ -36,7 +37,15 @@ service RequestSystemHost {
   // FindRequestRecords looks records up by title or unique key.
   rpc FindRequestRecords(FindRequestRecordsRequest) returns (FindRequestRecordsResponse);
   // CommitRequestRecords applies every write or none. The host checks limits,
-  // permissions, approval and unique keys in the same transaction.
+  // permissions, approval and unique keys in the same transaction, and answers
+  // with a problem when one of them is in the way.
+  //
+  // A write that breaks a rule of this contract is an INVALID_ARGUMENT error,
+  // however often it is repeated: a changed title or season list, a delivered
+  // record (DONE or REMOVED) that becomes anything else, or an ENDED record
+  // opened by anything but a person's action on it. An act_token takes one
+  // commit. A second one, or one after the call ended, is a
+  // FAILED_PRECONDITION error.
   rpc CommitRequestRecords(CommitRequestRecordsRequest) returns (CommitRequestRecordsResponse);
   rpc GetLibraryFacts(GetLibraryFactsRequest) returns (GetLibraryFactsResponse);
   // NotifyRequest tells people about a record. The host applies their
@@ -151,6 +160,8 @@ enum RequestActionKind {
 message RequestAction {
   string id = 1;
   RequestActionKind kind = 2;
+  // Empty means the client's own word for kind, in the viewer's language.
+  // Required for OTHER.
   string label = 3;
   // Permission needed beside the rule for kind. Required for OTHER.
   string permission = 4;
@@ -296,6 +307,8 @@ message RequestRecord {
   repeated string permissions = 10;
 
   RequestPhase phase = 11;
+  // Your own words for the phase, such as "Searching". Empty means the
+  // client's, in the viewer's language.
   string label = 12;
   string detail = 13;
   string reason = 14; // why it was declined or failed
@@ -327,7 +340,9 @@ message FindRequestRecordsRequest {
 }
 
 message FindRequestRecordsResponse {
-  repeated RequestRecord records = 1; // newest first, at most 100
+  // At most 100, newest first. ENDED records come after all others, so a title
+  // that is asked for often loses only those.
+  repeated RequestRecord records = 1;
 }
 
 message RequestRecordWrite {
@@ -395,8 +410,9 @@ message LibraryTitleFacts {
   repeated LibraryFileFacts files = 2; // movies
   repeated LibrarySeasonFacts seasons = 3; // series
   // A file the plugin knew of is not there, and the host is still waiting to
-  // see whether it was only replaced. Nothing missing here is a removal yet;
-  // library_changed follows if it is one. Only set for the whole server.
+  // see whether it was only replaced. Nothing missing here is a removal yet.
+  // library_changed follows once the host knows, whichever it is. Only set for
+  // the whole server.
   bool settling = 4;
 }
 
@@ -412,7 +428,9 @@ message LibraryEpisodeFacts {
 }
 
 message LibraryFileFacts {
-  int32 height = 1; // 0 when unknown
+  // The quality Silo shows for the file: 480, 720, 1080, 2160. A widescreen
+  // 4K film is 2160 although its picture has fewer lines. 0 when unknown.
+  int32 height = 1;
   repeated string audio_languages = 2;
 }
 

@@ -134,10 +134,14 @@ func TestValidateRecordWrite(t *testing.T) {
 		"progress":         {func(m w) { record(m).Parts[0].Done = 3 }, "progress"},
 		"unknown total":    {func(m w) { record(m).Parts[0].Done, record(m).Parts[0].Total = 3, 0 }, ""},
 		"other, no key":    {func(m w) { record(m).Actions[0].Permission = "" }, "must name a permission"},
-		"no action kind":   {func(m w) { record(m).Actions[0].Kind = 0 }, "kind"},
-		"duplicate key":    {func(m w) { record(m).UniqueKeys = []string{"a", "a"} }, "unique key"},
-		"data at limit":    {func(m w) { record(m).Data = make([]byte, 64<<10) }, ""},
-		"data over limit":  {func(m w) { record(m).Data = make([]byte, 64<<10+1) }, "larger than"},
+		"other, no label":  {func(m w) { record(m).Actions[0].Label = "" }, "label is required"},
+		"client's label": {func(m w) {
+			record(m).Actions[0] = &v1.RequestAction{Id: "a", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE}
+		}, ""},
+		"no action kind":  {func(m w) { record(m).Actions[0].Kind = 0 }, "kind"},
+		"duplicate key":   {func(m w) { record(m).UniqueKeys = []string{"a", "a"} }, "unique key"},
+		"data at limit":   {func(m w) { record(m).Data = make([]byte, 64<<10) }, ""},
+		"data over limit": {func(m w) { record(m).Data = make([]byte, 64<<10+1) }, "larger than"},
 		"update": {func(m w) {
 			r := record(m)
 			r.Id, r.Revision, r.AccountId = "1", 2, "7"

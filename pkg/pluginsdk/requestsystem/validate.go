@@ -395,8 +395,12 @@ func validateActions(actions []*pluginv1.RequestAction) error {
 		if style := action.GetStyle(); style != "" && !token.MatchString(style) {
 			return fmt.Errorf("action %q: invalid style %q", id, style)
 		}
+		checkLabel := optionalLine // clients have their own word for a known kind
+		if kind == pluginv1.RequestActionKind_REQUEST_ACTION_KIND_OTHER {
+			checkLabel = requiredLine
+		}
 		if err := errors.Join(
-			requiredLine("label", action.GetLabel()),
+			checkLabel("label", action.GetLabel()),
 			optionalText("confirm text", action.GetConfirmText()),
 		); err != nil {
 			return fmt.Errorf("action %q: %w", id, err)

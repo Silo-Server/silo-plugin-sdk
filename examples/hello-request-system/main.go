@@ -6,6 +6,7 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"fmt"
 	"slices"
 
 	"google.golang.org/protobuf/types/known/structpb"
@@ -27,6 +28,7 @@ const (
 	versionField = "version"
 	original     = "original"
 	dubbed       = "dubbed"
+	onTheList    = "On the shopping list"
 )
 
 // host is the part of runtimehost.RequestSystemClient the list needs.
@@ -74,9 +76,9 @@ func (l *list) Act(ctx context.Context, req *v1.RequestActionRequest) (*v1.Reque
 	switch req.GetKind() {
 	case v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE:
 		// The host grants the approval with the commit, because of the token.
-		record.Label, record.DueAt = "On the shopping list", timestamppb.Now()
+		record.Label, record.DueAt = onTheList, timestamppb.Now()
 	case v1.RequestActionKind_REQUEST_ACTION_KIND_DECLINE:
-		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_ENDED, "Declined"
+		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_ENDED, ""
 	case v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL:
 		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_ENDED, "Cancelled"
 	}
@@ -93,7 +95,7 @@ func (l *list) create(ctx context.Context, req *v1.RequestActionRequest) (*v1.Re
 		return form(req.GetTitle()), nil
 	}
 	record := &v1.RequestRecord{
-		Title: req.GetTitle(), Phase: v1.RequestPhase_REQUEST_PHASE_WAITING, Label: "Requested",
+		Title: req.GetTitle(), Phase: v1.RequestPhase_REQUEST_PHASE_WAITING,
 		// Only one open request can hold this key.
 		UniqueKeys: []string{"movie:tmdb:" + tmdb},
 		// Look at it again at once: only then does it say whether it needs
@@ -160,7 +162,8 @@ func offers(record *v1.RequestRecord, kind v1.RequestActionKind) bool {
 
 // draw offers what can be done with a record. The host shows approve and
 // decline only to people who may, and cancel only to people whose request it
-// is.
+// is. Every client has its own words for these, in the viewer's language, so
+// they carry no label.
 func draw(record *v1.RequestRecord) *v1.RequestRecord {
 	record.Actions = nil
 	if !requestsystem.OpenPhase(record.GetPhase()) {
@@ -168,11 +171,11 @@ func draw(record *v1.RequestRecord) *v1.RequestRecord {
 	}
 	if record.GetApproval() == v1.RequestApproval_REQUEST_APPROVAL_PENDING {
 		record.Actions = append(record.Actions,
-			&v1.RequestAction{Id: "approve", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE, Label: "Approve", Style: "primary"},
-			&v1.RequestAction{Id: "decline", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_DECLINE, Label: "Decline", Style: "danger"})
+			&v1.RequestAction{Id: "approve", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE, Style: "primary"},
+			&v1.RequestAction{Id: "decline", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_DECLINE, Style: "danger"})
 	}
 	record.Actions = append(record.Actions, &v1.RequestAction{
-		Id: "cancel", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL, Label: "Cancel request", Style: "danger", ConfirmText: "Cancel this request?",
+		Id: "cancel", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_CANCEL, Style: "danger", ConfirmText: "Cancel this request?",
 	})
 	return record
 }
@@ -224,11 +227,11 @@ func (l *list) update(ctx context.Context, record *v1.RequestRecord) error {
 		if err != nil || facts[0].GetPresent() || facts[0].GetSettling() { // a better copy may be on its way
 			return err
 		}
-		record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_REMOVED, "Removed"
+		record.Phase = v1.RequestPhase_REQUEST_PHASE_REMOVED
 	case !requestsystem.OpenPhase(record.GetPhase()):
 		return nil
 	case record.GetApproval() == v1.RequestApproval_REQUEST_APPROVAL_PENDING:
-		record.Label = "Waiting for approval"
+		// Nothing to add: clients say that it waits for approval.
 	default:
 		// Only what this person can open is available to them. "Available"
 		// for anything else would tell them of a library they may not see.
@@ -236,16 +239,18 @@ func (l *list) update(ctx context.Context, record *v1.RequestRecord) error {
 		if err != nil {
 			return err
 		}
-		record.Label = "On the shopping list"
+		record.Label = onTheList
 		if facts[0].GetPresent() {
-			record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_DONE, "Available"
+			record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_DONE, ""
 		}
 	}
 	record.DueAt = nil
 	// No token: nobody is acting.
 	_, problem, err := l.host().Commit(ctx, []*v1.RequestRecordWrite{{Write: &v1.RequestRecordWrite_Update{Update: draw(record)}}}, "")
-	if problem.GetCode() == v1.RequestCommitProblemCode_REQUEST_COMMIT_PROBLEM_CODE_STALE {
-		return errors.New("the record changed since it was read")
+	if err == nil && problem != nil {
+		// Someone else wrote first, or an administrator changed what the
+		// person may have. The event stays unacknowledged and comes again.
+		err = fmt.Errorf("nothing was saved: %v", problem.GetCode())
 	}
 	return err
 }
