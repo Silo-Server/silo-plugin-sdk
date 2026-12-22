@@ -44,8 +44,9 @@ service RequestSystemHost {
   // however often it is repeated: a changed title or season list, a delivered
   // record (DONE or REMOVED) that becomes anything else, or an ENDED record
   // opened by anything but a person's action on it. An act_token takes one
-  // commit. A second one, or one after the call ended, is a
-  // FAILED_PRECONDITION error.
+  // commit, for as long as the call lasts. Sending the same commit again, such
+  // as after a lost answer, returns the same records. A different one, or one
+  // after the call ended, is a FAILED_PRECONDITION error.
   rpc CommitRequestRecords(CommitRequestRecordsRequest) returns (CommitRequestRecordsResponse);
   rpc GetLibraryFacts(GetLibraryFactsRequest) returns (GetLibraryFactsResponse);
   // NotifyRequest tells people about a record. The host applies their
@@ -435,6 +436,8 @@ message LibraryFileFacts {
   // The quality Silo shows for the file: 480, 720, 1080, 2160. A widescreen
   // 4K film is 2160 although its picture has fewer lines. 0 when unknown.
   int32 height = 1;
+  // Lowercase ISO 639-1 codes such as "fr", or three letters for a language
+  // that has no such code.
   repeated string audio_languages = 2;
 }
 

@@ -2857,7 +2857,9 @@ type LibraryFileFacts struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The quality Silo shows for the file: 480, 720, 1080, 2160. A widescreen
 	// 4K film is 2160 although its picture has fewer lines. 0 when unknown.
-	Height         int32    `protobuf:"varint,1,opt,name=height,proto3" json:"height,omitempty"`
+	Height int32 `protobuf:"varint,1,opt,name=height,proto3" json:"height,omitempty"`
+	// Lowercase ISO 639-1 codes such as "fr", or three letters for a language
+	// that has no such code.
 	AudioLanguages []string `protobuf:"bytes,2,rep,name=audio_languages,json=audioLanguages,proto3" json:"audio_languages,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

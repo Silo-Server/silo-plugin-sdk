@@ -54,7 +54,7 @@ func (*list) Describe(context.Context, *v1.DescribeRequestSystemRequest) (*v1.De
 	return &v1.DescribeRequestSystemResponse{
 		MediaTypes: []string{"movie"}, Ready: true,
 		Permissions: []*v1.RequestPermission{{
-			Key: permissionDubbed, Name: "Dubbed versions", Description: "Ask for a dubbed version of a movie.",
+			Key: permissionDubbed, Name: "French versions", Description: "Ask for a movie dubbed in French.",
 			MediaTypes: []string{"movie"}, Suggested: v1.RequestPermissionLevel_REQUEST_PERMISSION_LEVEL_APPROVAL,
 		}},
 	}, nil
@@ -108,7 +108,7 @@ func (l *list) create(ctx context.Context, req *v1.RequestActionRequest) (*v1.Re
 	switch version {
 	case original, "": // nobody was there to choose
 	case dubbed:
-		record.Permissions, record.Detail = []string{permissionDubbed}, "Dubbed"
+		record.Permissions, record.Detail = []string{permissionDubbed}, "French"
 	default:
 		return &v1.RequestActionResponse{Result: &v1.RequestActionResponse_Invalid{Invalid: &v1.RequestInvalid{
 			FieldErrors: map[string]string{versionField: "Choose a version."},
@@ -127,7 +127,7 @@ func form() *v1.RequestActionResponse {
 			Options: []*v1.RequestFieldOption{
 				{Value: original, Label: "Original"},
 				// The host takes this out for people who may not ask for it.
-				{Value: dubbed, Label: "Dubbed", Permission: permissionDubbed},
+				{Value: dubbed, Label: "French", Permission: permissionDubbed},
 			},
 		}},
 	})
@@ -233,7 +233,7 @@ func (l *list) update(ctx context.Context, record *v1.RequestRecord) error {
 	switch {
 	case record.GetPhase() == v1.RequestPhase_REQUEST_PHASE_DONE:
 		facts, err := l.host().LibraryFacts(ctx, title)
-		if err != nil || facts[0].GetPresent() || facts[0].GetSettling() { // a better copy may be on its way
+		if err != nil || delivered(record, facts[0]) || facts[0].GetSettling() { // a better copy may be on its way
 			return err
 		}
 		record.Phase = v1.RequestPhase_REQUEST_PHASE_REMOVED
@@ -249,7 +249,7 @@ func (l *list) update(ctx context.Context, record *v1.RequestRecord) error {
 			return err
 		}
 		record.Label = onTheList
-		if facts[0].GetPresent() {
+		if delivered(record, facts[0]) {
 			record.Phase, record.Label = v1.RequestPhase_REQUEST_PHASE_DONE, ""
 		}
 	}
@@ -262,4 +262,15 @@ func (l *list) update(ctx context.Context, record *v1.RequestRecord) error {
 		err = fmt.Errorf("nothing was saved: %v", problem.GetCode())
 	}
 	return err
+}
+
+// delivered reports whether the library holds what was asked for. Any copy
+// answers a request for the original, but not one for the dubbed version.
+func delivered(record *v1.RequestRecord, facts *v1.LibraryTitleFacts) bool {
+	if !slices.Contains(record.GetPermissions(), permissionDubbed) {
+		return facts.GetPresent()
+	}
+	return slices.ContainsFunc(facts.GetFiles(), func(file *v1.LibraryFileFacts) bool {
+		return slices.Contains(file.GetAudioLanguages(), "fr")
+	})
 }

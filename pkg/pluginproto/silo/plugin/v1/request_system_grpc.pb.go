@@ -255,8 +255,9 @@ type RequestSystemHostClient interface {
 	// however often it is repeated: a changed title or season list, a delivered
 	// record (DONE or REMOVED) that becomes anything else, or an ENDED record
 	// opened by anything but a person's action on it. An act_token takes one
-	// commit. A second one, or one after the call ended, is a
-	// FAILED_PRECONDITION error.
+	// commit, for as long as the call lasts. Sending the same commit again, such
+	// as after a lost answer, returns the same records. A different one, or one
+	// after the call ended, is a FAILED_PRECONDITION error.
 	CommitRequestRecords(ctx context.Context, in *CommitRequestRecordsRequest, opts ...grpc.CallOption) (*CommitRequestRecordsResponse, error)
 	GetLibraryFacts(ctx context.Context, in *GetLibraryFactsRequest, opts ...grpc.CallOption) (*GetLibraryFactsResponse, error)
 	// NotifyRequest tells people about a record. The host applies their
@@ -341,8 +342,9 @@ type RequestSystemHostServer interface {
 	// however often it is repeated: a changed title or season list, a delivered
 	// record (DONE or REMOVED) that becomes anything else, or an ENDED record
 	// opened by anything but a person's action on it. An act_token takes one
-	// commit. A second one, or one after the call ended, is a
-	// FAILED_PRECONDITION error.
+	// commit, for as long as the call lasts. Sending the same commit again, such
+	// as after a lost answer, returns the same records. A different one, or one
+	// after the call ended, is a FAILED_PRECONDITION error.
 	CommitRequestRecords(context.Context, *CommitRequestRecordsRequest) (*CommitRequestRecordsResponse, error)
 	GetLibraryFacts(context.Context, *GetLibraryFactsRequest) (*GetLibraryFactsResponse, error)
 	// NotifyRequest tells people about a record. The host applies their

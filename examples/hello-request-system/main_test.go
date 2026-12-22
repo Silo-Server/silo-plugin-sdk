@@ -50,7 +50,10 @@ func (s *silo) LibraryFactsFor(_ context.Context, account, profile string, _ []*
 	if account != "7" || profile != "kid" {
 		s.t.Fatalf("asked for %s/%s", account, profile)
 	}
-	return []*v1.LibraryTitleFacts{{Present: s.facts.GetPresent() && !s.hidden}}, nil
+	if s.hidden {
+		return []*v1.LibraryTitleFacts{{}}, nil
+	}
+	return []*v1.LibraryTitleFacts{{Present: s.facts.GetPresent(), Files: s.facts.GetFiles()}}, nil
 }
 
 func (s *silo) Commit(_ context.Context, writes []*v1.RequestRecordWrite, token string) ([]*v1.RequestRecord, *v1.RequestCommitProblem, error) {
@@ -134,8 +137,11 @@ func TestShoppingList(t *testing.T) {
 	due := func(id string) *v1.RequestEvent {
 		return &v1.RequestEvent{Event: &v1.RequestEvent_RecordDue{RecordDue: &v1.RequestRecordRef{Id: id}}}
 	}
-	library := func(present, settling bool) *v1.RequestEvent {
+	library := func(present, settling bool, languages ...string) *v1.RequestEvent {
 		s.facts = &v1.LibraryTitleFacts{Present: present, Settling: settling}
+		if present {
+			s.facts.Files = []*v1.LibraryFileFacts{{AudioLanguages: languages}}
+		}
 		return &v1.RequestEvent{Event: &v1.RequestEvent_LibraryChanged{LibraryChanged: movie}}
 	}
 
@@ -180,9 +186,10 @@ func TestShoppingList(t *testing.T) {
 	}
 	s.problem = 0
 	s.hidden = true
-	want("bought for a library they cannot open", 1, "On the shopping list", library(true, false))
+	want("bought for a library they cannot open", 1, "On the shopping list", library(true, false, "fr"))
 	s.hidden = false
-	want("bought", 1, "DONE", library(true, false))
+	want("bought without the version they asked for", 1, "On the shopping list", library(true, false, "en"))
+	want("bought", 1, "DONE", library(true, false, "en", "fr"))
 	want("being replaced", 1, "DONE", library(false, true))
 	want("deleted", 1, "REMOVED", library(false, false))
 
@@ -193,6 +200,8 @@ func TestShoppingList(t *testing.T) {
 	if decide(approve, 2).GetStale() == nil {
 		t.Fatal("a cancelled request was approved")
 	}
+	ask(original)
+	want("bought in any language", 3, "DONE", library(true, false, "en"))
 	movie.ExternalIds = map[string]string{"imdb": "tt1254207"}
 	if ask(original).GetRefused() == nil {
 		t.Fatal("a movie without the ID its key is made of was taken")

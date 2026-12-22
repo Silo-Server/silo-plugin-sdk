@@ -160,8 +160,10 @@ Expose `APPROVE` and `DECLINE` actions on records that need a decision; the host
 | --- | --- |
 | `library_changed` | Call `LibraryFacts` and update affected records for that title. |
 | `record_due` | Continue background work for the record. |
-| `person_removed` | Stop external work for that user; the host has already deleted their records. |
+| `person_removed` | Stop external work for that user; the host deletes their records and private `data` before the event arrives. |
 | `watchlist_removed` | Decide whether to cancel any open request. |
+
+On `person_removed`, you can no longer read which external orders belonged to that person; orders already placed stay with the external service, so keep your own list outside the records if you must cancel them.
 
 ## Deletion
 
@@ -171,11 +173,11 @@ The host delays reporting a removal until a title, season, or file has stayed mi
 
 Assume the plugin process can exit at any point. Follow this sequence before writing to an external service:
 
-1. Commit your intent first: set phase to `WORKING`, save the lookup details you need in `data`, and set `due_at` later than the external call can take. The host rejects `WORKING` while approval is pending, preventing orders on records that need re-approval. Call the external service only after this commit succeeds.
+1. Commit your intent first: set phase to `WORKING`, save which server or account you are ordering from and any lookup details in `data`, and set `due_at` later than the external call can take. The host rejects `WORKING` while approval is pending, preventing orders on records that need re-approval. Call the external service only after this commit succeeds.
 2. Call the external service.
 3. Commit the result.
 
-If the plugin crashes between steps, the host delivers a `record_due` event to `Handle` once `due_at` passes. Check the external service for an existing order before sending a new one. Keep `due_at` set on any record that still needs polling or follow-up, and clear it once work finishes. Acknowledging `record_due` clears `due_at` if you did not change it, so commit a new `due_at` when you want another callback.
+If the plugin crashes between steps, the host delivers a `record_due` event to `Handle` once `due_at` passes. Check the server or account saved in `data` for an existing order, because settings may have changed. Finding no order does not prove there is none: the service may have accepted it and not show it yet. Send the order again only if the service itself refuses or merges duplicates. Otherwise keep the record, set phase to `ATTENTION`, and let a person decide. Keep `due_at` set on any record that still needs polling or follow-up, and clear it once work finishes. Acknowledging `record_due` clears `due_at` if you did not change it, so commit a new `due_at` when you want another callback.
 
 The host checks access and approval when a record enters `WORKING`, and skips those checks while it stays in `WORKING`. Before making a later external change that an administrator might have disallowed in the meantime, move the record back to `WAITING` and restart from step 1.
 
