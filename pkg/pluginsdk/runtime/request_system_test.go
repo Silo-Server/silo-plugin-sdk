@@ -109,3 +109,39 @@ func TestManifestServeConfigRejectsMismatchedRequestSystem(t *testing.T) {
 		}
 	}
 }
+
+type requestRules struct {
+	pluginv1.UnimplementedRequestRulesServer
+}
+
+func (requestRules) DescribeRules(_ context.Context, req *pluginv1.DescribeRequestRulesRequest) (*pluginv1.DescribeRequestRulesResponse, error) {
+	return &pluginv1.DescribeRequestRulesResponse{Rules: []*pluginv1.RequestRuleSummary{{Summary: req.GetRules()[0].GetName()}}}, nil
+}
+
+func TestRequestRulesNeedTheirDeclaration(t *testing.T) {
+	declared := requestSystemManifest()
+	declared.GetCapabilities()[0].GetRequestSystem().SupportsRules = true
+	system := WithRequestSystem(requestSystem{})
+
+	cfg, err := manifestServeConfig(declared, CapabilityServers{}, system, WithRequestRules(requestRules{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := serveConfigClient(t, cfg).RequestRules().DescribeRules(t.Context(),
+		&pluginv1.DescribeRequestRulesRequest{Rules: []*pluginv1.RequestRule{{Name: "Anime"}}})
+	if err != nil || got.GetRules()[0].GetSummary() != "Anime" {
+		t.Fatalf("DescribeRules = %v, %v", got, err)
+	}
+
+	for name, options := range map[string][]ServeManifestOption{
+		"no server":        {system},
+		"typed nil server": {system, WithRequestRules((*requestRules)(nil))},
+	} {
+		if _, err := manifestServeConfig(declared, CapabilityServers{}, options...); err == nil || !strings.Contains(err.Error(), "WithRequestRules") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := manifestServeConfig(requestSystemManifest(), CapabilityServers{}, system, WithRequestRules(requestRules{})); err == nil || !strings.Contains(err.Error(), "supports_rules") {
+		t.Errorf("a server without the declaration: %v", err)
+	}
+}

@@ -2,7 +2,9 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/capability"
@@ -54,6 +56,7 @@ type serveManifestOptions struct {
 	episodeOrders                pluginv1.EpisodeOrdersServer
 	requestFulfillment           pluginv1.RequestFulfillmentServer
 	requestSystem                pluginv1.RequestSystemServer
+	requestRules                 pluginv1.RequestRulesServer
 	configure                    ConfigureFunc
 }
 
@@ -150,6 +153,15 @@ func WithIssueTrackerMessages(server pluginv1.IssueTrackerMessagesServer) ServeM
 func WithRequestSystem(server pluginv1.RequestSystemServer) ServeManifestOption {
 	return func(options *serveManifestOptions) {
 		options.requestSystem = server
+	}
+}
+
+// WithRequestRules registers the RequestRules service (v0.43.0), with which
+// administrators make rules for a request system. Declare it with
+// supports_rules on the request_system.v1 capability.
+func WithRequestRules(server pluginv1.RequestRulesServer) ServeManifestOption {
+	return func(options *serveManifestOptions) {
+		options.requestRules = server
 	}
 }
 
@@ -330,6 +342,12 @@ func manifestServeConfig(
 	if err := checkRequestSystem(m, resolved.requestSystem != nil); err != nil {
 		return ServeConfig{}, err
 	}
+	if isNilServer(resolved.requestRules) {
+		resolved.requestRules = nil
+	}
+	if err := checkRequestRules(m, resolved.requestRules != nil); err != nil {
+		return ServeConfig{}, err
+	}
 	fulfillment, err := bindFulfillment(m, resolved.requestFulfillment)
 	if err != nil {
 		return ServeConfig{}, err
@@ -349,6 +367,7 @@ func manifestServeConfig(
 			episodeOrders:                resolved.episodeOrders,
 			requestFulfillment:           fulfillment,
 			requestSystem:                resolved.requestSystem,
+			requestRules:                 resolved.requestRules,
 		}),
 	}, nil
 }
@@ -395,6 +414,20 @@ func checkIssueTrackerMessages(m *pluginv1.PluginManifest, registered bool) erro
 	if registered && !declared {
 		return fmt.Errorf("runtime.WithIssueTrackerMessages registers IssueTrackerMessages but no %s capability sets relays_messages",
 			capability.IssueTracker)
+	}
+	return nil
+}
+
+// checkRequestRules requires supports_rules and its server to come together.
+func checkRequestRules(m *pluginv1.PluginManifest, registered bool) error {
+	declared := slices.ContainsFunc(m.GetCapabilities(), func(descriptor *pluginv1.CapabilityDescriptor) bool {
+		return descriptor.GetRequestSystem().GetSupportsRules()
+	})
+	if declared && !registered {
+		return errors.New("the request_system descriptor sets supports_rules but no RequestRules server is registered; pass runtime.WithRequestRules")
+	}
+	if registered && !declared {
+		return errors.New("runtime.WithRequestRules registers RequestRules but the request_system descriptor does not set supports_rules")
 	}
 	return nil
 }

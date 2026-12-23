@@ -82,7 +82,7 @@ On a host that does not support `RequestSystemHost`, every method returns an err
 - `refused`: a machine code and a user-facing message. Use `requestsystem.RefusedRequested` and `requestsystem.RefusedAvailable` when they apply so clients that do not display plugin copy can handle them.
 - `stale`: the record changed after the user loaded it.
 
-For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected. For movies and series, `title_facts` provides title details from the host, such as genres, original language, and whether the title is anime. It is unset for other media types or when the host could not look up the title.
+For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected. For movies and series, `title_facts` provides title details from the host, such as genres, original language, whether the title is anime, and the status of a series. It is unset for other media types or when the host could not look up the title.
 
 When `preview` is true, return only a form and write nothing. When `interactive` is false (such as a watchlist addition where `origin` is `watchlist`), no user is present to fill out a form, so apply your defaults or refuse.
 
@@ -154,14 +154,34 @@ A declined or failed request frees its limit slot. A request withdrawn by the re
 
 List every permission a record requires in `permissions`, and set `permission` on gated form options and actions. The host always applies `request` automatically. Because the host cannot inspect what you order from an external service, any record that can fetch 4K must include `request.4k`; omitting it bypasses the administrator's rules. Every `OTHER` action must name a permission.
 
-## Several services and rules
+## Rules
+
+Administrators can make rules such as "send anime to its own server" for any request plugin. Silo owns the rules: the list, its order, the conditions, the matching, and the editor. The plugin only says what a rule can set.
+
+Set `supports_rules` in the `request_system` descriptor and register the `RequestRules` service with `runtime.WithRequestRules`:
+
+| Call | Purpose |
+| --- | --- |
+| `RuleForm` | Returns the fields a rule for this media type can set, given the values entered so far, along with any field errors. Set `reloads` on any field that changes other fields, such as a server with its own folders. When `before_save` is true, also reject missing or unsuitable values. |
+| `DescribeRules` | Returns a one-line summary for each rule in the list, plus a `problem` message for any rule that can no longer be followed (such as one naming a removed server). `outcomes` describes how a request would be handled if all of the given rules matched it; Silo displays this when an administrator tests a title. The rule list waits at most five seconds for this call. Answer from settings and cached data; if you call an external service (for example, to look up a quality profile name), set a short timeout and answer without that lookup if it fails or times out. |
+
+Each `Act` call except `CANCEL` and `DECLINE` carries `rules`: every matching enabled rule, in the administrator's order, with the `values` saved from your form. How they combine is up to the plugin. Silo's settings page tells administrators that the first matching rule that sets an option decides it, so follow that behavior unless you have a reason not to. A rule that leaves a field empty defers to later rules. If your plugin combines rules differently, say so in the `help` text of the affected fields. A rule can also tie dependent fields to a choice: when a rule chooses a server, for example, its folder and quality profile can apply only with that server. In `outcomes`, set `rule_id` to the deciding rule, or leave it empty when none or several rules did.
+
+For `CREATE`, Silo matches the title and the requester. For an action on an existing record, it matches the record's title and the original requester, regardless of who performs the action, using the current rules. Silo matches against the title details from when the request was made, so a later approval or retry sees the same details even if the title's genres or rating have changed since. When Silo needs movie or series details and cannot look them up, it fails the action temporarily instead of skipping a rule.
+
+`Handle` does not receive rules. Save what the order needs in the record's `data`, and read `rules` again when someone approves or retries. Saved rule values can outlive the settings they refer to, so if a rule names something that no longer exists, set the record's phase to `ATTENTION` instead of ordering from another service.
+
+Movie and series rules can match on anime, genre, keyword, language, country, year, rating, and requester; movie rules also on studio, and series rules on network and series status. Rules for other media types can match on year, rating, and requester.
+
+## Several services
 
 The contract does not limit how many services a plugin orders from or how it chooses one:
 
+- **Let administrators choose.** Support [rules](#rules).
 - **Choose by title, user, or form.** `title_facts` describes the title, `viewer.group_ids` lists the user's access groups, and a form field can let the user choose. Save the result in the record's `data`, because `Handle` sees the record, not the user or `title_facts`.
 - **Restrict choices.** Declare a permission for each version or service an administrator may want to restrict, and include it on both the form option and the record.
 - **Add steps.** An `OTHER` action can do anything the plugin needs, such as its own second approval. Silo's approval still applies.
-- **Settings.** `global_config_schema` works for a fixed set of entries, which Silo renders and validates. For a list of services or rules, serve a page with `http_routes.v1` and save entries with `SetGlobalConfigEntry` under your own keys. Those entries reach `Configure` on every Silo server like any other entry, and Silo does not show them to administrators.
+- **Settings.** `global_config_schema` declares settings that Silo renders, validates, and stores. For a list, such as one entry per server, set [`repeatable`](../README.md#settings-checks) on the entry. For settings Silo's forms cannot show, serve a page with `http_routes.v1` and save entries with `SetGlobalConfigEntry` under your own keys.
 
 ## Personal data
 
@@ -204,6 +224,6 @@ The host checks access and approval when a record enters `WORKING`, and skips th
 
 ## Validation helpers
 
-`pkg/pluginsdk/requestsystem` exports the shared permission keys, contract limits, `OpenPhase`, and shape checks shared by plugins and hosts: `ValidateDescription`, `ValidateFoundTitles`, `ValidateMediaType`, `ValidateActionResponse`, `ValidateRecordWrite`, and `ValidateNotification`. Run these in your tests. They validate message shape, field lengths, and required values; the host still enforces declared permissions, limits, approval, revisions, and unique keys.
+`pkg/pluginsdk/requestsystem` exports the shared permission keys, contract limits, `OpenPhase`, and shape checks shared by plugins and hosts: `ValidateDescription`, `ValidateFoundTitles`, `ValidateRuleForm`, `ValidateRuleDescriptions`, `ValidateMediaType`, `ValidateActionResponse`, `ValidateRecordWrite`, and `ValidateNotification`. Run these in your tests. They validate message shape, field lengths, and required values; the host still enforces declared permissions, limits, approval, revisions, and unique keys.
 
 String limits: names, labels, and form titles allow up to 120 characters; details, reasons, messages, help text, and title names allow up to 500 characters.

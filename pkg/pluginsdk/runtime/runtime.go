@@ -102,6 +102,7 @@ type optionalServices struct {
 	episodeOrders                pluginv1.EpisodeOrdersServer
 	requestFulfillment           pluginv1.RequestFulfillmentServer
 	requestSystem                pluginv1.RequestSystemServer
+	requestRules                 pluginv1.RequestRulesServer
 }
 
 func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalServices) plugin.PluginSet {
@@ -111,7 +112,7 @@ func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalS
 		optional.networkIdentityAuth == nil && optional.configurationChecks == nil &&
 		optional.notificationChannel == nil && optional.watchSyncCustomLists == nil &&
 		optional.issueTracker == nil && optional.issueTrackerMessages == nil && optional.episodeOrders == nil && optional.requestFulfillment == nil &&
-		optional.requestSystem == nil {
+		optional.requestSystem == nil && optional.requestRules == nil {
 		return DefaultPluginSet(servers)
 	}
 	return plugin.PluginSet{
@@ -229,6 +230,13 @@ func (c *Client) RequestSystem() pluginv1.RequestSystemClient {
 	return pluginv1.NewRequestSystemClient(c.conn)
 }
 
+// RequestRules returns the client for the rules of a request system, added in
+// v0.43.0. Call it only for a capability whose descriptor sets supports_rules;
+// other plugins answer Unimplemented.
+func (c *Client) RequestRules() pluginv1.RequestRulesClient {
+	return pluginv1.NewRequestRulesClient(c.conn)
+}
+
 func (c *Client) HttpRoutes() pluginv1.HttpRoutesClient {
 	return pluginv1.NewHttpRoutesClient(c.conn)
 }
@@ -292,6 +300,9 @@ func (p *grpcPluginWithOptionalServices) GRPCServer(
 	}
 	if p.optional.requestSystem != nil {
 		pluginv1.RegisterRequestSystemServer(server, p.optional.requestSystem)
+	}
+	if p.optional.requestRules != nil {
+		pluginv1.RegisterRequestRulesServer(server, p.optional.requestRules)
 	}
 	if p.optional.episodeOrders != nil {
 		pluginv1.RegisterEpisodeOrdersServer(server, p.optional.episodeOrders)
