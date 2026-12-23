@@ -3,6 +3,7 @@ package requestsystem
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,11 +17,19 @@ import (
 
 var (
 	// token is the shape of a permission key and of the other short names a
-	// plugin chooses: action and field ids, styles, field types, external id
-	// providers and refusal codes.
-	token      = regexp.MustCompile(`^[a-z0-9._-]{1,64}$`)
-	mediaTypes = []string{"movie", "series"}
+	// plugin chooses: media types, action and field ids, styles, field types,
+	// external id providers and refusal codes.
+	token = regexp.MustCompile(`^[a-z0-9._-]{1,64}$`)
 )
+
+// ValidateMediaType checks the shape of a media type: 1 to 64 lowercase
+// letters, digits, dots, dashes or underscores. "all" is kept for clients.
+func ValidateMediaType(mediaType string) error {
+	if !token.MatchString(mediaType) || mediaType == "all" {
+		return fmt.Errorf("invalid media type %q", mediaType)
+	}
+	return nil
+}
 
 // ValidatePermissionKey checks a permission key: 1 to 64 lowercase letters,
 // digits, dots, dashes or underscores. A key starting with "request." must be
@@ -43,7 +52,18 @@ func ValidateDescription(resp *pluginv1.DescribeRequestSystemResponse) error {
 	if len(resp.GetMediaTypes()) == 0 {
 		return errors.New("at least one media type is required")
 	}
-	if err := checkMediaTypes(resp.GetMediaTypes(), mediaTypes); err != nil {
+	if len(resp.GetMediaTypes()) > MaxMediaTypes {
+		return fmt.Errorf("more than %d media types", MaxMediaTypes)
+	}
+	for i, mediaType := range resp.GetMediaTypes() {
+		if err := ValidateMediaType(mediaType); err != nil {
+			return err
+		}
+		if slices.Contains(resp.GetMediaTypes()[:i], mediaType) {
+			return fmt.Errorf("duplicate media type %q", mediaType)
+		}
+	}
+	if err := checkMediaTypeNames(resp); err != nil {
 		return err
 	}
 	if len(resp.GetPermissions()) > MaxPermissions {
@@ -71,6 +91,62 @@ func ValidateDescription(resp *pluginv1.DescribeRequestSystemResponse) error {
 		return requiredText("problem", resp.GetProblem())
 	}
 	return optionalText("problem", resp.GetProblem())
+}
+
+// checkMediaTypeNames wants a name for every type a client has no word for.
+func checkMediaTypeNames(resp *pluginv1.DescribeRequestSystemResponse) error {
+	names := resp.GetMediaTypeNames()
+	for mediaType, name := range names {
+		if !slices.Contains(resp.GetMediaTypes(), mediaType) {
+			return fmt.Errorf("a name for media type %q, which is not declared", mediaType)
+		}
+		if err := requiredLine("media type name", name); err != nil {
+			return err
+		}
+	}
+	for _, mediaType := range resp.GetMediaTypes() {
+		if names[mediaType] == "" && mediaType != MediaMovie && mediaType != MediaSeries {
+			return fmt.Errorf("media type %q needs a name", mediaType)
+		}
+	}
+	return nil
+}
+
+// ValidateFoundTitles checks a FindTitles response for one media type.
+func ValidateFoundTitles(mediaType string, resp *pluginv1.FindRequestTitlesResponse) error {
+	if len(resp.GetTitles()) > MaxFoundTitles {
+		return fmt.Errorf("more than %d titles", MaxFoundTitles)
+	}
+	for _, match := range resp.GetTitles() {
+		if err := validateTitle(match.GetTitle()); err != nil {
+			return err
+		}
+		if match.GetTitle().GetMediaType() != mediaType {
+			return fmt.Errorf("a title of media type %q in an answer about %q", match.GetTitle().GetMediaType(), mediaType)
+		}
+		if err := errors.Join(
+			optionalText("description", match.GetDescription()),
+			optionalLine("content rating", match.GetContentRating()),
+			checkImageURL(match.GetImageUrl()),
+		); err != nil {
+			return err
+		}
+	}
+	if len(resp.GetNextPageToken()) > MaxPageTokenBytes {
+		return fmt.Errorf("next page token is longer than %d bytes", MaxPageTokenBytes)
+	}
+	return nil
+}
+
+func checkImageURL(value string) error {
+	if value == "" {
+		return nil
+	}
+	address, err := url.Parse(value)
+	if err != nil || address.Scheme != "https" || address.Hostname() == "" || address.User != nil || len(value) > MaxURLBytes {
+		return fmt.Errorf("image url must be an https address of at most %d bytes", MaxURLBytes)
+	}
+	return nil
 }
 
 func checkMediaTypes(got, allowed []string) error {
@@ -266,7 +342,7 @@ func validateRecord(record *pluginv1.RequestRecord) error {
 	if err := validateTitle(record.GetTitle()); err != nil {
 		return err
 	}
-	if len(record.GetSeasons()) > 0 && record.GetTitle().GetMediaType() != "series" {
+	if len(record.GetSeasons()) > 0 && record.GetTitle().GetMediaType() != MediaSeries {
 		return errors.New("only a series has seasons")
 	}
 	seasons := map[int32]bool{}
@@ -340,8 +416,8 @@ func validateRecord(record *pluginv1.RequestRecord) error {
 }
 
 func validateTitle(title *pluginv1.RequestTitle) error {
-	if !slices.Contains(mediaTypes, title.GetMediaType()) {
-		return fmt.Errorf("unsupported media type %q", title.GetMediaType())
+	if err := ValidateMediaType(title.GetMediaType()); err != nil {
+		return err
 	}
 	if len(title.GetExternalIds()) == 0 {
 		return errors.New("title needs an external id")
@@ -360,7 +436,10 @@ func validateTitle(title *pluginv1.RequestTitle) error {
 	if strings.TrimSpace(title.GetName()) == "" {
 		return errors.New("title name is required")
 	}
-	return checkText("title name", title.GetName(), MaxTextRunes, false)
+	return errors.Join(
+		checkText("title name", title.GetName(), MaxTextRunes, false),
+		checkText("title creator", title.GetCreator(), MaxTextRunes, false),
+	)
 }
 
 func validatePhase(phase pluginv1.RequestPhase) error {

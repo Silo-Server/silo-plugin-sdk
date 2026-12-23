@@ -87,6 +87,17 @@ func (c *RequestSystemClient) find(ctx context.Context, req *pluginv1.FindReques
 	}
 }
 
+// ListRecords returns a page of the plugin's own records with their private
+// data, newest first, and the token of the next page, empty on the last. Pass
+// "" for the first page. openOnly keeps the records whose phase is open.
+func (c *RequestSystemClient) ListRecords(ctx context.Context, openOnly bool, pageToken string) ([]*pluginv1.RequestRecord, string, error) {
+	resp, err := c.rpc.ListRequestRecords(ctx, &pluginv1.ListRequestRecordsRequest{OpenOnly: openOnly, PageToken: pageToken})
+	if err != nil {
+		return nil, "", requestSystemError(err)
+	}
+	return resp.GetRecords(), resp.GetNextPageToken(), nil
+}
+
 // Commit applies every write or none. It takes at most
 // requestsystem.MaxCommitWrites writes. actToken is the act_token of the Act
 // call being answered; pass "" from Handle.

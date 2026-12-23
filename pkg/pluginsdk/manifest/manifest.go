@@ -191,15 +191,24 @@ func Validate(manifest *pluginv1.PluginManifest) error {
 		if err := validateConfigSchema(schema); err != nil {
 			return err
 		}
+		if err := validateGlobalConfigChecks(manifest, schema); err != nil {
+			return err
+		}
 	}
 	for _, schema := range manifest.UserConfigSchema {
 		if err := validateConfigSchema(schema); err != nil {
+			return err
+		}
+		if err := refuseGlobalConfigChecks(schema); err != nil {
 			return err
 		}
 	}
 	for _, c := range manifest.GetCapabilities() {
 		for _, cs := range c.GetConfigSchema() {
 			if err := validateConfigSchema(cs); err != nil {
+				return fmt.Errorf("capability %q config schema: %w", c.GetId(), err)
+			}
+			if err := refuseGlobalConfigChecks(cs); err != nil {
 				return fmt.Errorf("capability %q config schema: %w", c.GetId(), err)
 			}
 		}
@@ -705,6 +714,38 @@ func hasDisallowedControl(value string, allowMarkdownWhitespace bool) bool {
 		return true
 	}
 	return false
+}
+
+// validateGlobalConfigChecks checks what a global configuration entry declares
+// about saving it.
+func validateGlobalConfigChecks(manifest *pluginv1.PluginManifest, schema *pluginv1.ConfigSchema) error {
+	if schema.GetCheckBeforeSave() && !SupportsConfigurationCheck(manifest) {
+		return fmt.Errorf("plugin config schema %q sets check_before_save without the manifest metadata %q: true", schema.GetKey(), ConfigurationCheckKey)
+	}
+	if len(schema.GetDestinationFields()) == 0 {
+		return nil
+	}
+	var parsed struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal([]byte(schema.GetJsonSchema()), &parsed); err != nil {
+		return fmt.Errorf("plugin config schema %q has invalid json_schema: %w", schema.GetKey(), err)
+	}
+	for _, field := range schema.GetDestinationFields() {
+		if _, ok := parsed.Properties[field]; !ok {
+			return fmt.Errorf("plugin config schema %q destination_fields references unknown field %q", schema.GetKey(), field)
+		}
+	}
+	return nil
+}
+
+// refuseGlobalConfigChecks refuses fields that hosts only act on for global
+// configuration, so a plugin cannot rely on them elsewhere.
+func refuseGlobalConfigChecks(schema *pluginv1.ConfigSchema) error {
+	if schema.GetCheckBeforeSave() || len(schema.GetDestinationFields()) > 0 {
+		return fmt.Errorf("plugin config schema %q sets check_before_save or destination_fields, which only global_config_schema supports", schema.GetKey())
+	}
+	return nil
 }
 
 func validateConfigSchema(schema *pluginv1.ConfigSchema) error {

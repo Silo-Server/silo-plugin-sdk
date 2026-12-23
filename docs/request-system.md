@@ -49,9 +49,10 @@ The plugin implements `RequestSystem`:
 
 | Call | Purpose |
 | --- | --- |
-| `Describe` | Reports supported media types, plugin permissions, and readiness. Must not write state or wait on external services. |
+| `Describe` | Reports supported media types, display headings for custom types (`media_type_names`), plugin permissions, and readiness. Must not write state or wait on external services. |
 | `Act` | Handles one user action: create, approve, decline, cancel, retry, or a plugin-defined action. |
 | `Handle` | Processes up to 50 events covering library, account, and watchlist changes, plus records whose `due_at` has passed. |
+| `FindTitles` | Searches for titles of media types other than movies and series, or looks one up by external IDs. Must not write state. |
 
 Each Silo server runs its own copy of the plugin. Because another server may save updated settings, the host can call `Configure` again while the plugin is running. Replace your in-memory settings with the ones delivered by `Configure`.
 
@@ -60,11 +61,14 @@ The host exposes `RequestSystemHost` to installations that declare `request_syst
 | Method | Purpose |
 | --- | --- |
 | `GetRecords` | Reads up to 100 records by ID, including private `data`. |
-| `FindRecordsByTitle`, `FindRecordsByUniqueKey` | Returns every matching record, newest first. General queries are not supported. |
+| `FindRecordsByTitle`, `FindRecordsByUniqueKey` | Returns every matching record, newest first. |
+| `ListRecords` | `ListRecords(ctx, openOnly, pageToken)` returns up to 100 of the plugin's own records per page, newest first, with private `data`. It never returns another plugin's records. |
 | `Commit` | Applies up to 50 creates, updates, and deletes atomically. |
-| `LibraryFacts` | Returns server-wide library holdings for up to 50 titles: seasons, episodes, quality, audio languages, and air dates. Use this for fulfillment decisions, never for user display. |
+| `LibraryFacts` | Returns server-wide library holdings for up to 50 titles: seasons, episodes, quality, audio languages, and air dates, or `untracked` for types Silo does not find in its libraries. Use this for fulfillment decisions, never for user display. |
 | `LibraryFactsFor` | Returns the same facts filtered to what a specific account and profile may see. |
 | `Notify` | Sends a notification about a record to the requester or to approvers. |
+
+Records can be listed or found by title or unique key, nothing else.
 
 On a host that does not support `RequestSystemHost`, every method returns an error matching `runtimehost.ErrRequestSystemUnsupported` via `errors.Is`.
 
@@ -78,7 +82,7 @@ On a host that does not support `RequestSystemHost`, every method returns an err
 - `refused`: a machine code and a user-facing message. Use `requestsystem.RefusedRequested` and `requestsystem.RefusedAvailable` when they apply so clients that do not display plugin copy can handle them.
 - `stale`: the record changed after the user loaded it.
 
-For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected.
+For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected. For movies and series, `title_facts` provides title details from the host, such as genres, original language, and whether the title is anime. It is unset for other media types or when the host could not look up the title.
 
 When `preview` is true, return only a form and write nothing. When `interactive` is false (such as a watchlist addition where `origin` is `watchlist`), no user is present to fill out a form, so apply your defaults or refuse.
 
@@ -130,17 +134,34 @@ At most one open record can hold a given unique key. Use unique keys to prevent 
 
 `data` holds up to 64 KiB of plugin-private bytes, stored encrypted by the host. All other record fields are used by the host or shown to users.
 
+## Other types of title
+
+`media_types` in `Describe` can be `movie`, `series`, or any other lowercase word such as `audiobook` or `music` (1 to 64 lowercase letters, digits, dots, dashes, or underscores, excluding `all`). Every type other than `movie` and `series` needs a heading in `media_type_names`, such as `"Audiobooks"`. `seasons`, `title_seasons`, and `title_facts` stay for movies and series only.
+
+Silo looks up movies and series itself. For every other type, it calls `FindTitles` with either a `query` a person typed or a `title` holding external IDs from an earlier answer. Return up to 50 matches: the `title` (external IDs by provider, name, and optional year and `creator`, such as the author or artist), and optional `description`, https `image_url` (clients load it directly from there), and `content_rating`. `FindTitles` must not write state. Silo looks the title up again by its IDs before every request instead of trusting the client, and stores the title the plugin returned. A title without a rating is hidden from profiles with a rating limit. Silo has no search screen for other types yet: the server API can search them, but no Silo client shows it.
+
+Silo finds `movie`, `series`, `audiobook`, and `ebook` titles in its libraries by external ID. For any other type, `LibraryFacts` sets `untracked`: `present` then says nothing, no `library_changed` comes, and the plugin decides by its own service when the request is done. A book's removal is reported only after Silo has seen the book in the library.
+
 ## Permissions
 
 Three permission keys are shared across request systems: `request`, `request.4k`, and `request.approve`. Their settings carry over if an administrator switches plugins. Plugin-specific keys must be 1 to 64 lowercase letters, digits, dots, dashes, or underscores, must not start with `request.`, and belong only to your plugin.
 
 Declare permissions in `Describe` with a key, name, description, media types, and suggested level. Declaring a permission never grants it. An administrator can accept suggested levels once during initial setup; permissions added in later versions start off.
 
-Users hold each permission as off, needs approval, or allowed, with an optional count limit over a day window tracked separately for movies and series. `viewer.grants` lists what the user holds for the current call so you can tailor forms. The host checks permissions again during `Commit`.
+Users hold each permission as off, needs approval, or allowed, with an optional count limit over a day window tracked separately per media type. Administrators can also set access, approval, and limits for the basic `request` permission per media type. `viewer.grants` lists what the user holds for the title's media type in the current call, including any per-type `request` setting, so you can tailor forms. The host checks permissions again during `Commit`.
 
 A declined or failed request frees its limit slot. A request withdrawn by the requester keeps its slot so users cannot bypass limits by requesting and canceling repeatedly.
 
 List every permission a record requires in `permissions`, and set `permission` on gated form options and actions. The host always applies `request` automatically. Because the host cannot inspect what you order from an external service, any record that can fetch 4K must include `request.4k`; omitting it bypasses the administrator's rules. Every `OTHER` action must name a permission.
+
+## Several services and rules
+
+The contract does not limit how many services a plugin orders from or how it chooses one:
+
+- **Choose by title, user, or form.** `title_facts` describes the title, `viewer.group_ids` lists the user's access groups, and a form field can let the user choose. Save the result in the record's `data`, because `Handle` sees the record, not the user or `title_facts`.
+- **Restrict choices.** Declare a permission for each version or service an administrator may want to restrict, and include it on both the form option and the record.
+- **Add steps.** An `OTHER` action can do anything the plugin needs, such as its own second approval. Silo's approval still applies.
+- **Settings.** `global_config_schema` works for a fixed set of entries, which Silo renders and validates. For a list of services or rules, serve a page with `http_routes.v1` and save entries with `SetGlobalConfigEntry` under your own keys. Those entries reach `Configure` on every Silo server like any other entry, and Silo does not show them to administrators.
 
 ## Personal data
 
@@ -183,6 +204,6 @@ The host checks access and approval when a record enters `WORKING`, and skips th
 
 ## Validation helpers
 
-`pkg/pluginsdk/requestsystem` exports the shared permission keys, contract limits, `OpenPhase`, and shape checks shared by plugins and hosts: `ValidateDescription`, `ValidateActionResponse`, `ValidateRecordWrite`, and `ValidateNotification`. Run these in your tests. They validate message shape, field lengths, and required values; the host still enforces declared permissions, limits, approval, revisions, and unique keys.
+`pkg/pluginsdk/requestsystem` exports the shared permission keys, contract limits, `OpenPhase`, and shape checks shared by plugins and hosts: `ValidateDescription`, `ValidateFoundTitles`, `ValidateMediaType`, `ValidateActionResponse`, `ValidateRecordWrite`, and `ValidateNotification`. Run these in your tests. They validate message shape, field lengths, and required values; the host still enforces declared permissions, limits, approval, revisions, and unique keys.
 
 String limits: names, labels, and form titles allow up to 120 characters; details, reasons, messages, help text, and title names allow up to 500 characters.

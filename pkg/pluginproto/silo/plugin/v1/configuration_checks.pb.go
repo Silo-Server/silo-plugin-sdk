@@ -26,7 +26,15 @@ type TestConfigurationRequest struct {
 	// Staged configuration in the same shape as ConfigureRequest.config: every
 	// global config entry, with the one being edited replaced by its unsaved
 	// value. Secret fields carry plaintext.
-	Config        []*ConfigEntry `protobuf:"bytes,1,rep,name=config,proto3" json:"config,omitempty"`
+	Config []*ConfigEntry `protobuf:"bytes,1,rep,name=config,proto3" json:"config,omitempty"`
+	// Key of the entry being edited. Empty from a host that predates the field,
+	// or when the host checks several edited entries at once.
+	EditedKey string `protobuf:"bytes,2,opt,name=edited_key,json=editedKey,proto3" json:"edited_key,omitempty"`
+	// True when the host stores the edited entry if this check passes, so the
+	// plugin should also refuse missing or unsuitable choices. False for a
+	// check the administrator asked for while still filling in the form. An
+	// entry with no values removes the settings.
+	BeforeSave    bool `protobuf:"varint,3,opt,name=before_save,json=beforeSave,proto3" json:"before_save,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -68,6 +76,20 @@ func (x *TestConfigurationRequest) GetConfig() []*ConfigEntry {
 	return nil
 }
 
+func (x *TestConfigurationRequest) GetEditedKey() string {
+	if x != nil {
+		return x.EditedKey
+	}
+	return ""
+}
+
+func (x *TestConfigurationRequest) GetBeforeSave() bool {
+	if x != nil {
+		return x.BeforeSave
+	}
+	return false
+}
+
 type TestConfigurationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// True when the settings work.
@@ -75,7 +97,14 @@ type TestConfigurationResponse struct {
 	// Why the check failed and what to change, shown to the operator when ok
 	// is false. Hosts show their own success text when ok is true. Never
 	// include secrets.
-	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// Choices for the edited entry's fields that declare dynamic_options, by
+	// field key. The host offers them in place of the field's own options, and
+	// uses them whether or not the check passed.
+	OptionsByField map[string]*ConfigOptionList `protobuf:"bytes,3,rep,name=options_by_field,json=optionsByField,proto3" json:"options_by_field,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// What to change in the edited entry, by field key. The host shows each at
+	// its field. Set ok to false with them, and never include secrets.
+	FieldErrors   map[string]string `protobuf:"bytes,4,rep,name=field_errors,json=fieldErrors,proto3" json:"field_errors,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -124,16 +153,42 @@ func (x *TestConfigurationResponse) GetMessage() string {
 	return ""
 }
 
+func (x *TestConfigurationResponse) GetOptionsByField() map[string]*ConfigOptionList {
+	if x != nil {
+		return x.OptionsByField
+	}
+	return nil
+}
+
+func (x *TestConfigurationResponse) GetFieldErrors() map[string]string {
+	if x != nil {
+		return x.FieldErrors
+	}
+	return nil
+}
+
 var File_silo_plugin_v1_configuration_checks_proto protoreflect.FileDescriptor
 
 const file_silo_plugin_v1_configuration_checks_proto_rawDesc = "" +
 	"\n" +
-	")silo/plugin/v1/configuration_checks.proto\x12\x0esilo.plugin.v1\x1a\x1bsilo/plugin/v1/common.proto\"O\n" +
+	")silo/plugin/v1/configuration_checks.proto\x12\x0esilo.plugin.v1\x1a\x1bsilo/plugin/v1/common.proto\x1a#silo/plugin/v1/request_router.proto\"\x8f\x01\n" +
 	"\x18TestConfigurationRequest\x123\n" +
-	"\x06config\x18\x01 \x03(\v2\x1b.silo.plugin.v1.ConfigEntryR\x06config\"E\n" +
+	"\x06config\x18\x01 \x03(\v2\x1b.silo.plugin.v1.ConfigEntryR\x06config\x12\x1d\n" +
+	"\n" +
+	"edited_key\x18\x02 \x01(\tR\teditedKey\x12\x1f\n" +
+	"\vbefore_save\x18\x03 \x01(\bR\n" +
+	"beforeSave\"\xb2\x03\n" +
 	"\x19TestConfigurationResponse\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage2\x7f\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12g\n" +
+	"\x10options_by_field\x18\x03 \x03(\v2=.silo.plugin.v1.TestConfigurationResponse.OptionsByFieldEntryR\x0eoptionsByField\x12]\n" +
+	"\ffield_errors\x18\x04 \x03(\v2:.silo.plugin.v1.TestConfigurationResponse.FieldErrorsEntryR\vfieldErrors\x1ac\n" +
+	"\x13OptionsByFieldEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x126\n" +
+	"\x05value\x18\x02 \x01(\v2 .silo.plugin.v1.ConfigOptionListR\x05value:\x028\x01\x1a>\n" +
+	"\x10FieldErrorsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\x7f\n" +
 	"\x13ConfigurationChecks\x12h\n" +
 	"\x11TestConfiguration\x12(.silo.plugin.v1.TestConfigurationRequest\x1a).silo.plugin.v1.TestConfigurationResponseBPZNgithub.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1b\x06proto3"
 
@@ -149,21 +204,27 @@ func file_silo_plugin_v1_configuration_checks_proto_rawDescGZIP() []byte {
 	return file_silo_plugin_v1_configuration_checks_proto_rawDescData
 }
 
-var file_silo_plugin_v1_configuration_checks_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_silo_plugin_v1_configuration_checks_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_silo_plugin_v1_configuration_checks_proto_goTypes = []any{
 	(*TestConfigurationRequest)(nil),  // 0: silo.plugin.v1.TestConfigurationRequest
 	(*TestConfigurationResponse)(nil), // 1: silo.plugin.v1.TestConfigurationResponse
-	(*ConfigEntry)(nil),               // 2: silo.plugin.v1.ConfigEntry
+	nil,                               // 2: silo.plugin.v1.TestConfigurationResponse.OptionsByFieldEntry
+	nil,                               // 3: silo.plugin.v1.TestConfigurationResponse.FieldErrorsEntry
+	(*ConfigEntry)(nil),               // 4: silo.plugin.v1.ConfigEntry
+	(*ConfigOptionList)(nil),          // 5: silo.plugin.v1.ConfigOptionList
 }
 var file_silo_plugin_v1_configuration_checks_proto_depIdxs = []int32{
-	2, // 0: silo.plugin.v1.TestConfigurationRequest.config:type_name -> silo.plugin.v1.ConfigEntry
-	0, // 1: silo.plugin.v1.ConfigurationChecks.TestConfiguration:input_type -> silo.plugin.v1.TestConfigurationRequest
-	1, // 2: silo.plugin.v1.ConfigurationChecks.TestConfiguration:output_type -> silo.plugin.v1.TestConfigurationResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 0: silo.plugin.v1.TestConfigurationRequest.config:type_name -> silo.plugin.v1.ConfigEntry
+	2, // 1: silo.plugin.v1.TestConfigurationResponse.options_by_field:type_name -> silo.plugin.v1.TestConfigurationResponse.OptionsByFieldEntry
+	3, // 2: silo.plugin.v1.TestConfigurationResponse.field_errors:type_name -> silo.plugin.v1.TestConfigurationResponse.FieldErrorsEntry
+	5, // 3: silo.plugin.v1.TestConfigurationResponse.OptionsByFieldEntry.value:type_name -> silo.plugin.v1.ConfigOptionList
+	0, // 4: silo.plugin.v1.ConfigurationChecks.TestConfiguration:input_type -> silo.plugin.v1.TestConfigurationRequest
+	1, // 5: silo.plugin.v1.ConfigurationChecks.TestConfiguration:output_type -> silo.plugin.v1.TestConfigurationResponse
+	5, // [5:6] is the sub-list for method output_type
+	4, // [4:5] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_configuration_checks_proto_init() }
@@ -172,13 +233,14 @@ func file_silo_plugin_v1_configuration_checks_proto_init() {
 		return
 	}
 	file_silo_plugin_v1_common_proto_init()
+	file_silo_plugin_v1_request_router_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_silo_plugin_v1_configuration_checks_proto_rawDesc), len(file_silo_plugin_v1_configuration_checks_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -19,9 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	RequestSystem_Describe_FullMethodName = "/silo.plugin.v1.RequestSystem/Describe"
-	RequestSystem_Act_FullMethodName      = "/silo.plugin.v1.RequestSystem/Act"
-	RequestSystem_Handle_FullMethodName   = "/silo.plugin.v1.RequestSystem/Handle"
+	RequestSystem_Describe_FullMethodName   = "/silo.plugin.v1.RequestSystem/Describe"
+	RequestSystem_Act_FullMethodName        = "/silo.plugin.v1.RequestSystem/Act"
+	RequestSystem_Handle_FullMethodName     = "/silo.plugin.v1.RequestSystem/Handle"
+	RequestSystem_FindTitles_FullMethodName = "/silo.plugin.v1.RequestSystem/FindTitles"
 )
 
 // RequestSystemClient is the client API for RequestSystem service.
@@ -48,6 +49,10 @@ type RequestSystemClient interface {
 	// of order, so read the current record before changing it. Acknowledge an
 	// event of a kind you do not know: a later host may send new ones.
 	Handle(ctx context.Context, in *HandleRequestEventsRequest, opts ...grpc.CallOption) (*HandleRequestEventsResponse, error)
+	// FindTitles searches for titles, or looks one up by its IDs. The host has
+	// its own source for movies and series and calls this for every other media
+	// type the plugin takes. It must not write.
+	FindTitles(ctx context.Context, in *FindRequestTitlesRequest, opts ...grpc.CallOption) (*FindRequestTitlesResponse, error)
 }
 
 type requestSystemClient struct {
@@ -88,6 +93,16 @@ func (c *requestSystemClient) Handle(ctx context.Context, in *HandleRequestEvent
 	return out, nil
 }
 
+func (c *requestSystemClient) FindTitles(ctx context.Context, in *FindRequestTitlesRequest, opts ...grpc.CallOption) (*FindRequestTitlesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FindRequestTitlesResponse)
+	err := c.cc.Invoke(ctx, RequestSystem_FindTitles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RequestSystemServer is the server API for RequestSystem service.
 // All implementations should embed UnimplementedRequestSystemServer
 // for forward compatibility.
@@ -112,6 +127,10 @@ type RequestSystemServer interface {
 	// of order, so read the current record before changing it. Acknowledge an
 	// event of a kind you do not know: a later host may send new ones.
 	Handle(context.Context, *HandleRequestEventsRequest) (*HandleRequestEventsResponse, error)
+	// FindTitles searches for titles, or looks one up by its IDs. The host has
+	// its own source for movies and series and calls this for every other media
+	// type the plugin takes. It must not write.
+	FindTitles(context.Context, *FindRequestTitlesRequest) (*FindRequestTitlesResponse, error)
 }
 
 // UnimplementedRequestSystemServer should be embedded to have
@@ -129,6 +148,9 @@ func (UnimplementedRequestSystemServer) Act(context.Context, *RequestActionReque
 }
 func (UnimplementedRequestSystemServer) Handle(context.Context, *HandleRequestEventsRequest) (*HandleRequestEventsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Handle not implemented")
+}
+func (UnimplementedRequestSystemServer) FindTitles(context.Context, *FindRequestTitlesRequest) (*FindRequestTitlesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FindTitles not implemented")
 }
 func (UnimplementedRequestSystemServer) testEmbeddedByValue() {}
 
@@ -204,6 +226,24 @@ func _RequestSystem_Handle_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RequestSystem_FindTitles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FindRequestTitlesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RequestSystemServer).FindTitles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RequestSystem_FindTitles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RequestSystemServer).FindTitles(ctx, req.(*FindRequestTitlesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RequestSystem_ServiceDesc is the grpc.ServiceDesc for RequestSystem service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -223,6 +263,10 @@ var RequestSystem_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "Handle",
 			Handler:    _RequestSystem_Handle_Handler,
 		},
+		{
+			MethodName: "FindTitles",
+			Handler:    _RequestSystem_FindTitles_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "silo/plugin/v1/request_system.proto",
@@ -231,6 +275,7 @@ var RequestSystem_ServiceDesc = grpc.ServiceDesc{
 const (
 	RequestSystemHost_GetRequestRecords_FullMethodName    = "/silo.plugin.v1.RequestSystemHost/GetRequestRecords"
 	RequestSystemHost_FindRequestRecords_FullMethodName   = "/silo.plugin.v1.RequestSystemHost/FindRequestRecords"
+	RequestSystemHost_ListRequestRecords_FullMethodName   = "/silo.plugin.v1.RequestSystemHost/ListRequestRecords"
 	RequestSystemHost_CommitRequestRecords_FullMethodName = "/silo.plugin.v1.RequestSystemHost/CommitRequestRecords"
 	RequestSystemHost_GetLibraryFacts_FullMethodName      = "/silo.plugin.v1.RequestSystemHost/GetLibraryFacts"
 	RequestSystemHost_NotifyRequest_FullMethodName        = "/silo.plugin.v1.RequestSystemHost/NotifyRequest"
@@ -247,6 +292,9 @@ type RequestSystemHostClient interface {
 	GetRequestRecords(ctx context.Context, in *GetRequestRecordsRequest, opts ...grpc.CallOption) (*GetRequestRecordsResponse, error)
 	// FindRequestRecords looks records up by title or unique key.
 	FindRequestRecords(ctx context.Context, in *FindRequestRecordsRequest, opts ...grpc.CallOption) (*FindRequestRecordsResponse, error)
+	// ListRequestRecords reads all of the plugin's own records, page by page. It
+	// never returns another plugin's.
+	ListRequestRecords(ctx context.Context, in *ListRequestRecordsRequest, opts ...grpc.CallOption) (*ListRequestRecordsResponse, error)
 	// CommitRequestRecords applies every write or none. The host checks limits,
 	// permissions, approval and unique keys in the same transaction, and answers
 	// with a problem when one of them is in the way.
@@ -287,6 +335,16 @@ func (c *requestSystemHostClient) FindRequestRecords(ctx context.Context, in *Fi
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(FindRequestRecordsResponse)
 	err := c.cc.Invoke(ctx, RequestSystemHost_FindRequestRecords_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *requestSystemHostClient) ListRequestRecords(ctx context.Context, in *ListRequestRecordsRequest, opts ...grpc.CallOption) (*ListRequestRecordsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRequestRecordsResponse)
+	err := c.cc.Invoke(ctx, RequestSystemHost_ListRequestRecords_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -334,6 +392,9 @@ type RequestSystemHostServer interface {
 	GetRequestRecords(context.Context, *GetRequestRecordsRequest) (*GetRequestRecordsResponse, error)
 	// FindRequestRecords looks records up by title or unique key.
 	FindRequestRecords(context.Context, *FindRequestRecordsRequest) (*FindRequestRecordsResponse, error)
+	// ListRequestRecords reads all of the plugin's own records, page by page. It
+	// never returns another plugin's.
+	ListRequestRecords(context.Context, *ListRequestRecordsRequest) (*ListRequestRecordsResponse, error)
 	// CommitRequestRecords applies every write or none. The host checks limits,
 	// permissions, approval and unique keys in the same transaction, and answers
 	// with a problem when one of them is in the way.
@@ -364,6 +425,9 @@ func (UnimplementedRequestSystemHostServer) GetRequestRecords(context.Context, *
 }
 func (UnimplementedRequestSystemHostServer) FindRequestRecords(context.Context, *FindRequestRecordsRequest) (*FindRequestRecordsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method FindRequestRecords not implemented")
+}
+func (UnimplementedRequestSystemHostServer) ListRequestRecords(context.Context, *ListRequestRecordsRequest) (*ListRequestRecordsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRequestRecords not implemented")
 }
 func (UnimplementedRequestSystemHostServer) CommitRequestRecords(context.Context, *CommitRequestRecordsRequest) (*CommitRequestRecordsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CommitRequestRecords not implemented")
@@ -426,6 +490,24 @@ func _RequestSystemHost_FindRequestRecords_Handler(srv interface{}, ctx context.
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(RequestSystemHostServer).FindRequestRecords(ctx, req.(*FindRequestRecordsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _RequestSystemHost_ListRequestRecords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRequestRecordsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RequestSystemHostServer).ListRequestRecords(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RequestSystemHost_ListRequestRecords_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RequestSystemHostServer).ListRequestRecords(ctx, req.(*ListRequestRecordsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -498,6 +580,10 @@ var RequestSystemHost_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "FindRequestRecords",
 			Handler:    _RequestSystemHost_FindRequestRecords_Handler,
+		},
+		{
+			MethodName: "ListRequestRecords",
+			Handler:    _RequestSystemHost_ListRequestRecords_Handler,
 		},
 		{
 			MethodName: "CommitRequestRecords",

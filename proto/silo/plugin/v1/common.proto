@@ -23,6 +23,17 @@ message ConfigSchema {
   string json_schema = 4;
   bool required = 5;
   AdminFormDescriptor admin_form = 6;
+  // Global configuration only: the host runs
+  // ConfigurationChecks.TestConfiguration before it stores this entry for an
+  // administrator, and stores nothing when the check fails. Needs the manifest
+  // metadata key "configuration_check": true.
+  bool check_before_save = 7;
+  // Global configuration only: the top-level fields that decide where this
+  // entry's secrets are sent, such as a server address. While they are
+  // unchanged, the host may pass a stored secret to a check of other edits.
+  // Once one changes, a secret the administrator does not enter again is
+  // neither passed on nor kept.
+  repeated string destination_fields = 8;
 }
 
 enum AdminFormControl {
@@ -54,7 +65,7 @@ message AdminFormField {
   google.protobuf.Value default_value = 9;
   repeated AdminFormOption options = 10;
   int32 rows = 11;
-  bool dynamic_options = 12;                  // populate options from ListConfigOptions[key]
+  bool dynamic_options = 12;                  // options come from the plugin: RequestRouter.ListConfigOptions, or TestConfiguration for global configuration
   repeated AdminFormCondition show_when = 13; // conditional visibility
   AdminFormValidation validation = 14;        // per-field constraints
   // exclusive_group_field names another config field whose value defines a
