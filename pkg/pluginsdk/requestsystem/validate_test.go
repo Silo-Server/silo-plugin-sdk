@@ -205,3 +205,25 @@ func TestValidateNotification(t *testing.T) {
 		"no dedupe": {func(m n) { m.DedupeKey = "" }, "dedupe key"},
 	})
 }
+
+func TestValidateRules(t *testing.T) {
+	server := func() *v1.RequestField {
+		return &v1.RequestField{Id: "server", Type: "select", Label: "Server", Options: []*v1.RequestFieldOption{{Value: "main", Label: "Radarr"}}}
+	}
+	check(t, &v1.RequestRuleFormResponse{Form: &v1.RequestForm{Fields: []*v1.RequestField{server()}}}, requestsystem.ValidateRuleForm,
+		cases[*v1.RequestRuleFormResponse]{
+			"field error":         {func(r *v1.RequestRuleFormResponse) { r.FieldErrors = map[string]string{"server": "Choose a server."} }, ""},
+			"empty field error":   {func(r *v1.RequestRuleFormResponse) { r.FieldErrors = map[string]string{"server": ""} }, "field error is required"},
+			"no fields":           {func(r *v1.RequestRuleFormResponse) { r.Form = nil }, "needs a field"},
+			"duplicate field ids": {func(r *v1.RequestRuleFormResponse) { r.Form.Fields = append(r.Form.Fields, server()) }, "duplicate field id"},
+		})
+	check(t, &v1.DescribeRequestRulesResponse{
+		Rules:    []*v1.RequestRuleSummary{{Summary: "Anime Sonarr"}, {Problem: "The server was removed."}},
+		Outcomes: []*v1.RequestRuleOutcome{{Label: "Standard", Detail: "Anime Sonarr", RuleId: "a"}},
+	}, func(r *v1.DescribeRequestRulesResponse) error { return requestsystem.ValidateRuleDescriptions(2, r) },
+		cases[*v1.DescribeRequestRulesResponse]{
+			"a rule left out": {func(r *v1.DescribeRequestRulesResponse) { r.Rules = r.Rules[:1] }, "1 rules described, want 2"},
+			"long summary":    {func(r *v1.DescribeRequestRulesResponse) { r.Rules[0].Summary = strings.Repeat("a", 501) }, "longer than 500"},
+			"unnamed outcome": {func(r *v1.DescribeRequestRulesResponse) { r.Outcomes[0].Label = "" }, "outcome label is required"},
+		})
+}

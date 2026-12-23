@@ -82,7 +82,7 @@ On a host that does not support `RequestSystemHost`, every method returns an err
 - `refused`: a machine code and a user-facing message. Use `requestsystem.RefusedRequested` and `requestsystem.RefusedAvailable` when they apply so clients that do not display plugin copy can handle them.
 - `stale`: the record changed after the user loaded it.
 
-For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected. For movies and series, `title_facts` provides title details from the host, such as genres, original language, and whether the title is anime. It is unset for other media types or when the host could not look up the title.
+For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected. For movies and series, `title_facts` provides title details from the host, such as genres, original language, whether the title is anime, and whether a series has ended. It is unset for other media types or when the host could not look up the title.
 
 When `preview` is true, return only a form and write nothing. When `interactive` is false (such as a watchlist addition where `origin` is `watchlist`), no user is present to fill out a form, so apply your defaults or refuse.
 
@@ -154,14 +154,32 @@ A declined or failed request frees its limit slot. A request withdrawn by the re
 
 List every permission a record requires in `permissions`, and set `permission` on gated form options and actions. The host always applies `request` automatically. Because the host cannot inspect what you order from an external service, any record that can fetch 4K must include `request.4k`; omitting it bypasses the administrator's rules. Every `OTHER` action must name a permission.
 
-## Several services and rules
+## Rules
+
+Administrators can make rules such as "send anime to its own server" for any request plugin. Silo owns the rules: the list, its order, the conditions, the matching, and the editor. The plugin only says what a rule can set.
+
+Set `supports_rules` in the `request_system` descriptor and register the `RequestRules` service with `runtime.WithRequestRules`:
+
+| Call | Purpose |
+| --- | --- |
+| `RuleForm` | Returns the fields a rule of this media type can set, for the values entered so far, and what is wrong with them. Set `reloads` on a field that changes the others, such as a server that has its own folders. When `before_save` is true, also refuse missing or unsuitable values. |
+| `DescribeRules` | Returns one line per rule for the list, and a `problem` for a rule that can no longer be followed, such as one that names a removed server. `outcomes` says what a request would get if all of these rules matched it; Silo shows it when an administrator tries a title. Answer from your settings, without waiting for an outside service. |
+
+Each `Act` call carries `rules`: every enabled rule that matches, in the administrator's order, with the `values` saved from your form. The first rule that sets something should win, and a rule that leaves a field empty should leave it to the next one. For a `CREATE`, Silo matches the title and the person requesting it. For an action on a record, it matches the record's title and the person who requested it, whoever is acting, using the rules as they are now. When a rule needs facts Silo cannot look up, Silo refuses the action for now instead of leaving the rule out.
+
+`Handle` does not receive rules. Save what the order needs in the record's `data`, and read `rules` again when someone approves or retries. Values can outlive the settings they refer to, so when a rule names something that no longer exists, set the record's phase to `ATTENTION` instead of ordering from somewhere else.
+
+Movie and series rules can match on anime, genre, keyword, language, country, year, network, studio, rating, series status, and who is asking. Rules for other types can match on year, rating, and who is asking.
+
+## Several services
 
 The contract does not limit how many services a plugin orders from or how it chooses one:
 
+- **Let administrators choose.** Support [rules](#rules).
 - **Choose by title, user, or form.** `title_facts` describes the title, `viewer.group_ids` lists the user's access groups, and a form field can let the user choose. Save the result in the record's `data`, because `Handle` sees the record, not the user or `title_facts`.
 - **Restrict choices.** Declare a permission for each version or service an administrator may want to restrict, and include it on both the form option and the record.
 - **Add steps.** An `OTHER` action can do anything the plugin needs, such as its own second approval. Silo's approval still applies.
-- **Settings.** `global_config_schema` works for a fixed set of entries, which Silo renders and validates. For a list of services or rules, serve a page with `http_routes.v1` and save entries with `SetGlobalConfigEntry` under your own keys. Those entries reach `Configure` on every Silo server like any other entry, and Silo does not show them to administrators.
+- **Settings.** `global_config_schema` declares settings that Silo renders, validates, and stores. For a list, such as one entry per server, set [`repeatable`](../README.md#settings-checks) on the entry. For settings Silo's forms cannot show, serve a page with `http_routes.v1` and save entries with `SetGlobalConfigEntry` under your own keys.
 
 ## Personal data
 
@@ -204,6 +222,6 @@ The host checks access and approval when a record enters `WORKING`, and skips th
 
 ## Validation helpers
 
-`pkg/pluginsdk/requestsystem` exports the shared permission keys, contract limits, `OpenPhase`, and shape checks shared by plugins and hosts: `ValidateDescription`, `ValidateFoundTitles`, `ValidateMediaType`, `ValidateActionResponse`, `ValidateRecordWrite`, and `ValidateNotification`. Run these in your tests. They validate message shape, field lengths, and required values; the host still enforces declared permissions, limits, approval, revisions, and unique keys.
+`pkg/pluginsdk/requestsystem` exports the shared permission keys, contract limits, `OpenPhase`, and shape checks shared by plugins and hosts: `ValidateDescription`, `ValidateFoundTitles`, `ValidateRuleForm`, `ValidateRuleDescriptions`, `ValidateMediaType`, `ValidateActionResponse`, `ValidateRecordWrite`, and `ValidateNotification`. Run these in your tests. They validate message shape, field lengths, and required values; the host still enforces declared permissions, limits, approval, revisions, and unique keys.
 
 String limits: names, labels, and form titles allow up to 120 characters; details, reasons, messages, help text, and title names allow up to 500 characters.

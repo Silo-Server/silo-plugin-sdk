@@ -70,6 +70,8 @@ message RequestSystemDescriptor {
   // host fills RequestViewer.email only when this is set and an administrator
   // has allowed it.
   bool uses_requester_email = 2;
+  // The plugin serves RequestRules, so administrators can make rules for it.
+  bool supports_rules = 3;
 }
 
 // RequestPermission is a permission the plugin adds. The host stores who has
@@ -150,7 +152,7 @@ message RequestTitleSeason {
   string air_date = 4; // YYYY-MM-DD, empty when unknown
 }
 
-// RequestTitleFacts describes a title for a plugin's own rules. IDs are TMDB's.
+// RequestTitleFacts describes a title. IDs are TMDB's.
 message RequestTitleFacts {
   // Japanese animation, as the host decides it.
   bool anime = 1;
@@ -163,6 +165,18 @@ message RequestTitleFacts {
   // The US rating ("PG", "TV-14"), else the title's own country's with the
   // country in front ("JP:PG12"). Empty when unknown.
   string content_rating = 8;
+  // Of a series: "returning", "in_production", "upcoming", "ended" or
+  // "cancelled". Empty when unknown.
+  string series_status = 9;
+}
+
+// RequestRule is an administrator's rule, without the conditions: the host has
+// matched those.
+message RequestRule {
+  string id = 1;
+  string name = 2;
+  // What the rule sets, by the field IDs of RequestRules.RuleForm.
+  google.protobuf.Struct values = 3;
 }
 
 message DescribeRequestSystemRequest {
@@ -273,6 +287,12 @@ message RequestActionRequest {
   // look it up, or predates the field. Keep what a later order needs in the
   // record's data.
   RequestTitleFacts title_facts = 16;
+  // The administrator's rules that match, in their order, for a plugin with
+  // supports_rules. The first one that sets something is meant to win. For a
+  // record they match its title and the person who requested it, whoever takes
+  // this action, as the rules are now. Handle does not get them, so keep what a
+  // later order needs in the record's data.
+  repeated RequestRule rules = 17;
 }
 
 message RequestActionResponse {

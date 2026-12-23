@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package silo.plugin.v1;
+
+option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1";
+
+import "google/protobuf/struct.proto";
+import "silo/plugin/v1/request_system.proto";
+
+// RequestRules lets administrators make rules for a request_system.v1 plugin,
+// such as sending anime to a server of its own. The host owns the rules: their
+// order, what each one matches, the matching and the editor. The plugin says
+// what a rule can set, and gets the rules that match a request with
+// RequestActionRequest.rules.
+//
+// Declare support with RequestSystemDescriptor.supports_rules and register the
+// server with runtime.WithRequestRules. Neither call may write.
+service RequestRules {
+  // RuleForm describes what a rule can set, for the values an administrator
+  // has entered so far, and checks them.
+  rpc RuleForm(RequestRuleFormRequest) returns (RequestRuleFormResponse);
+  // DescribeRules says in words what rules do. The host shows it in the list of
+  // rules, and for a title an administrator tries. Keep it quick: answer from
+  // the settings and do not wait for an outside service.
+  rpc DescribeRules(DescribeRequestRulesRequest) returns (DescribeRequestRulesResponse);
+}
+
+message RequestRuleFormRequest {
+  string capability_id = 1;
+  string media_type = 2;
+  // By field ID, as in RequestActionRequest.values. Empty for a new rule.
+  google.protobuf.Struct values = 3;
+  // The host stores the rule if this answer has no field errors, so refuse
+  // missing or unsuitable values too. False while the form is being filled in.
+  bool before_save = 4;
+  string locale = 5;
+}
+
+message RequestRuleFormResponse {
+  // The fields for these values. Set reloads on a field that changes the
+  // others. The host asks for the rule's name, conditions and media type itself
+  // and ignores the form's title and submit label. A field without a value sets
+  // nothing.
+  RequestForm form = 1;
+  // What to change, by field ID. Never include secrets.
+  map<string, string> field_errors = 2;
+}
+
+message DescribeRequestRulesRequest {
+  string capability_id = 1;
+  string media_type = 2;
+  // In the administrator's order. At most 100.
+  repeated RequestRule rules = 3;
+  string locale = 4;
+}
+
+message DescribeRequestRulesResponse {
+  repeated RequestRuleSummary rules = 1; // same order as the request
+  // What a request would get if every one of these rules matched it.
+  repeated RequestRuleOutcome outcomes = 2;
+}
+
+message RequestRuleSummary {
+  // What the rule sets, in one line: "Anime Sonarr, no 4K".
+  string summary = 1;
+  // Why the rule cannot be followed, such as a server that was removed. Empty
+  // when it can.
+  string problem = 2;
+}
+
+message RequestRuleOutcome {
+  string label = 1; // "Standard"
+  string detail = 2; // "Anime Sonarr, folder /anime"
+  string rule_id = 3; // the rule that decided it, empty for none
+}

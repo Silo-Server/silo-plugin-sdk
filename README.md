@@ -204,7 +204,7 @@ of the edited entry (`edited_key`) that caused it, and `options_by_field`
 populates the menus for fields that declare `dynamic_options`, such as the
 folders on a server.
 
-Two fields of a `global_config_schema` entry go further:
+These fields of a `global_config_schema` entry go further:
 
 - `check_before_save` makes the host run the check with `before_save` set before
   storing the entry. Nothing is stored if the check fails. An entry with no
@@ -213,6 +213,12 @@ Two fields of a `global_config_schema` entry go further:
   are sent, such as the server's address. An administrator can then test or
   change other fields without re-entering a saved secret, but must enter it
   again for a new address.
+- `repeatable` lets an administrator add any number of the entry, such as one
+  for each server. Each is stored and sent under its own key, `server/k3v9`,
+  whose ID never changes; `config.SplitEntryKey` takes it apart. `name_field`
+  names the required text field that tells the entries apart. A Silo server
+  that predates the field shows a single form for the entry, so keep the
+  settings most people need in ordinary entries.
 
 `ServeManifestWithOptions` refuses to start a
 plugin that declares the key without a server. Without the declaration, the
