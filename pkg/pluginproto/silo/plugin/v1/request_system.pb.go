@@ -1484,8 +1484,9 @@ type RequestActionRequest struct {
 	// The administrator's rules that match, in their order, for a plugin with
 	// supports_rules. The first one that sets something is meant to win. For a
 	// record they match its title and the person who requested it, whoever takes
-	// this action, as the rules are now. Handle does not get them, so keep what a
-	// later order needs in the record's data.
+	// this action, as the rules are now. CANCEL and DECLINE come without them.
+	// Handle does not get them, so keep what a later order needs in the record's
+	// data.
 	Rules         []*RequestRule `protobuf:"bytes,17,rep,name=rules,proto3" json:"rules,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

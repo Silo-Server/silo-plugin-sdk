@@ -213,12 +213,13 @@ These fields of a `global_config_schema` entry go further:
   are sent, such as the server's address. An administrator can then test or
   change other fields without re-entering a saved secret, but must enter it
   again for a new address.
-- `repeatable` lets an administrator add any number of the entry, such as one
-  for each server. Each is stored and sent under its own key, `server/k3v9`,
-  whose ID never changes; `config.SplitEntryKey` takes it apart. `name_field`
-  names the required text field that tells the entries apart. A Silo server
-  that predates the field shows a single form for the entry, so keep the
-  settings most people need in ordinary entries.
+- `repeatable` lets an administrator add several entries for this schema, such as
+  one per server. Silo takes up to 50. Each entry is stored and sent under its own key (for
+  example, `server/k3v9`), with an ID that never changes. Use
+  `config.SplitEntryKey` to split the key. `name_field` names the required text
+  field used to tell entries apart. A Silo server that predates `repeatable`
+  shows a single form for the entry, so keep the settings most people need in
+  ordinary entries.
 
 `ServeManifestWithOptions` refuses to start a
 plugin that declares the key without a server. Without the declaration, the

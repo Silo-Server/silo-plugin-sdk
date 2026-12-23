@@ -82,7 +82,7 @@ On a host that does not support `RequestSystemHost`, every method returns an err
 - `refused`: a machine code and a user-facing message. Use `requestsystem.RefusedRequested` and `requestsystem.RefusedAvailable` when they apply so clients that do not display plugin copy can handle them.
 - `stale`: the record changed after the user loaded it.
 
-For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected. For movies and series, `title_facts` provides title details from the host, such as genres, original language, whether the title is anime, and whether a series has ended. It is unset for other media types or when the host could not look up the title.
+For a `CREATE` call on a series, `title_seasons` lists the seasons the host knows about, which you can offer in a `multiselect` field. `seasons` contains any seasons the client already selected. For movies and series, `title_facts` provides title details from the host, such as genres, original language, whether the title is anime, and the status of a series. It is unset for other media types or when the host could not look up the title.
 
 When `preview` is true, return only a form and write nothing. When `interactive` is false (such as a watchlist addition where `origin` is `watchlist`), no user is present to fill out a form, so apply your defaults or refuse.
 
@@ -162,14 +162,14 @@ Set `supports_rules` in the `request_system` descriptor and register the `Reques
 
 | Call | Purpose |
 | --- | --- |
-| `RuleForm` | Returns the fields a rule of this media type can set, for the values entered so far, and what is wrong with them. Set `reloads` on a field that changes the others, such as a server that has its own folders. When `before_save` is true, also refuse missing or unsuitable values. |
-| `DescribeRules` | Returns one line per rule for the list, and a `problem` for a rule that can no longer be followed, such as one that names a removed server. `outcomes` says what a request would get if all of these rules matched it; Silo shows it when an administrator tries a title. Answer from your settings, without waiting for an outside service. |
+| `RuleForm` | Returns the fields a rule for this media type can set, given the values entered so far, along with any field errors. Set `reloads` on any field that changes other fields, such as a server with its own folders. When `before_save` is true, also reject missing or unsuitable values. |
+| `DescribeRules` | Returns a one-line summary for each rule in the list, plus a `problem` message for any rule that can no longer be followed (such as one naming a removed server). `outcomes` describes how a request would be handled if all of the given rules matched it; Silo displays this when an administrator tests a title. Answer from stored settings without calling external services. |
 
-Each `Act` call carries `rules`: every enabled rule that matches, in the administrator's order, with the `values` saved from your form. The first rule that sets something should win, and a rule that leaves a field empty should leave it to the next one. For a `CREATE`, Silo matches the title and the person requesting it. For an action on a record, it matches the record's title and the person who requested it, whoever is acting, using the rules as they are now. When a rule needs facts Silo cannot look up, Silo refuses the action for now instead of leaving the rule out.
+Each `Act` call except `CANCEL` and `DECLINE` carries `rules`: every matching enabled rule, in the administrator's order, with the `values` saved from your form. The first rule that sets an option should win, and a rule that leaves a field empty should defer to later rules. For `CREATE`, Silo matches the title and the requester. For an action on an existing record, it matches the record's title and the original requester, regardless of who performs the action, using the current rules. When a rule needs title facts Silo cannot look up, Silo fails the action temporarily instead of skipping the rule.
 
-`Handle` does not receive rules. Save what the order needs in the record's `data`, and read `rules` again when someone approves or retries. Values can outlive the settings they refer to, so when a rule names something that no longer exists, set the record's phase to `ATTENTION` instead of ordering from somewhere else.
+`Handle` does not receive rules. Save what the order needs in the record's `data`, and read `rules` again when someone approves or retries. Saved rule values can outlive the settings they refer to, so if a rule names something that no longer exists, set the record's phase to `ATTENTION` instead of ordering from another service.
 
-Movie and series rules can match on anime, genre, keyword, language, country, year, network, studio, rating, series status, and who is asking. Rules for other types can match on year, rating, and who is asking.
+Movie and series rules can match on anime, genre, keyword, language, country, year, rating, and requester; movie rules also on studio, and series rules on network and series status. Rules for other media types can match on year, rating, and requester.
 
 ## Several services
 
