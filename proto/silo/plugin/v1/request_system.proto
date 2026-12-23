@@ -27,6 +27,10 @@ service RequestSystem {
   // of order, so read the current record before changing it. Acknowledge an
   // event of a kind you do not know: a later host may send new ones.
   rpc Handle(HandleRequestEventsRequest) returns (HandleRequestEventsResponse);
+  // FindTitles searches for titles, or looks one up by its IDs. The host has
+  // its own source for movies and series and calls this for every other media
+  // type the plugin takes. It must not write.
+  rpc FindTitles(FindRequestTitlesRequest) returns (FindRequestTitlesResponse);
 }
 
 // RequestSystemHost is what the host offers an active request system. It is
@@ -36,6 +40,9 @@ service RequestSystemHost {
   rpc GetRequestRecords(GetRequestRecordsRequest) returns (GetRequestRecordsResponse);
   // FindRequestRecords looks records up by title or unique key.
   rpc FindRequestRecords(FindRequestRecordsRequest) returns (FindRequestRecordsResponse);
+  // ListRequestRecords reads all of the plugin's own records, page by page. It
+  // never returns another plugin's.
+  rpc ListRequestRecords(ListRequestRecordsRequest) returns (ListRequestRecordsResponse);
   // CommitRequestRecords applies every write or none. The host checks limits,
   // permissions, approval and unique keys in the same transaction, and answers
   // with a problem when one of them is in the way.
@@ -74,8 +81,8 @@ message RequestPermission {
   string key = 1;
   string name = 2;
   string description = 3;
-  // "movie", "series". Empty means every type the plugin supports. The host
-  // keeps separate settings for each.
+  // Empty means every type the plugin supports. The host keeps separate
+  // settings for each.
   repeated string media_types = 4;
   // Suggestion shown when an administrator sets the plugin up. The host keeps
   // a permission added later turned off until someone allows it.
@@ -118,10 +125,20 @@ message RequestViewer {
 }
 
 message RequestTitle {
-  string media_type = 1; // "movie" or "series"
-  map<string, string> external_ids = 2; // "tmdb", "tvdb", "imdb"
+  // "movie", "series", or any other type the plugin takes, such as "music": 1
+  // to 64 lowercase letters, digits, dots, dashes or underscores, but not
+  // "all". Use the host's own word for a type it finds in its libraries (see
+  // pkg/pluginsdk/requestsystem), or it cannot tell when a title arrives.
+  string media_type = 1;
+  // By provider: "tmdb", "tvdb" and "imdb" for movies and series, "asin" or
+  // "isbn" for a book, "musicbrainz" for music. A title is the same one when
+  // it shares an ID and disagrees on none.
+  map<string, string> external_ids = 2;
   string name = 3;
   int32 year = 4;
+  // Who made it, for types where the name alone says too little: the author of
+  // a book, the artist of an album.
+  string creator = 5;
 }
 
 // RequestTitleSeason is a season as the host's metadata lists it, whether or
@@ -153,11 +170,47 @@ message DescribeRequestSystemRequest {
 }
 
 message DescribeRequestSystemResponse {
+  // What the plugin takes requests for. See RequestTitle.media_type.
   repeated string media_types = 1;
   repeated RequestPermission permissions = 2;
   // False until the plugin can take requests. problem says what is missing.
   bool ready = 3;
   string problem = 4;
+  // What to call each media type, as a heading: "Audiobooks". Required for
+  // every type but "movie" and "series". A client that has its own word for a
+  // type uses that.
+  map<string, string> media_type_names = 5;
+}
+
+message FindRequestTitlesRequest {
+  string capability_id = 1;
+  string media_type = 2;
+  oneof by {
+    // What a person typed.
+    string query = 3;
+    // IDs from an earlier answer. Return that title alone, or nothing when it
+    // is not there.
+    RequestTitle title = 4;
+  }
+  string locale = 5;
+  // next_page_token of the previous answer to the same query.
+  string page_token = 6;
+}
+
+message FindRequestTitlesResponse {
+  repeated RequestTitleMatch titles = 1; // at most 50, the best first
+  string next_page_token = 2;
+}
+
+message RequestTitleMatch {
+  // The host stores this title with a request for it.
+  RequestTitle title = 1;
+  string description = 2;
+  // An https address of a cover. Clients load it from there.
+  string image_url = 3;
+  // A US rating such as "PG-13" or "TV-MA". The host keeps a title without one
+  // from profiles with a rating limit.
+  string content_rating = 4;
 }
 
 // RequestActionKind tells the host which rule applies before it calls the
@@ -194,7 +247,7 @@ message RequestActionRequest {
   RequestActionKind kind = 4;
   // CREATE names a title and may name seasons. Other kinds name a record.
   RequestTitle title = 5;
-  repeated int32 seasons = 6; // empty means the whole series
+  repeated int32 seasons = 6; // of a series; empty means all of it
   string record_id = 7;
   // Revision the person was looking at. Answer STALE when it no longer fits.
   int64 record_revision = 8;
@@ -215,9 +268,10 @@ message RequestActionRequest {
   // For CREATE of a series, the seasons to offer in a form. Empty when the
   // host does not know them.
   repeated RequestTitleSeason title_seasons = 15;
-  // For CREATE, what the host knows about the title, for rules that pick a
-  // service or an option by it. Unset when the host could not look it up, or
-  // predates the field. Keep what a later order needs in the record's data.
+  // For CREATE of a movie or series, what the host knows about the title, for
+  // rules that pick a service or an option by it. Unset when the host could not
+  // look it up, or predates the field. Keep what a later order needs in the
+  // record's data.
   RequestTitleFacts title_facts = 16;
 }
 
@@ -369,6 +423,21 @@ message FindRequestRecordsResponse {
   string next_page_token = 2;
 }
 
+message ListRequestRecordsRequest {
+  // Leaves out DONE, ENDED and REMOVED records.
+  bool open_only = 1;
+  // next_page_token of the previous answer, to read on from there.
+  string page_token = 2;
+}
+
+message ListRequestRecordsResponse {
+  // At most 100, newest first, with their private data. A record keeps its
+  // place whatever happens to it, so reading on neither skips nor repeats one.
+  repeated RequestRecord records = 1;
+  // Set when there are more.
+  string next_page_token = 2;
+}
+
 message RequestRecordWrite {
   oneof write {
     // Creates a record for the viewer of the Act call act_token belongs to.
@@ -431,13 +500,17 @@ message GetLibraryFactsResponse {
 
 message LibraryTitleFacts {
   bool present = 1;
-  repeated LibraryFileFacts files = 2; // movies
+  repeated LibraryFileFacts files = 2; // every type but series
   repeated LibrarySeasonFacts seasons = 3; // series
   // A file the plugin knew of is not there, and the host is still waiting to
   // see whether it was only replaced. Nothing missing here is a removal yet.
   // library_changed follows once the host knows, whichever it is. Only set for
   // the whole server.
   bool settling = 4;
+  // The host does not look for this media type in its libraries, so present
+  // says nothing about it and no library_changed comes. Decide by your own
+  // service when the request is done.
+  bool untracked = 5;
 }
 
 message LibrarySeasonFacts {

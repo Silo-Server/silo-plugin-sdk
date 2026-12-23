@@ -17,6 +17,16 @@ const (
 	PermissionApprove = "request.approve"
 )
 
+// Media types whose titles the host finds in its libraries, so it can tell when
+// a requested one arrives or is deleted. It looks movies and series up itself.
+// A plugin can take requests for any other type as well.
+const (
+	MediaMovie     = "movie"
+	MediaSeries    = "series"
+	MediaAudiobook = "audiobook" // by "asin" or another ID its metadata has
+	MediaEbook     = "ebook"     // by "isbn" or another ID its metadata has
+)
+
 // Refusal codes the host and older clients act on. A plugin can use any other
 // code beside its message.
 const (
@@ -33,6 +43,7 @@ const (
 	MaxEvents       = 50
 	MaxDataBytes    = 64 << 10
 	MaxFactTitles   = 50
+	MaxFoundTitles  = 50
 )
 
 // Limits on strings shown to people, in characters.
@@ -43,6 +54,7 @@ const (
 
 // Limits on lists and identifiers.
 const (
+	MaxMediaTypes  = 16  // declared by a plugin
 	MaxPermissions = 32  // declared by a plugin, or used by one record
 	MaxFields      = 32  // fields in one form
 	MaxOptions     = 200 // options of one field
@@ -50,6 +62,9 @@ const (
 	MaxActions     = 16  // actions of one record
 	MaxUniqueKeys  = 32  // unique keys of one record
 	MaxIDBytes     = 256 // record IDs, unique keys and option values
+	MaxURLBytes    = 2048
+	// MaxPageTokenBytes bounds next_page_token of FindTitles.
+	MaxPageTokenBytes = 1024
 )
 
 // OpenPhase reports whether a record in this phase is still in progress. An

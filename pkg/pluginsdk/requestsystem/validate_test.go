@@ -69,8 +69,15 @@ func TestValidateDescription(t *testing.T) {
 	}
 	type d = *v1.DescribeRequestSystemResponse
 	check(t, valid, requestsystem.ValidateDescription, cases[d]{
-		"no media types":    {func(m d) { m.MediaTypes = nil }, "media type"},
-		"unknown media":     {func(m d) { m.MediaTypes = []string{"music"} }, "media type"},
+		"no media types": {func(m d) { m.MediaTypes = nil }, "media type"},
+		"another type": {func(m d) {
+			m.MediaTypes, m.MediaTypeNames = []string{"movie", "music"}, map[string]string{"music": "Music"}
+		}, ""},
+		"type, no name":     {func(m d) { m.MediaTypes = []string{"audiobook"} }, "needs a name"},
+		"name, no type":     {func(m d) { m.MediaTypeNames = map[string]string{"music": "Music"} }, "not declared"},
+		"type with a colon": {func(m d) { m.MediaTypes = []string{"music:album"} }, "invalid media type"},
+		"every type":        {func(m d) { m.MediaTypes = []string{"all"} }, "invalid media type"},
+		"duplicate type":    {func(m d) { m.MediaTypes = []string{"movie", "movie"} }, "duplicate media type"},
 		"duplicate key":     {func(m d) { m.Permissions = append(m.Permissions, m.Permissions[0]) }, "duplicate"},
 		"reserved key":      {func(m d) { m.Permissions[0].Key = "request.mine" }, "reserved"},
 		"no name":           {func(m d) { m.Permissions[0].Name = " " }, "name is required"},
@@ -158,6 +165,31 @@ func TestValidateRecordWrite(t *testing.T) {
 		"delete, no id": {func(m w) {
 			m.Write = &v1.RequestRecordWrite_Delete{Delete: &v1.RequestRecordRef{Revision: 1}}
 		}, "record id"},
+	})
+}
+
+func TestValidateFoundTitles(t *testing.T) {
+	valid := &v1.FindRequestTitlesResponse{NextPageToken: "2", Titles: []*v1.RequestTitleMatch{{
+		Title:       &v1.RequestTitle{MediaType: "music", ExternalIds: map[string]string{"musicbrainz": "a1"}, Name: "Album", Creator: "Artist"},
+		Description: "Ten songs.", ImageUrl: "https://example.com/a.jpg", ContentRating: "PG",
+	}}}
+	type f = *v1.FindRequestTitlesResponse
+	validate := func(m f) error { return requestsystem.ValidateFoundTitles("music", m) }
+	check(t, valid, validate, cases[f]{
+		"nothing found":    {func(m f) { m.Titles = nil }, ""},
+		"only the title":   {func(m f) { m.Titles[0] = &v1.RequestTitleMatch{Title: m.Titles[0].Title} }, ""},
+		"no title":         {func(m f) { m.Titles[0].Title = nil }, "invalid media type"},
+		"another type":     {func(m f) { m.Titles[0].Title.MediaType = "book" }, `"book" in an answer about "music"`},
+		"no id":            {func(m f) { m.Titles[0].Title.ExternalIds = nil }, "external id"},
+		"creator break":    {func(m f) { m.Titles[0].Title.Creator = "a\nb" }, "line break"},
+		"plain http image": {func(m f) { m.Titles[0].ImageUrl = "http://example.com/a.jpg" }, "https"},
+		"script image":     {func(m f) { m.Titles[0].ImageUrl = "javascript:alert(1)" }, "https"},
+		"image sign-in":    {func(m f) { m.Titles[0].ImageUrl = "https://me:pass@example.com/a.jpg" }, "https"},
+		"too many": {func(m f) {
+			for len(m.Titles) <= requestsystem.MaxFoundTitles {
+				m.Titles = append(m.Titles, m.Titles[0])
+			}
+		}, "more than 50"},
 	})
 }
 
