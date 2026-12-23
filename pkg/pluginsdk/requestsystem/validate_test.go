@@ -182,6 +182,8 @@ func TestValidateFoundTitles(t *testing.T) {
 		"another type":     {func(m f) { m.Titles[0].Title.MediaType = "book" }, `"book" in an answer about "music"`},
 		"no id":            {func(m f) { m.Titles[0].Title.ExternalIds = nil }, "external id"},
 		"creator break":    {func(m f) { m.Titles[0].Title.Creator = "a\nb" }, "line break"},
+		"image port":       {func(m f) { m.Titles[0].ImageUrl = "https://example.com:8443/a.jpg" }, ""},
+		"no image host":    {func(m f) { m.Titles[0].ImageUrl = "https://:443/a.jpg" }, "https"},
 		"plain http image": {func(m f) { m.Titles[0].ImageUrl = "http://example.com/a.jpg" }, "https"},
 		"script image":     {func(m f) { m.Titles[0].ImageUrl = "javascript:alert(1)" }, "https"},
 		"image sign-in":    {func(m f) { m.Titles[0].ImageUrl = "https://me:pass@example.com/a.jpg" }, "https"},

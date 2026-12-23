@@ -143,7 +143,7 @@ func checkImageURL(value string) error {
 		return nil
 	}
 	address, err := url.Parse(value)
-	if err != nil || address.Scheme != "https" || address.Host == "" || address.User != nil || len(value) > MaxURLBytes {
+	if err != nil || address.Scheme != "https" || address.Hostname() == "" || address.User != nil || len(value) > MaxURLBytes {
 		return fmt.Errorf("image url must be an https address of at most %d bytes", MaxURLBytes)
 	}
 	return nil
