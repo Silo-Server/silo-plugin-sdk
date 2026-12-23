@@ -40,8 +40,9 @@ type RequestRulesClient interface {
 	// has entered so far, and checks them.
 	RuleForm(ctx context.Context, in *RequestRuleFormRequest, opts ...grpc.CallOption) (*RequestRuleFormResponse, error)
 	// DescribeRules says in words what rules do. The host shows it in the list of
-	// rules, and for a title an administrator tries. Keep it quick: answer from
-	// the settings and do not wait for an outside service.
+	// rules, and for a title an administrator tries, and waits at most five
+	// seconds. Answer from the settings and what the plugin remembers; bound
+	// anything asked of an outside service, and answer without it.
 	DescribeRules(ctx context.Context, in *DescribeRequestRulesRequest, opts ...grpc.CallOption) (*DescribeRequestRulesResponse, error)
 }
 
@@ -90,8 +91,9 @@ type RequestRulesServer interface {
 	// has entered so far, and checks them.
 	RuleForm(context.Context, *RequestRuleFormRequest) (*RequestRuleFormResponse, error)
 	// DescribeRules says in words what rules do. The host shows it in the list of
-	// rules, and for a title an administrator tries. Keep it quick: answer from
-	// the settings and do not wait for an outside service.
+	// rules, and for a title an administrator tries, and waits at most five
+	// seconds. Answer from the settings and what the plugin remembers; bound
+	// anything asked of an outside service, and answer without it.
 	DescribeRules(context.Context, *DescribeRequestRulesRequest) (*DescribeRequestRulesResponse, error)
 }
 

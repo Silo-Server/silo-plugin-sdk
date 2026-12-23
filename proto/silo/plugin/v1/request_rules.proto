@@ -20,8 +20,9 @@ service RequestRules {
   // has entered so far, and checks them.
   rpc RuleForm(RequestRuleFormRequest) returns (RequestRuleFormResponse);
   // DescribeRules says in words what rules do. The host shows it in the list of
-  // rules, and for a title an administrator tries. Keep it quick: answer from
-  // the settings and do not wait for an outside service.
+  // rules, and for a title an administrator tries, and waits at most five
+  // seconds. Answer from the settings and what the plugin remembers; bound
+  // anything asked of an outside service, and answer without it.
   rpc DescribeRules(DescribeRequestRulesRequest) returns (DescribeRequestRulesResponse);
 }
 
@@ -71,5 +72,5 @@ message RequestRuleSummary {
 message RequestRuleOutcome {
   string label = 1; // "Standard"
   string detail = 2; // "Anime Sonarr, folder /anime"
-  string rule_id = 3; // the rule that decided it, empty for none
+  string rule_id = 3; // the rule that decided it, empty for none or several
 }
