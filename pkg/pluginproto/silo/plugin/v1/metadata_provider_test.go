@@ -54,6 +54,7 @@ func TestMetadataTitleDescriptors_IncludeAliasAndLanguageFields(t *testing.T) {
 	assertFieldNumber(t, &MetadataItem{}, "title_language", 34)
 	assertFieldNumber(t, &MetadataItem{}, "title_is_fallback", 35)
 	assertFieldNumber(t, &MetadataItem{}, "title_aliases_complete", 36)
+	assertFieldNumber(t, &MetadataItem{}, "localized_titles", 38)
 }
 
 func TestMetadataTextLanguageFieldNumbers(t *testing.T) {
