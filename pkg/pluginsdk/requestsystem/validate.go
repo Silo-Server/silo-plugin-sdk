@@ -213,7 +213,7 @@ func ValidateRuleDescriptions(rules int, resp *pluginv1.DescribeRequestRulesResp
 	}
 	for _, rule := range resp.GetRules() {
 		if err := errors.Join(
-			optionalText("rule summary", rule.GetSummary()),
+			checkText("rule summary", rule.GetSummary(), MaxTextRunes, false),
 			optionalText("rule problem", rule.GetProblem()),
 		); err != nil {
 			return err

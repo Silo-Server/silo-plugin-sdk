@@ -222,8 +222,9 @@ func TestValidateRules(t *testing.T) {
 		Outcomes: []*v1.RequestRuleOutcome{{Label: "Standard", Detail: "Anime Sonarr", RuleId: "a"}},
 	}, func(r *v1.DescribeRequestRulesResponse) error { return requestsystem.ValidateRuleDescriptions(2, r) },
 		cases[*v1.DescribeRequestRulesResponse]{
-			"a rule left out": {func(r *v1.DescribeRequestRulesResponse) { r.Rules = r.Rules[:1] }, "1 rules described, want 2"},
-			"long summary":    {func(r *v1.DescribeRequestRulesResponse) { r.Rules[0].Summary = strings.Repeat("a", 501) }, "longer than 500"},
-			"unnamed outcome": {func(r *v1.DescribeRequestRulesResponse) { r.Outcomes[0].Label = "" }, "outcome label is required"},
+			"a rule left out":  {func(r *v1.DescribeRequestRulesResponse) { r.Rules = r.Rules[:1] }, "1 rules described, want 2"},
+			"long summary":     {func(r *v1.DescribeRequestRulesResponse) { r.Rules[0].Summary = strings.Repeat("a", 501) }, "longer than 500"},
+			"two-line summary": {func(r *v1.DescribeRequestRulesResponse) { r.Rules[0].Summary = "Anime\nNo 4K" }, "rule summary"},
+			"unnamed outcome":  {func(r *v1.DescribeRequestRulesResponse) { r.Outcomes[0].Label = "" }, "outcome label is required"},
 		})
 }
