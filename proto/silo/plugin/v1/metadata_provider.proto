@@ -164,9 +164,9 @@ message MetadataItem {
   string overview_language = 37;
   // The work's title in each language the provider has one for, whatever
   // language was requested. The host shows a viewer the title in the language
-  // they read. List a title once for every language that uses it, and leave out
-  // aliases and languages without a title. Hosts that predate the field ignore
-  // it. Movies and series only.
+  // they read. Include one entry for each language that uses a title, even
+  // when two languages share it, and leave out aliases and languages without a
+  // title. Hosts that predate the field ignore it. Movies and series only.
   repeated LocalizedTitle localized_titles = 38;
 }
 

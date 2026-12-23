@@ -681,9 +681,9 @@ type MetadataItem struct {
 	OverviewLanguage string `protobuf:"bytes,37,opt,name=overview_language,json=overviewLanguage,proto3" json:"overview_language,omitempty"`
 	// The work's title in each language the provider has one for, whatever
 	// language was requested. The host shows a viewer the title in the language
-	// they read. List a title once for every language that uses it, and leave out
-	// aliases and languages without a title. Hosts that predate the field ignore
-	// it. Movies and series only.
+	// they read. Include one entry for each language that uses a title, even
+	// when two languages share it, and leave out aliases and languages without a
+	// title. Hosts that predate the field ignore it. Movies and series only.
 	LocalizedTitles []*LocalizedTitle `protobuf:"bytes,38,rep,name=localized_titles,json=localizedTitles,proto3" json:"localized_titles,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
