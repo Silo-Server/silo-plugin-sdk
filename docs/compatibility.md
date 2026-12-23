@@ -310,6 +310,13 @@ overview. Hosts rank that text below another provider's text in the requested
 language and may replace it with text fetched in a fallback language. Hosts
 that predate the fields ignore them.
 
+`MetadataItem.localized_titles` (added in v0.43.0) lists a movie's or series'
+title in every language the provider has one for, whatever language the host
+requested. Empty means the provider has none or the plugin predates the field.
+Hosts that predate it ignore it. Do not send these titles as `title_aliases`
+instead: a host may use an alias in the requested language as the item's main
+title, and it ignores region tags when matching languages.
+
 The marker fields added in v0.30.0 are plain scalars, so they have no
 presence. A host that predates them sends an empty `file_hash`, a `file_size`
 of 0, `accepts_absent` false, and submissions without `source`, `algorithm`,

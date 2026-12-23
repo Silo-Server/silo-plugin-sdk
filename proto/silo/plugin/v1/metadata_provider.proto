@@ -42,6 +42,14 @@ message TitleAlias {
   string kind = 3;
 }
 
+// LocalizedTitle is the title a work is released under in one language.
+message LocalizedTitle {
+  string title = 1;
+  // BCP 47 tag, with the region or script when the provider distinguishes them
+  // ("pt-BR", "zh-Hant").
+  string language = 2;
+}
+
 message ProviderSearchResult {
   string provider_id = 1;
   string item_type = 2;
@@ -154,6 +162,12 @@ message MetadataItem {
   // requested language or the plugin cannot tell; set it when the provider
   // had no text in the requested language and returned another language's.
   string overview_language = 37;
+  // The work's title in each language the provider has one for, whatever
+  // language was requested. The host shows a viewer the title in the language
+  // they read. Include one entry for each language that uses a title, even
+  // when two languages share it, and leave out aliases and languages without a
+  // title. Hosts that predate the field ignore it. Movies and series only.
+  repeated LocalizedTitle localized_titles = 38;
 }
 
 message GetMetadataRequest {
