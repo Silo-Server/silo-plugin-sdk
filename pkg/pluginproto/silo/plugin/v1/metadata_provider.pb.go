@@ -141,6 +141,69 @@ func (x *LocalizedTitle) GetLanguage() string {
 	return ""
 }
 
+// LocalizedDescription is a work's overview and tagline in one language. Either
+// can be empty.
+type LocalizedDescription struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Overview string                 `protobuf:"bytes,1,opt,name=overview,proto3" json:"overview,omitempty"`
+	Tagline  string                 `protobuf:"bytes,2,opt,name=tagline,proto3" json:"tagline,omitempty"`
+	// BCP 47 tag, as in LocalizedTitle.
+	Language      string `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LocalizedDescription) Reset() {
+	*x = LocalizedDescription{}
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LocalizedDescription) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LocalizedDescription) ProtoMessage() {}
+
+func (x *LocalizedDescription) ProtoReflect() protoreflect.Message {
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LocalizedDescription.ProtoReflect.Descriptor instead.
+func (*LocalizedDescription) Descriptor() ([]byte, []int) {
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *LocalizedDescription) GetOverview() string {
+	if x != nil {
+		return x.Overview
+	}
+	return ""
+}
+
+func (x *LocalizedDescription) GetTagline() string {
+	if x != nil {
+		return x.Tagline
+	}
+	return ""
+}
+
+func (x *LocalizedDescription) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
 type ProviderSearchResult struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	ProviderId       string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
@@ -161,7 +224,7 @@ type ProviderSearchResult struct {
 
 func (x *ProviderSearchResult) Reset() {
 	*x = ProviderSearchResult{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[2]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -173,7 +236,7 @@ func (x *ProviderSearchResult) String() string {
 func (*ProviderSearchResult) ProtoMessage() {}
 
 func (x *ProviderSearchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[2]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -186,7 +249,7 @@ func (x *ProviderSearchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderSearchResult.ProtoReflect.Descriptor instead.
 func (*ProviderSearchResult) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{2}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ProviderSearchResult) GetProviderId() string {
@@ -286,7 +349,7 @@ type SearchMetadataRequest struct {
 
 func (x *SearchMetadataRequest) Reset() {
 	*x = SearchMetadataRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[3]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -298,7 +361,7 @@ func (x *SearchMetadataRequest) String() string {
 func (*SearchMetadataRequest) ProtoMessage() {}
 
 func (x *SearchMetadataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[3]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -311,7 +374,7 @@ func (x *SearchMetadataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMetadataRequest.ProtoReflect.Descriptor instead.
 func (*SearchMetadataRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{3}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SearchMetadataRequest) GetQuery() string {
@@ -358,7 +421,7 @@ type SearchMetadataResponse struct {
 
 func (x *SearchMetadataResponse) Reset() {
 	*x = SearchMetadataResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[4]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -370,7 +433,7 @@ func (x *SearchMetadataResponse) String() string {
 func (*SearchMetadataResponse) ProtoMessage() {}
 
 func (x *SearchMetadataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[4]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -383,7 +446,7 @@ func (x *SearchMetadataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMetadataResponse.ProtoReflect.Descriptor instead.
 func (*SearchMetadataResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{4}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SearchMetadataResponse) GetResults() []*ProviderSearchResult {
@@ -411,7 +474,7 @@ type PersonRecord struct {
 
 func (x *PersonRecord) Reset() {
 	*x = PersonRecord{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +486,7 @@ func (x *PersonRecord) String() string {
 func (*PersonRecord) ProtoMessage() {}
 
 func (x *PersonRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[5]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,7 +499,7 @@ func (x *PersonRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersonRecord.ProtoReflect.Descriptor instead.
 func (*PersonRecord) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{5}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PersonRecord) GetName() string {
@@ -538,7 +601,7 @@ type VideoRecord struct {
 
 func (x *VideoRecord) Reset() {
 	*x = VideoRecord{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -550,7 +613,7 @@ func (x *VideoRecord) String() string {
 func (*VideoRecord) ProtoMessage() {}
 
 func (x *VideoRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[6]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -563,7 +626,7 @@ func (x *VideoRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VideoRecord.ProtoReflect.Descriptor instead.
 func (*VideoRecord) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{6}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *VideoRecord) GetProviderKey() string {
@@ -685,13 +748,19 @@ type MetadataItem struct {
 	// when two languages share it, and leave out aliases and languages without a
 	// title. Hosts that predate the field ignore it. Movies and series only.
 	LocalizedTitles []*LocalizedTitle `protobuf:"bytes,38,rep,name=localized_titles,json=localizedTitles,proto3" json:"localized_titles,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The work's overview and tagline in each language the provider has either
+	// for, whatever language was requested. The host decides which languages it
+	// keeps. Leave out a language with neither, and never fill one in with
+	// another language's text. Hosts that predate the field ignore it. Movies and
+	// series only.
+	LocalizedDescriptions []*LocalizedDescription `protobuf:"bytes,39,rep,name=localized_descriptions,json=localizedDescriptions,proto3" json:"localized_descriptions,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *MetadataItem) Reset() {
 	*x = MetadataItem{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -703,7 +772,7 @@ func (x *MetadataItem) String() string {
 func (*MetadataItem) ProtoMessage() {}
 
 func (x *MetadataItem) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[7]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -716,7 +785,7 @@ func (x *MetadataItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetadataItem.ProtoReflect.Descriptor instead.
 func (*MetadataItem) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{7}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MetadataItem) GetProviderId() string {
@@ -986,6 +1055,13 @@ func (x *MetadataItem) GetLocalizedTitles() []*LocalizedTitle {
 	return nil
 }
 
+func (x *MetadataItem) GetLocalizedDescriptions() []*LocalizedDescription {
+	if x != nil {
+		return x.LocalizedDescriptions
+	}
+	return nil
+}
+
 type GetMetadataRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
@@ -999,7 +1075,7 @@ type GetMetadataRequest struct {
 
 func (x *GetMetadataRequest) Reset() {
 	*x = GetMetadataRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1011,7 +1087,7 @@ func (x *GetMetadataRequest) String() string {
 func (*GetMetadataRequest) ProtoMessage() {}
 
 func (x *GetMetadataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[8]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1024,7 +1100,7 @@ func (x *GetMetadataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMetadataRequest.ProtoReflect.Descriptor instead.
 func (*GetMetadataRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{8}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetMetadataRequest) GetProviderId() string {
@@ -1071,7 +1147,7 @@ type GetMetadataResponse struct {
 
 func (x *GetMetadataResponse) Reset() {
 	*x = GetMetadataResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1159,7 @@ func (x *GetMetadataResponse) String() string {
 func (*GetMetadataResponse) ProtoMessage() {}
 
 func (x *GetMetadataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[9]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1172,7 @@ func (x *GetMetadataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMetadataResponse.ProtoReflect.Descriptor instead.
 func (*GetMetadataResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{9}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetMetadataResponse) GetItem() *MetadataItem {
@@ -1116,7 +1192,7 @@ type GetPersonDetailRequest struct {
 
 func (x *GetPersonDetailRequest) Reset() {
 	*x = GetPersonDetailRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1128,7 +1204,7 @@ func (x *GetPersonDetailRequest) String() string {
 func (*GetPersonDetailRequest) ProtoMessage() {}
 
 func (x *GetPersonDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[10]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1141,7 +1217,7 @@ func (x *GetPersonDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPersonDetailRequest.ProtoReflect.Descriptor instead.
 func (*GetPersonDetailRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{10}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetPersonDetailRequest) GetProviderIds() *structpb.Struct {
@@ -1176,7 +1252,7 @@ type PersonDetailRecord struct {
 
 func (x *PersonDetailRecord) Reset() {
 	*x = PersonDetailRecord{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1188,7 +1264,7 @@ func (x *PersonDetailRecord) String() string {
 func (*PersonDetailRecord) ProtoMessage() {}
 
 func (x *PersonDetailRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[11]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1201,7 +1277,7 @@ func (x *PersonDetailRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersonDetailRecord.ProtoReflect.Descriptor instead.
 func (*PersonDetailRecord) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{11}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PersonDetailRecord) GetName() string {
@@ -1283,7 +1359,7 @@ type GetPersonDetailResponse struct {
 
 func (x *GetPersonDetailResponse) Reset() {
 	*x = GetPersonDetailResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1371,7 @@ func (x *GetPersonDetailResponse) String() string {
 func (*GetPersonDetailResponse) ProtoMessage() {}
 
 func (x *GetPersonDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[12]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1384,7 @@ func (x *GetPersonDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPersonDetailResponse.ProtoReflect.Descriptor instead.
 func (*GetPersonDetailResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{12}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetPersonDetailResponse) GetPerson() *PersonDetailRecord {
@@ -1342,7 +1418,7 @@ type SeasonRecord struct {
 
 func (x *SeasonRecord) Reset() {
 	*x = SeasonRecord{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1354,7 +1430,7 @@ func (x *SeasonRecord) String() string {
 func (*SeasonRecord) ProtoMessage() {}
 
 func (x *SeasonRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[13]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1367,7 +1443,7 @@ func (x *SeasonRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SeasonRecord.ProtoReflect.Descriptor instead.
 func (*SeasonRecord) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{13}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SeasonRecord) GetSeasonNumber() int32 {
@@ -1462,7 +1538,7 @@ type GetSeasonsRequest struct {
 
 func (x *GetSeasonsRequest) Reset() {
 	*x = GetSeasonsRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[14]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1474,7 +1550,7 @@ func (x *GetSeasonsRequest) String() string {
 func (*GetSeasonsRequest) ProtoMessage() {}
 
 func (x *GetSeasonsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[14]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1487,7 +1563,7 @@ func (x *GetSeasonsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSeasonsRequest.ProtoReflect.Descriptor instead.
 func (*GetSeasonsRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{14}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetSeasonsRequest) GetSeriesProviderId() string {
@@ -1527,7 +1603,7 @@ type GetSeasonsResponse struct {
 
 func (x *GetSeasonsResponse) Reset() {
 	*x = GetSeasonsResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[15]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1615,7 @@ func (x *GetSeasonsResponse) String() string {
 func (*GetSeasonsResponse) ProtoMessage() {}
 
 func (x *GetSeasonsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[15]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1628,7 @@ func (x *GetSeasonsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSeasonsResponse.ProtoReflect.Descriptor instead.
 func (*GetSeasonsResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{15}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetSeasonsResponse) GetSeasons() []*SeasonRecord {
@@ -1594,7 +1670,7 @@ type EpisodeRecord struct {
 
 func (x *EpisodeRecord) Reset() {
 	*x = EpisodeRecord{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[16]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1606,7 +1682,7 @@ func (x *EpisodeRecord) String() string {
 func (*EpisodeRecord) ProtoMessage() {}
 
 func (x *EpisodeRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[16]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1619,7 +1695,7 @@ func (x *EpisodeRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EpisodeRecord.ProtoReflect.Descriptor instead.
 func (*EpisodeRecord) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{16}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *EpisodeRecord) GetSeasonNumber() int32 {
@@ -1749,7 +1825,7 @@ type GetEpisodesRequest struct {
 
 func (x *GetEpisodesRequest) Reset() {
 	*x = GetEpisodesRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[17]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1761,7 +1837,7 @@ func (x *GetEpisodesRequest) String() string {
 func (*GetEpisodesRequest) ProtoMessage() {}
 
 func (x *GetEpisodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[17]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1774,7 +1850,7 @@ func (x *GetEpisodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEpisodesRequest.ProtoReflect.Descriptor instead.
 func (*GetEpisodesRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{17}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetEpisodesRequest) GetSeriesProviderId() string {
@@ -1821,7 +1897,7 @@ type GetEpisodesResponse struct {
 
 func (x *GetEpisodesResponse) Reset() {
 	*x = GetEpisodesResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[18]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1833,7 +1909,7 @@ func (x *GetEpisodesResponse) String() string {
 func (*GetEpisodesResponse) ProtoMessage() {}
 
 func (x *GetEpisodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[18]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1846,7 +1922,7 @@ func (x *GetEpisodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEpisodesResponse.ProtoReflect.Descriptor instead.
 func (*GetEpisodesResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{18}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetEpisodesResponse) GetEpisodes() []*EpisodeRecord {
@@ -1875,7 +1951,7 @@ type ImageRecord struct {
 
 func (x *ImageRecord) Reset() {
 	*x = ImageRecord{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[19]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1887,7 +1963,7 @@ func (x *ImageRecord) String() string {
 func (*ImageRecord) ProtoMessage() {}
 
 func (x *ImageRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[19]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1900,7 +1976,7 @@ func (x *ImageRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImageRecord.ProtoReflect.Descriptor instead.
 func (*ImageRecord) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{19}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ImageRecord) GetKind() string {
@@ -1970,7 +2046,7 @@ type GetImagesRequest struct {
 
 func (x *GetImagesRequest) Reset() {
 	*x = GetImagesRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[20]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1982,7 +2058,7 @@ func (x *GetImagesRequest) String() string {
 func (*GetImagesRequest) ProtoMessage() {}
 
 func (x *GetImagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[20]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1995,7 +2071,7 @@ func (x *GetImagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetImagesRequest.ProtoReflect.Descriptor instead.
 func (*GetImagesRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{20}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetImagesRequest) GetProviderId() string {
@@ -2042,7 +2118,7 @@ type GetImagesResponse struct {
 
 func (x *GetImagesResponse) Reset() {
 	*x = GetImagesResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[21]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2054,7 +2130,7 @@ func (x *GetImagesResponse) String() string {
 func (*GetImagesResponse) ProtoMessage() {}
 
 func (x *GetImagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[21]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2067,7 +2143,7 @@ func (x *GetImagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetImagesResponse.ProtoReflect.Descriptor instead.
 func (*GetImagesResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{21}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetImagesResponse) GetImages() []*ImageRecord {
@@ -2093,7 +2169,7 @@ type ResolveImageURLRequest struct {
 
 func (x *ResolveImageURLRequest) Reset() {
 	*x = ResolveImageURLRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[22]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2105,7 +2181,7 @@ func (x *ResolveImageURLRequest) String() string {
 func (*ResolveImageURLRequest) ProtoMessage() {}
 
 func (x *ResolveImageURLRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[22]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2118,7 +2194,7 @@ func (x *ResolveImageURLRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveImageURLRequest.ProtoReflect.Descriptor instead.
 func (*ResolveImageURLRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{22}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ResolveImageURLRequest) GetPath() string {
@@ -2144,7 +2220,7 @@ type ResolveImageURLResponse struct {
 
 func (x *ResolveImageURLResponse) Reset() {
 	*x = ResolveImageURLResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[23]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2156,7 +2232,7 @@ func (x *ResolveImageURLResponse) String() string {
 func (*ResolveImageURLResponse) ProtoMessage() {}
 
 func (x *ResolveImageURLResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[23]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2169,7 +2245,7 @@ func (x *ResolveImageURLResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveImageURLResponse.ProtoReflect.Descriptor instead.
 func (*ResolveImageURLResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{23}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ResolveImageURLResponse) GetUrl() string {
@@ -2195,7 +2271,7 @@ type ResolveImageURLsRequest struct {
 
 func (x *ResolveImageURLsRequest) Reset() {
 	*x = ResolveImageURLsRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[24]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2207,7 +2283,7 @@ func (x *ResolveImageURLsRequest) String() string {
 func (*ResolveImageURLsRequest) ProtoMessage() {}
 
 func (x *ResolveImageURLsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[24]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2220,7 +2296,7 @@ func (x *ResolveImageURLsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveImageURLsRequest.ProtoReflect.Descriptor instead.
 func (*ResolveImageURLsRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{24}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ResolveImageURLsRequest) GetPaths() []string {
@@ -2246,7 +2322,7 @@ type ResolveImageURLsResponse struct {
 
 func (x *ResolveImageURLsResponse) Reset() {
 	*x = ResolveImageURLsResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[25]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2258,7 +2334,7 @@ func (x *ResolveImageURLsResponse) String() string {
 func (*ResolveImageURLsResponse) ProtoMessage() {}
 
 func (x *ResolveImageURLsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[25]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2271,7 +2347,7 @@ func (x *ResolveImageURLsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveImageURLsResponse.ProtoReflect.Descriptor instead.
 func (*ResolveImageURLsResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{25}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ResolveImageURLsResponse) GetUrls() map[string]string {
@@ -2292,7 +2368,7 @@ type ListEpisodeOrdersRequest struct {
 
 func (x *ListEpisodeOrdersRequest) Reset() {
 	*x = ListEpisodeOrdersRequest{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[26]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2304,7 +2380,7 @@ func (x *ListEpisodeOrdersRequest) String() string {
 func (*ListEpisodeOrdersRequest) ProtoMessage() {}
 
 func (x *ListEpisodeOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[26]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2317,7 +2393,7 @@ func (x *ListEpisodeOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEpisodeOrdersRequest.ProtoReflect.Descriptor instead.
 func (*ListEpisodeOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{26}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListEpisodeOrdersRequest) GetSeriesProviderId() string {
@@ -2367,7 +2443,7 @@ type EpisodeOrder struct {
 
 func (x *EpisodeOrder) Reset() {
 	*x = EpisodeOrder{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[27]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2379,7 +2455,7 @@ func (x *EpisodeOrder) String() string {
 func (*EpisodeOrder) ProtoMessage() {}
 
 func (x *EpisodeOrder) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[27]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2392,7 +2468,7 @@ func (x *EpisodeOrder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EpisodeOrder.ProtoReflect.Descriptor instead.
 func (*EpisodeOrder) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{27}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *EpisodeOrder) GetId() string {
@@ -2453,7 +2529,7 @@ type ListEpisodeOrdersResponse struct {
 
 func (x *ListEpisodeOrdersResponse) Reset() {
 	*x = ListEpisodeOrdersResponse{}
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[28]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2465,7 +2541,7 @@ func (x *ListEpisodeOrdersResponse) String() string {
 func (*ListEpisodeOrdersResponse) ProtoMessage() {}
 
 func (x *ListEpisodeOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[28]
+	mi := &file_silo_plugin_v1_metadata_provider_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2478,7 +2554,7 @@ func (x *ListEpisodeOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEpisodeOrdersResponse.ProtoReflect.Descriptor instead.
 func (*ListEpisodeOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{28}
+	return file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListEpisodeOrdersResponse) GetOrders() []*EpisodeOrder {
@@ -2500,7 +2576,11 @@ const file_silo_plugin_v1_metadata_provider_proto_rawDesc = "" +
 	"\x04kind\x18\x03 \x01(\tR\x04kind\"B\n" +
 	"\x0eLocalizedTitle\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
-	"\blanguage\x18\x02 \x01(\tR\blanguage\"\xdb\x03\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\"h\n" +
+	"\x14LocalizedDescription\x12\x1a\n" +
+	"\boverview\x18\x01 \x01(\tR\boverview\x12\x18\n" +
+	"\atagline\x18\x02 \x01(\tR\atagline\x12\x1a\n" +
+	"\blanguage\x18\x03 \x01(\tR\blanguage\"\xdb\x03\n" +
 	"\x14ProviderSearchResult\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12\x1b\n" +
@@ -2548,7 +2628,7 @@ const file_silo_plugin_v1_metadata_provider_proto_rawDesc = "" +
 	"\vis_official\x18\a \x01(\bR\n" +
 	"isOfficial\x12\x1b\n" +
 	"\tsize_hint\x18\b \x01(\x05R\bsizeHint\x12!\n" +
-	"\fpublished_at\x18\t \x01(\tR\vpublishedAt\"\xdf\v\n" +
+	"\fpublished_at\x18\t \x01(\tR\vpublishedAt\"\xbc\f\n" +
 	"\fMetadataItem\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12\x1b\n" +
@@ -2591,7 +2671,8 @@ const file_silo_plugin_v1_metadata_provider_proto_rawDesc = "" +
 	"\x11title_is_fallback\x18# \x01(\bR\x0ftitleIsFallback\x124\n" +
 	"\x16title_aliases_complete\x18$ \x01(\bR\x14titleAliasesComplete\x12+\n" +
 	"\x11overview_language\x18% \x01(\tR\x10overviewLanguage\x12I\n" +
-	"\x10localized_titles\x18& \x03(\v2\x1e.silo.plugin.v1.LocalizedTitleR\x0flocalizedTitles\"\xc7\x01\n" +
+	"\x10localized_titles\x18& \x03(\v2\x1e.silo.plugin.v1.LocalizedTitleR\x0flocalizedTitles\x12[\n" +
+	"\x16localized_descriptions\x18' \x03(\v2$.silo.plugin.v1.LocalizedDescriptionR\x15localizedDescriptions\"\xc7\x01\n" +
 	"\x12GetMetadataRequest\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12\x1b\n" +
@@ -2751,100 +2832,102 @@ func file_silo_plugin_v1_metadata_provider_proto_rawDescGZIP() []byte {
 	return file_silo_plugin_v1_metadata_provider_proto_rawDescData
 }
 
-var file_silo_plugin_v1_metadata_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_silo_plugin_v1_metadata_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_silo_plugin_v1_metadata_provider_proto_goTypes = []any{
 	(*TitleAlias)(nil),                // 0: silo.plugin.v1.TitleAlias
 	(*LocalizedTitle)(nil),            // 1: silo.plugin.v1.LocalizedTitle
-	(*ProviderSearchResult)(nil),      // 2: silo.plugin.v1.ProviderSearchResult
-	(*SearchMetadataRequest)(nil),     // 3: silo.plugin.v1.SearchMetadataRequest
-	(*SearchMetadataResponse)(nil),    // 4: silo.plugin.v1.SearchMetadataResponse
-	(*PersonRecord)(nil),              // 5: silo.plugin.v1.PersonRecord
-	(*VideoRecord)(nil),               // 6: silo.plugin.v1.VideoRecord
-	(*MetadataItem)(nil),              // 7: silo.plugin.v1.MetadataItem
-	(*GetMetadataRequest)(nil),        // 8: silo.plugin.v1.GetMetadataRequest
-	(*GetMetadataResponse)(nil),       // 9: silo.plugin.v1.GetMetadataResponse
-	(*GetPersonDetailRequest)(nil),    // 10: silo.plugin.v1.GetPersonDetailRequest
-	(*PersonDetailRecord)(nil),        // 11: silo.plugin.v1.PersonDetailRecord
-	(*GetPersonDetailResponse)(nil),   // 12: silo.plugin.v1.GetPersonDetailResponse
-	(*SeasonRecord)(nil),              // 13: silo.plugin.v1.SeasonRecord
-	(*GetSeasonsRequest)(nil),         // 14: silo.plugin.v1.GetSeasonsRequest
-	(*GetSeasonsResponse)(nil),        // 15: silo.plugin.v1.GetSeasonsResponse
-	(*EpisodeRecord)(nil),             // 16: silo.plugin.v1.EpisodeRecord
-	(*GetEpisodesRequest)(nil),        // 17: silo.plugin.v1.GetEpisodesRequest
-	(*GetEpisodesResponse)(nil),       // 18: silo.plugin.v1.GetEpisodesResponse
-	(*ImageRecord)(nil),               // 19: silo.plugin.v1.ImageRecord
-	(*GetImagesRequest)(nil),          // 20: silo.plugin.v1.GetImagesRequest
-	(*GetImagesResponse)(nil),         // 21: silo.plugin.v1.GetImagesResponse
-	(*ResolveImageURLRequest)(nil),    // 22: silo.plugin.v1.ResolveImageURLRequest
-	(*ResolveImageURLResponse)(nil),   // 23: silo.plugin.v1.ResolveImageURLResponse
-	(*ResolveImageURLsRequest)(nil),   // 24: silo.plugin.v1.ResolveImageURLsRequest
-	(*ResolveImageURLsResponse)(nil),  // 25: silo.plugin.v1.ResolveImageURLsResponse
-	(*ListEpisodeOrdersRequest)(nil),  // 26: silo.plugin.v1.ListEpisodeOrdersRequest
-	(*EpisodeOrder)(nil),              // 27: silo.plugin.v1.EpisodeOrder
-	(*ListEpisodeOrdersResponse)(nil), // 28: silo.plugin.v1.ListEpisodeOrdersResponse
-	nil,                               // 29: silo.plugin.v1.ResolveImageURLsResponse.UrlsEntry
-	(*structpb.Struct)(nil),           // 30: google.protobuf.Struct
+	(*LocalizedDescription)(nil),      // 2: silo.plugin.v1.LocalizedDescription
+	(*ProviderSearchResult)(nil),      // 3: silo.plugin.v1.ProviderSearchResult
+	(*SearchMetadataRequest)(nil),     // 4: silo.plugin.v1.SearchMetadataRequest
+	(*SearchMetadataResponse)(nil),    // 5: silo.plugin.v1.SearchMetadataResponse
+	(*PersonRecord)(nil),              // 6: silo.plugin.v1.PersonRecord
+	(*VideoRecord)(nil),               // 7: silo.plugin.v1.VideoRecord
+	(*MetadataItem)(nil),              // 8: silo.plugin.v1.MetadataItem
+	(*GetMetadataRequest)(nil),        // 9: silo.plugin.v1.GetMetadataRequest
+	(*GetMetadataResponse)(nil),       // 10: silo.plugin.v1.GetMetadataResponse
+	(*GetPersonDetailRequest)(nil),    // 11: silo.plugin.v1.GetPersonDetailRequest
+	(*PersonDetailRecord)(nil),        // 12: silo.plugin.v1.PersonDetailRecord
+	(*GetPersonDetailResponse)(nil),   // 13: silo.plugin.v1.GetPersonDetailResponse
+	(*SeasonRecord)(nil),              // 14: silo.plugin.v1.SeasonRecord
+	(*GetSeasonsRequest)(nil),         // 15: silo.plugin.v1.GetSeasonsRequest
+	(*GetSeasonsResponse)(nil),        // 16: silo.plugin.v1.GetSeasonsResponse
+	(*EpisodeRecord)(nil),             // 17: silo.plugin.v1.EpisodeRecord
+	(*GetEpisodesRequest)(nil),        // 18: silo.plugin.v1.GetEpisodesRequest
+	(*GetEpisodesResponse)(nil),       // 19: silo.plugin.v1.GetEpisodesResponse
+	(*ImageRecord)(nil),               // 20: silo.plugin.v1.ImageRecord
+	(*GetImagesRequest)(nil),          // 21: silo.plugin.v1.GetImagesRequest
+	(*GetImagesResponse)(nil),         // 22: silo.plugin.v1.GetImagesResponse
+	(*ResolveImageURLRequest)(nil),    // 23: silo.plugin.v1.ResolveImageURLRequest
+	(*ResolveImageURLResponse)(nil),   // 24: silo.plugin.v1.ResolveImageURLResponse
+	(*ResolveImageURLsRequest)(nil),   // 25: silo.plugin.v1.ResolveImageURLsRequest
+	(*ResolveImageURLsResponse)(nil),  // 26: silo.plugin.v1.ResolveImageURLsResponse
+	(*ListEpisodeOrdersRequest)(nil),  // 27: silo.plugin.v1.ListEpisodeOrdersRequest
+	(*EpisodeOrder)(nil),              // 28: silo.plugin.v1.EpisodeOrder
+	(*ListEpisodeOrdersResponse)(nil), // 29: silo.plugin.v1.ListEpisodeOrdersResponse
+	nil,                               // 30: silo.plugin.v1.ResolveImageURLsResponse.UrlsEntry
+	(*structpb.Struct)(nil),           // 31: google.protobuf.Struct
 }
 var file_silo_plugin_v1_metadata_provider_proto_depIdxs = []int32{
-	30, // 0: silo.plugin.v1.ProviderSearchResult.provider_ids:type_name -> google.protobuf.Struct
+	31, // 0: silo.plugin.v1.ProviderSearchResult.provider_ids:type_name -> google.protobuf.Struct
 	0,  // 1: silo.plugin.v1.ProviderSearchResult.title_aliases:type_name -> silo.plugin.v1.TitleAlias
-	30, // 2: silo.plugin.v1.SearchMetadataRequest.provider_ids:type_name -> google.protobuf.Struct
-	2,  // 3: silo.plugin.v1.SearchMetadataResponse.results:type_name -> silo.plugin.v1.ProviderSearchResult
-	30, // 4: silo.plugin.v1.MetadataItem.provider_ids:type_name -> google.protobuf.Struct
-	30, // 5: silo.plugin.v1.MetadataItem.ratings:type_name -> google.protobuf.Struct
-	30, // 6: silo.plugin.v1.MetadataItem.legacy_people:type_name -> google.protobuf.Struct
-	30, // 7: silo.plugin.v1.MetadataItem.metadata:type_name -> google.protobuf.Struct
-	5,  // 8: silo.plugin.v1.MetadataItem.people:type_name -> silo.plugin.v1.PersonRecord
-	6,  // 9: silo.plugin.v1.MetadataItem.videos:type_name -> silo.plugin.v1.VideoRecord
+	31, // 2: silo.plugin.v1.SearchMetadataRequest.provider_ids:type_name -> google.protobuf.Struct
+	3,  // 3: silo.plugin.v1.SearchMetadataResponse.results:type_name -> silo.plugin.v1.ProviderSearchResult
+	31, // 4: silo.plugin.v1.MetadataItem.provider_ids:type_name -> google.protobuf.Struct
+	31, // 5: silo.plugin.v1.MetadataItem.ratings:type_name -> google.protobuf.Struct
+	31, // 6: silo.plugin.v1.MetadataItem.legacy_people:type_name -> google.protobuf.Struct
+	31, // 7: silo.plugin.v1.MetadataItem.metadata:type_name -> google.protobuf.Struct
+	6,  // 8: silo.plugin.v1.MetadataItem.people:type_name -> silo.plugin.v1.PersonRecord
+	7,  // 9: silo.plugin.v1.MetadataItem.videos:type_name -> silo.plugin.v1.VideoRecord
 	0,  // 10: silo.plugin.v1.MetadataItem.title_aliases:type_name -> silo.plugin.v1.TitleAlias
 	1,  // 11: silo.plugin.v1.MetadataItem.localized_titles:type_name -> silo.plugin.v1.LocalizedTitle
-	30, // 12: silo.plugin.v1.GetMetadataRequest.provider_ids:type_name -> google.protobuf.Struct
-	7,  // 13: silo.plugin.v1.GetMetadataResponse.item:type_name -> silo.plugin.v1.MetadataItem
-	30, // 14: silo.plugin.v1.GetPersonDetailRequest.provider_ids:type_name -> google.protobuf.Struct
-	30, // 15: silo.plugin.v1.PersonDetailRecord.provider_ids:type_name -> google.protobuf.Struct
-	11, // 16: silo.plugin.v1.GetPersonDetailResponse.person:type_name -> silo.plugin.v1.PersonDetailRecord
-	30, // 17: silo.plugin.v1.SeasonRecord.metadata:type_name -> google.protobuf.Struct
-	30, // 18: silo.plugin.v1.SeasonRecord.provider_ids:type_name -> google.protobuf.Struct
-	30, // 19: silo.plugin.v1.GetSeasonsRequest.provider_ids:type_name -> google.protobuf.Struct
-	13, // 20: silo.plugin.v1.GetSeasonsResponse.seasons:type_name -> silo.plugin.v1.SeasonRecord
-	30, // 21: silo.plugin.v1.EpisodeRecord.provider_ids:type_name -> google.protobuf.Struct
-	30, // 22: silo.plugin.v1.EpisodeRecord.ratings:type_name -> google.protobuf.Struct
-	30, // 23: silo.plugin.v1.EpisodeRecord.metadata:type_name -> google.protobuf.Struct
-	30, // 24: silo.plugin.v1.GetEpisodesRequest.provider_ids:type_name -> google.protobuf.Struct
-	16, // 25: silo.plugin.v1.GetEpisodesResponse.episodes:type_name -> silo.plugin.v1.EpisodeRecord
-	30, // 26: silo.plugin.v1.ImageRecord.metadata:type_name -> google.protobuf.Struct
-	30, // 27: silo.plugin.v1.GetImagesRequest.provider_ids:type_name -> google.protobuf.Struct
-	19, // 28: silo.plugin.v1.GetImagesResponse.images:type_name -> silo.plugin.v1.ImageRecord
-	29, // 29: silo.plugin.v1.ResolveImageURLsResponse.urls:type_name -> silo.plugin.v1.ResolveImageURLsResponse.UrlsEntry
-	30, // 30: silo.plugin.v1.ListEpisodeOrdersRequest.provider_ids:type_name -> google.protobuf.Struct
-	27, // 31: silo.plugin.v1.ListEpisodeOrdersResponse.orders:type_name -> silo.plugin.v1.EpisodeOrder
-	3,  // 32: silo.plugin.v1.MetadataProvider.Search:input_type -> silo.plugin.v1.SearchMetadataRequest
-	8,  // 33: silo.plugin.v1.MetadataProvider.GetMetadata:input_type -> silo.plugin.v1.GetMetadataRequest
-	10, // 34: silo.plugin.v1.MetadataProvider.GetPersonDetail:input_type -> silo.plugin.v1.GetPersonDetailRequest
-	14, // 35: silo.plugin.v1.MetadataProvider.GetSeasons:input_type -> silo.plugin.v1.GetSeasonsRequest
-	17, // 36: silo.plugin.v1.MetadataProvider.GetEpisodes:input_type -> silo.plugin.v1.GetEpisodesRequest
-	20, // 37: silo.plugin.v1.MetadataProvider.GetImages:input_type -> silo.plugin.v1.GetImagesRequest
-	22, // 38: silo.plugin.v1.MetadataProvider.ResolveImageURL:input_type -> silo.plugin.v1.ResolveImageURLRequest
-	24, // 39: silo.plugin.v1.MetadataProvider.ResolveImageURLs:input_type -> silo.plugin.v1.ResolveImageURLsRequest
-	26, // 40: silo.plugin.v1.EpisodeOrders.ListEpisodeOrders:input_type -> silo.plugin.v1.ListEpisodeOrdersRequest
-	22, // 41: silo.plugin.v1.ImageResolver.ResolveImageURL:input_type -> silo.plugin.v1.ResolveImageURLRequest
-	24, // 42: silo.plugin.v1.ImageResolver.ResolveImageURLs:input_type -> silo.plugin.v1.ResolveImageURLsRequest
-	4,  // 43: silo.plugin.v1.MetadataProvider.Search:output_type -> silo.plugin.v1.SearchMetadataResponse
-	9,  // 44: silo.plugin.v1.MetadataProvider.GetMetadata:output_type -> silo.plugin.v1.GetMetadataResponse
-	12, // 45: silo.plugin.v1.MetadataProvider.GetPersonDetail:output_type -> silo.plugin.v1.GetPersonDetailResponse
-	15, // 46: silo.plugin.v1.MetadataProvider.GetSeasons:output_type -> silo.plugin.v1.GetSeasonsResponse
-	18, // 47: silo.plugin.v1.MetadataProvider.GetEpisodes:output_type -> silo.plugin.v1.GetEpisodesResponse
-	21, // 48: silo.plugin.v1.MetadataProvider.GetImages:output_type -> silo.plugin.v1.GetImagesResponse
-	23, // 49: silo.plugin.v1.MetadataProvider.ResolveImageURL:output_type -> silo.plugin.v1.ResolveImageURLResponse
-	25, // 50: silo.plugin.v1.MetadataProvider.ResolveImageURLs:output_type -> silo.plugin.v1.ResolveImageURLsResponse
-	28, // 51: silo.plugin.v1.EpisodeOrders.ListEpisodeOrders:output_type -> silo.plugin.v1.ListEpisodeOrdersResponse
-	23, // 52: silo.plugin.v1.ImageResolver.ResolveImageURL:output_type -> silo.plugin.v1.ResolveImageURLResponse
-	25, // 53: silo.plugin.v1.ImageResolver.ResolveImageURLs:output_type -> silo.plugin.v1.ResolveImageURLsResponse
-	43, // [43:54] is the sub-list for method output_type
-	32, // [32:43] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	2,  // 12: silo.plugin.v1.MetadataItem.localized_descriptions:type_name -> silo.plugin.v1.LocalizedDescription
+	31, // 13: silo.plugin.v1.GetMetadataRequest.provider_ids:type_name -> google.protobuf.Struct
+	8,  // 14: silo.plugin.v1.GetMetadataResponse.item:type_name -> silo.plugin.v1.MetadataItem
+	31, // 15: silo.plugin.v1.GetPersonDetailRequest.provider_ids:type_name -> google.protobuf.Struct
+	31, // 16: silo.plugin.v1.PersonDetailRecord.provider_ids:type_name -> google.protobuf.Struct
+	12, // 17: silo.plugin.v1.GetPersonDetailResponse.person:type_name -> silo.plugin.v1.PersonDetailRecord
+	31, // 18: silo.plugin.v1.SeasonRecord.metadata:type_name -> google.protobuf.Struct
+	31, // 19: silo.plugin.v1.SeasonRecord.provider_ids:type_name -> google.protobuf.Struct
+	31, // 20: silo.plugin.v1.GetSeasonsRequest.provider_ids:type_name -> google.protobuf.Struct
+	14, // 21: silo.plugin.v1.GetSeasonsResponse.seasons:type_name -> silo.plugin.v1.SeasonRecord
+	31, // 22: silo.plugin.v1.EpisodeRecord.provider_ids:type_name -> google.protobuf.Struct
+	31, // 23: silo.plugin.v1.EpisodeRecord.ratings:type_name -> google.protobuf.Struct
+	31, // 24: silo.plugin.v1.EpisodeRecord.metadata:type_name -> google.protobuf.Struct
+	31, // 25: silo.plugin.v1.GetEpisodesRequest.provider_ids:type_name -> google.protobuf.Struct
+	17, // 26: silo.plugin.v1.GetEpisodesResponse.episodes:type_name -> silo.plugin.v1.EpisodeRecord
+	31, // 27: silo.plugin.v1.ImageRecord.metadata:type_name -> google.protobuf.Struct
+	31, // 28: silo.plugin.v1.GetImagesRequest.provider_ids:type_name -> google.protobuf.Struct
+	20, // 29: silo.plugin.v1.GetImagesResponse.images:type_name -> silo.plugin.v1.ImageRecord
+	30, // 30: silo.plugin.v1.ResolveImageURLsResponse.urls:type_name -> silo.plugin.v1.ResolveImageURLsResponse.UrlsEntry
+	31, // 31: silo.plugin.v1.ListEpisodeOrdersRequest.provider_ids:type_name -> google.protobuf.Struct
+	28, // 32: silo.plugin.v1.ListEpisodeOrdersResponse.orders:type_name -> silo.plugin.v1.EpisodeOrder
+	4,  // 33: silo.plugin.v1.MetadataProvider.Search:input_type -> silo.plugin.v1.SearchMetadataRequest
+	9,  // 34: silo.plugin.v1.MetadataProvider.GetMetadata:input_type -> silo.plugin.v1.GetMetadataRequest
+	11, // 35: silo.plugin.v1.MetadataProvider.GetPersonDetail:input_type -> silo.plugin.v1.GetPersonDetailRequest
+	15, // 36: silo.plugin.v1.MetadataProvider.GetSeasons:input_type -> silo.plugin.v1.GetSeasonsRequest
+	18, // 37: silo.plugin.v1.MetadataProvider.GetEpisodes:input_type -> silo.plugin.v1.GetEpisodesRequest
+	21, // 38: silo.plugin.v1.MetadataProvider.GetImages:input_type -> silo.plugin.v1.GetImagesRequest
+	23, // 39: silo.plugin.v1.MetadataProvider.ResolveImageURL:input_type -> silo.plugin.v1.ResolveImageURLRequest
+	25, // 40: silo.plugin.v1.MetadataProvider.ResolveImageURLs:input_type -> silo.plugin.v1.ResolveImageURLsRequest
+	27, // 41: silo.plugin.v1.EpisodeOrders.ListEpisodeOrders:input_type -> silo.plugin.v1.ListEpisodeOrdersRequest
+	23, // 42: silo.plugin.v1.ImageResolver.ResolveImageURL:input_type -> silo.plugin.v1.ResolveImageURLRequest
+	25, // 43: silo.plugin.v1.ImageResolver.ResolveImageURLs:input_type -> silo.plugin.v1.ResolveImageURLsRequest
+	5,  // 44: silo.plugin.v1.MetadataProvider.Search:output_type -> silo.plugin.v1.SearchMetadataResponse
+	10, // 45: silo.plugin.v1.MetadataProvider.GetMetadata:output_type -> silo.plugin.v1.GetMetadataResponse
+	13, // 46: silo.plugin.v1.MetadataProvider.GetPersonDetail:output_type -> silo.plugin.v1.GetPersonDetailResponse
+	16, // 47: silo.plugin.v1.MetadataProvider.GetSeasons:output_type -> silo.plugin.v1.GetSeasonsResponse
+	19, // 48: silo.plugin.v1.MetadataProvider.GetEpisodes:output_type -> silo.plugin.v1.GetEpisodesResponse
+	22, // 49: silo.plugin.v1.MetadataProvider.GetImages:output_type -> silo.plugin.v1.GetImagesResponse
+	24, // 50: silo.plugin.v1.MetadataProvider.ResolveImageURL:output_type -> silo.plugin.v1.ResolveImageURLResponse
+	26, // 51: silo.plugin.v1.MetadataProvider.ResolveImageURLs:output_type -> silo.plugin.v1.ResolveImageURLsResponse
+	29, // 52: silo.plugin.v1.EpisodeOrders.ListEpisodeOrders:output_type -> silo.plugin.v1.ListEpisodeOrdersResponse
+	24, // 53: silo.plugin.v1.ImageResolver.ResolveImageURL:output_type -> silo.plugin.v1.ResolveImageURLResponse
+	26, // 54: silo.plugin.v1.ImageResolver.ResolveImageURLs:output_type -> silo.plugin.v1.ResolveImageURLsResponse
+	44, // [44:55] is the sub-list for method output_type
+	33, // [33:44] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_silo_plugin_v1_metadata_provider_proto_init() }
@@ -2852,16 +2935,16 @@ func file_silo_plugin_v1_metadata_provider_proto_init() {
 	if File_silo_plugin_v1_metadata_provider_proto != nil {
 		return
 	}
-	file_silo_plugin_v1_metadata_provider_proto_msgTypes[16].OneofWrappers = []any{}
-	file_silo_plugin_v1_metadata_provider_proto_msgTypes[19].OneofWrappers = []any{}
+	file_silo_plugin_v1_metadata_provider_proto_msgTypes[17].OneofWrappers = []any{}
 	file_silo_plugin_v1_metadata_provider_proto_msgTypes[20].OneofWrappers = []any{}
+	file_silo_plugin_v1_metadata_provider_proto_msgTypes[21].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_silo_plugin_v1_metadata_provider_proto_rawDesc), len(file_silo_plugin_v1_metadata_provider_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   30,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

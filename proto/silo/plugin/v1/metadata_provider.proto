@@ -50,6 +50,15 @@ message LocalizedTitle {
   string language = 2;
 }
 
+// LocalizedDescription is a work's overview and tagline in one language. Either
+// can be empty.
+message LocalizedDescription {
+  string overview = 1;
+  string tagline = 2;
+  // BCP 47 tag, as in LocalizedTitle.
+  string language = 3;
+}
+
 message ProviderSearchResult {
   string provider_id = 1;
   string item_type = 2;
@@ -168,6 +177,12 @@ message MetadataItem {
   // when two languages share it, and leave out aliases and languages without a
   // title. Hosts that predate the field ignore it. Movies and series only.
   repeated LocalizedTitle localized_titles = 38;
+  // The work's overview and tagline in each language the provider has either
+  // for, whatever language was requested. The host decides which languages it
+  // keeps. Leave out a language with neither, and never fill one in with
+  // another language's text. Hosts that predate the field ignore it. Movies and
+  // series only.
+  repeated LocalizedDescription localized_descriptions = 39;
 }
 
 message GetMetadataRequest {
