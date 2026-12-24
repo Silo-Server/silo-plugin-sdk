@@ -57,6 +57,10 @@ func TestMetadataTitleDescriptors_IncludeAliasAndLanguageFields(t *testing.T) {
 	assertFieldNumber(t, &MetadataItem{}, "localized_titles", 38)
 	assertFieldNumber(t, &LocalizedTitle{}, "title", 1)
 	assertFieldNumber(t, &LocalizedTitle{}, "language", 2)
+	assertFieldNumber(t, &MetadataItem{}, "localized_descriptions", 39)
+	assertFieldNumber(t, &LocalizedDescription{}, "overview", 1)
+	assertFieldNumber(t, &LocalizedDescription{}, "tagline", 2)
+	assertFieldNumber(t, &LocalizedDescription{}, "language", 3)
 }
 
 func TestMetadataTextLanguageFieldNumbers(t *testing.T) {
@@ -80,7 +84,7 @@ func TestMetadataItem_OldPayloadDecodesWithOptionalTitleFields(t *testing.T) {
 		t.Fatalf("unmarshal old-style payload: %v", err)
 	}
 	if decoded.GetTitle() != "The Matrix" || decoded.GetOriginalTitle() != "The Matrix" || decoded.GetYear() != 1999 ||
-		len(decoded.GetTitleAliases()) != 0 || len(decoded.GetLocalizedTitles()) != 0 || decoded.GetTitleLanguage() != "" || decoded.GetTitleIsFallback() || decoded.GetTitleAliasesComplete() {
+		len(decoded.GetTitleAliases()) != 0 || len(decoded.GetLocalizedTitles()) != 0 || len(decoded.GetLocalizedDescriptions()) != 0 || decoded.GetTitleLanguage() != "" || decoded.GetTitleIsFallback() || decoded.GetTitleAliasesComplete() {
 		t.Fatalf("decoded payload = %#v", &decoded)
 	}
 }

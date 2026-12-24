@@ -317,6 +317,13 @@ Hosts that predate it ignore it. Do not send these titles as `title_aliases`
 instead: a host may use an alias in the requested language as the item's main
 title, and it ignores region tags when matching languages.
 
+`MetadataItem.localized_descriptions` (added in v0.44.0) lists a movie's or
+series' overview and tagline in every language the provider has either for,
+whatever language the host requested. Leave a missing one empty instead of
+filling it with another language's text. Empty means the provider has none or
+the plugin predates the field. Hosts that predate it ignore it, and a host may
+keep only the languages it needs.
+
 The marker fields added in v0.30.0 are plain scalars, so they have no
 presence. A host that predates them sends an empty `file_hash`, a `file_size`
 of 0, `accepts_absent` false, and submissions without `source`, `algorithm`,
