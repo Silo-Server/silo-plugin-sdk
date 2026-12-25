@@ -97,7 +97,7 @@ accepts reports serves the separate `MarkerReporting` service, and the host
 exposes one operation of its own for it, so every client offers the same control
 without knowing which provider supplied the markers.
 
-- `MarkerSegment.reportable` (added in v0.33.0) says, per segment, that the
+- `MarkerSegment.reportable` (added in v0.45.0) says, per segment, that the
   provider would accept a report for it now. Set it only when that is true: a
   provider that reports through a shared service credential sets it only while
   the operator has configured that credential. The host draws no report control
@@ -136,7 +136,7 @@ empty: no file facts, `accepts_absent` false, and no `source`, `algorithm`,
 
 Reporting is additive too. `MarkerProvider` and `CapabilityServers` are
 unchanged: the report RPC is a separate service so a provider that implements the
-released interface directly still compiles. A plugin built before v0.33.0 sends
+released interface directly still compiles. A plugin built before v0.45.0 sends
 no `reportable` and serves no `MarkerReporting`, so a host that has both offers
 no report control for it; a host built before it ignores the service and reads
 `reportable` as false. A host must not offer a report for a segment that came

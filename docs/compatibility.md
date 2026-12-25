@@ -332,7 +332,7 @@ of 0, `accepts_absent` false, and submissions without `source`, `algorithm`,
 true: an older host reads a segment without bounds as covering the whole
 file. See [marker-provider.md](marker-provider.md).
 
-`MarkerSegment.reportable` (added in v0.33.0) is a plain bool, so it has no
+`MarkerSegment.reportable` (added in v0.45.0) is a plain bool, so it has no
 presence: false means the provider would not accept a report for that segment,
 which is also what a host that predates the field reads and what a plugin that
 predates it sends. Report RPCs are in the separate `MarkerReporting` service, so

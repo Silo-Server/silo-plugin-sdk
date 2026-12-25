@@ -204,7 +204,7 @@ const (
 //
 // MarkerReporting is separate from MarkerProvider so adding reporting does not
 // add methods to the released MarkerProviderServer Go interface. Added in
-// v0.33.0. Register it with runtime.WithMarkerReporting; the SDK runtime also
+// v0.45.0. Register it with runtime.WithMarkerReporting; the SDK runtime also
 // registers it when the MarkerProvider server itself implements
 // MarkerReportingServer.
 //
@@ -255,7 +255,7 @@ func (c *markerReportingClient) ReportMarker(ctx context.Context, in *ReportMark
 //
 // MarkerReporting is separate from MarkerProvider so adding reporting does not
 // add methods to the released MarkerProviderServer Go interface. Added in
-// v0.33.0. Register it with runtime.WithMarkerReporting; the SDK runtime also
+// v0.45.0. Register it with runtime.WithMarkerReporting; the SDK runtime also
 // registers it when the MarkerProvider server itself implements
 // MarkerReportingServer.
 //
