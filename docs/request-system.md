@@ -43,6 +43,8 @@ runtime.ServeManifestWithOptions(manifest, version, runtime.CapabilityServers{},
 
 Startup fails if the manifest declares `request_system.v1` without `WithRequestSystem`, or if `WithRequestSystem` is passed without the capability.
 
+Set `whole_series_only` on the `request_system` descriptor if every series request covers all regular seasons, so hosts and clients hide per-season request actions. Leaving it off keeps per-season choices enabled for plugins that handle series.
+
 ## Calls
 
 The plugin implements `RequestSystem`:
