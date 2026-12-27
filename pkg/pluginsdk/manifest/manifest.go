@@ -28,6 +28,7 @@ import (
 var (
 	knownCapabilityTypes = knownCapabilityTypeSet()
 	watchSyncSlugPattern = regexp.MustCompile(`^[a-z0-9]+(?:[._-][a-z0-9]+)*$`)
+	repeatableKey        = regexp.MustCompile(`^[a-z0-9._-]{1,64}$`)
 )
 
 const (
@@ -722,6 +723,9 @@ func validateGlobalConfigChecks(manifest *pluginv1.PluginManifest, schema *plugi
 	if schema.GetCheckBeforeSave() && !SupportsConfigurationCheck(manifest) {
 		return fmt.Errorf("plugin config schema %q sets check_before_save without the manifest metadata %q: true", schema.GetKey(), ConfigurationCheckKey)
 	}
+	if err := validateRepeatable(manifest, schema); err != nil {
+		return err
+	}
 	if len(schema.GetDestinationFields()) == 0 {
 		return nil
 	}
@@ -739,11 +743,45 @@ func validateGlobalConfigChecks(manifest *pluginv1.PluginManifest, schema *plugi
 	return nil
 }
 
+// validateRepeatable checks an entry an administrator can add several times.
+// Its key becomes part of each entry's key, and people tell the entries apart
+// by the name field.
+func validateRepeatable(manifest *pluginv1.PluginManifest, schema *pluginv1.ConfigSchema) error {
+	key, name := schema.GetKey(), schema.GetNameField()
+	if !schema.GetRepeatable() {
+		if name != "" {
+			return fmt.Errorf("plugin config schema %q sets name_field without repeatable", key)
+		}
+		return nil
+	}
+	if !repeatableKey.MatchString(key) {
+		return fmt.Errorf("plugin config schema %q: a repeatable key must be 1 to 64 lowercase letters, digits, dots, dashes or underscores", key)
+	}
+	if schema.GetRequired() {
+		return fmt.Errorf("plugin config schema %q is repeatable and can't be required", key)
+	}
+	for _, other := range manifest.GetGlobalConfigSchema() {
+		if strings.HasPrefix(other.GetKey(), key+"/") {
+			return fmt.Errorf("plugin config schema key %q looks like an entry of the repeatable %q", other.GetKey(), key)
+		}
+	}
+	for _, field := range schema.GetAdminForm().GetFields() {
+		if field.GetKey() != name || name == "" {
+			continue
+		}
+		if field.GetControl() != pluginv1.AdminFormControl_ADMIN_FORM_CONTROL_TEXT || !field.GetRequired() || field.GetSecret() {
+			return fmt.Errorf("plugin config schema %q name_field %q must be a required text field without a secret", key, name)
+		}
+		return nil
+	}
+	return fmt.Errorf("plugin config schema %q is repeatable and needs a name_field from its admin_form", key)
+}
+
 // refuseGlobalConfigChecks refuses fields that hosts only act on for global
 // configuration, so a plugin cannot rely on them elsewhere.
 func refuseGlobalConfigChecks(schema *pluginv1.ConfigSchema) error {
-	if schema.GetCheckBeforeSave() || len(schema.GetDestinationFields()) > 0 {
-		return fmt.Errorf("plugin config schema %q sets check_before_save or destination_fields, which only global_config_schema supports", schema.GetKey())
+	if schema.GetCheckBeforeSave() || len(schema.GetDestinationFields()) > 0 || schema.GetRepeatable() || schema.GetNameField() != "" {
+		return fmt.Errorf("plugin config schema %q sets check_before_save, destination_fields, repeatable or name_field, which only global_config_schema supports", schema.GetKey())
 	}
 	return nil
 }

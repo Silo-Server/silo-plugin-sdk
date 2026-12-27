@@ -44,6 +44,7 @@ const (
 	MaxDataBytes    = 64 << 10
 	MaxFactTitles   = 50
 	MaxFoundTitles  = 50
+	MaxRules        = 100 // of one media type
 )
 
 // Limits on strings shown to people, in characters.

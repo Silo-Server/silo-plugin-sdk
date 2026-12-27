@@ -182,15 +182,7 @@ func ValidateActionResponse(resp *pluginv1.RequestActionResponse) error {
 		if len(fieldErrors) == 0 || len(fieldErrors) > MaxFields {
 			return fmt.Errorf("an invalid result needs 1 to %d field errors", MaxFields)
 		}
-		for field, message := range fieldErrors {
-			if !token.MatchString(field) {
-				return fmt.Errorf("invalid field id %q", field)
-			}
-			if err := requiredText("field error", message); err != nil {
-				return err
-			}
-		}
-		return nil
+		return checkFieldErrors(fieldErrors)
 	case *pluginv1.RequestActionResponse_Refused:
 		if !token.MatchString(result.Refused.GetCode()) {
 			return fmt.Errorf("invalid refusal code %q", result.Refused.GetCode())
@@ -200,6 +192,63 @@ func ValidateActionResponse(resp *pluginv1.RequestActionResponse) error {
 		return requiredID("stale record id", result.Stale.GetRecordId())
 	}
 	return errors.New("action response has no result")
+}
+
+// ValidateRuleForm checks a RuleForm response.
+func ValidateRuleForm(resp *pluginv1.RequestRuleFormResponse) error {
+	if len(resp.GetForm().GetFields()) == 0 {
+		return errors.New("a rule form needs a field")
+	}
+	if err := validateForm(resp.GetForm()); err != nil {
+		return err
+	}
+	return checkFieldErrors(resp.GetFieldErrors())
+}
+
+// ValidateRuleDescriptions checks a DescribeRules response about this many
+// rules.
+func ValidateRuleDescriptions(rules int, resp *pluginv1.DescribeRequestRulesResponse) error {
+	if len(resp.GetRules()) != rules {
+		return fmt.Errorf("%d rules described, want %d", len(resp.GetRules()), rules)
+	}
+	for _, rule := range resp.GetRules() {
+		if err := errors.Join(
+			checkText("rule summary", rule.GetSummary(), MaxTextRunes, false),
+			optionalText("rule problem", rule.GetProblem()),
+		); err != nil {
+			return err
+		}
+	}
+	if len(resp.GetOutcomes()) > MaxParts {
+		return fmt.Errorf("more than %d outcomes", MaxParts)
+	}
+	for _, outcome := range resp.GetOutcomes() {
+		if err := errors.Join(
+			requiredLine("outcome label", outcome.GetLabel()),
+			optionalText("outcome detail", outcome.GetDetail()),
+		); err != nil {
+			return err
+		}
+		if len(outcome.GetRuleId()) > MaxIDBytes {
+			return fmt.Errorf("rule id is longer than %d bytes", MaxIDBytes)
+		}
+	}
+	return nil
+}
+
+func checkFieldErrors(fieldErrors map[string]string) error {
+	if len(fieldErrors) > MaxFields {
+		return fmt.Errorf("more than %d field errors", MaxFields)
+	}
+	for field, message := range fieldErrors {
+		if !token.MatchString(field) {
+			return fmt.Errorf("invalid field id %q", field)
+		}
+		if err := requiredText("field error", message); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func validateForm(form *pluginv1.RequestForm) error {

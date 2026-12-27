@@ -119,3 +119,18 @@ func TestValidateManifestRejectsInvalidAdminForm(t *testing.T) {
 		t.Fatal("expected invalid admin form field to be rejected")
 	}
 }
+
+func TestFindSchemaOfRepeatableEntries(t *testing.T) {
+	schemas := []*pluginv1.ConfigSchema{{Key: "server"}, {Key: "more", Repeatable: true}}
+	for key, want := range map[string]string{
+		"server": "server", "server/a1": "",
+		config.EntryKey("more", "a1"): "more", "more": "", "more/": "", "more/a/b": "", "more/A1": "", "/a1": "", "other/a1": "",
+	} {
+		if got := config.FindSchema(schemas, key).GetKey(); got != want {
+			t.Errorf("FindSchema(%q) = %q, want %q", key, got, want)
+		}
+	}
+	if schemaKey, id, ok := config.SplitEntryKey("more/a1"); schemaKey != "more" || id != "a1" || !ok {
+		t.Errorf("SplitEntryKey = %q, %q, %v", schemaKey, id, ok)
+	}
+}

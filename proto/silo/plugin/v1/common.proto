@@ -34,6 +34,15 @@ message ConfigSchema {
   // Once one changes, a secret the administrator does not enter again is
   // neither passed on nor kept.
   repeated string destination_fields = 8;
+  // Global configuration only: an administrator can add any number of these,
+  // such as one for each server. The host stores each as an entry of its own
+  // under this key, a slash and an ID it makes: "server/k3v9". The ID never
+  // changes. Checks, secrets and destination_fields work for each entry. The
+  // key itself has no entry.
+  bool repeatable = 9;
+  // For a repeatable entry, the text field that names it in lists. Required
+  // then, and the field must be a required one.
+  string name_field = 10;
 }
 
 enum AdminFormControl {

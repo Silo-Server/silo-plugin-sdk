@@ -157,8 +157,17 @@ type ConfigSchema struct {
 	// Once one changes, a secret the administrator does not enter again is
 	// neither passed on nor kept.
 	DestinationFields []string `protobuf:"bytes,8,rep,name=destination_fields,json=destinationFields,proto3" json:"destination_fields,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Global configuration only: an administrator can add any number of these,
+	// such as one for each server. The host stores each as an entry of its own
+	// under this key, a slash and an ID it makes: "server/k3v9". The ID never
+	// changes. Checks, secrets and destination_fields work for each entry. The
+	// key itself has no entry.
+	Repeatable bool `protobuf:"varint,9,opt,name=repeatable,proto3" json:"repeatable,omitempty"`
+	// For a repeatable entry, the text field that names it in lists. Required
+	// then, and the field must be a required one.
+	NameField     string `protobuf:"bytes,10,opt,name=name_field,json=nameField,proto3" json:"name_field,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConfigSchema) Reset() {
@@ -245,6 +254,20 @@ func (x *ConfigSchema) GetDestinationFields() []string {
 		return x.DestinationFields
 	}
 	return nil
+}
+
+func (x *ConfigSchema) GetRepeatable() bool {
+	if x != nil {
+		return x.Repeatable
+	}
+	return false
+}
+
+func (x *ConfigSchema) GetNameField() string {
+	if x != nil {
+		return x.NameField
+	}
+	return ""
 }
 
 type AdminFormOption struct {
@@ -1902,7 +1925,7 @@ const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"\x1bsilo/plugin/v1/common.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\"silo/plugin/v1/issue_tracker.proto\x1a,silo/plugin/v1/network_access_provider.proto\x1a#silo/plugin/v1/request_router.proto\x1a#silo/plugin/v1/request_system.proto\x1a(silo/plugin/v1/watch_sync_provider.proto\"7\n" +
 	"\x11SupportedPlatform\x12\x0e\n" +
 	"\x02os\x18\x01 \x01(\tR\x02os\x12\x12\n" +
-	"\x04arch\x18\x02 \x01(\tR\x04arch\"\xb4\x02\n" +
+	"\x04arch\x18\x02 \x01(\tR\x04arch\"\xf3\x02\n" +
 	"\fConfigSchema\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1913,7 +1936,13 @@ const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"admin_form\x18\x06 \x01(\v2#.silo.plugin.v1.AdminFormDescriptorR\tadminForm\x12*\n" +
 	"\x11check_before_save\x18\a \x01(\bR\x0fcheckBeforeSave\x12-\n" +
-	"\x12destination_fields\x18\b \x03(\tR\x11destinationFields\"_\n" +
+	"\x12destination_fields\x18\b \x03(\tR\x11destinationFields\x12\x1e\n" +
+	"\n" +
+	"repeatable\x18\t \x01(\bR\n" +
+	"repeatable\x12\x1d\n" +
+	"\n" +
+	"name_field\x18\n" +
+	" \x01(\tR\tnameField\"_\n" +
 	"\x0fAdminFormOption\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +

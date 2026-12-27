@@ -38,3 +38,32 @@ func TestGlobalConfigChecks(t *testing.T) {
 		})
 	}
 }
+
+func TestRepeatableConfig(t *testing.T) {
+	const form = `, "admin_form": {"fields": [{"key": "name", "label": "Name", "control": "ADMIN_FORM_CONTROL_TEXT"%s}]}`
+	named := fmt.Sprintf(form, `, "required": true`)
+	for name, tc := range map[string]struct{ key, declared, more, list, wantErr string }{
+		"accepted":                    {declared: `, "repeatable": true, "name_field": "name"` + named},
+		"needs a name field":          {declared: `, "repeatable": true` + named, wantErr: "needs a name_field"},
+		"unknown name field":          {declared: `, "repeatable": true, "name_field": "title"` + named, wantErr: "needs a name_field"},
+		"optional name field":         {declared: `, "repeatable": true, "name_field": "name"` + fmt.Sprintf(form, ""), wantErr: "must be a required text field"},
+		"a name field alone":          {declared: `, "name_field": "name"` + named, wantErr: "without repeatable"},
+		"a key with a slash":          {key: "more/servers", declared: `, "repeatable": true, "name_field": "name"` + named, wantErr: "repeatable key"},
+		"required":                    {declared: `, "required": true, "repeatable": true, "name_field": "name"` + named, wantErr: "can't be required"},
+		"another key that looks like": {declared: `, "repeatable": true, "name_field": "name"` + named, more: `, {"key": "servers/a1", "json_schema": "{}"}`, wantErr: "looks like an entry"},
+		"user configuration":          {declared: `, "repeatable": true, "name_field": "name"` + named, list: "user_config_schema", wantErr: "only global_config_schema"},
+	} {
+		if tc.key == "" {
+			tc.key = "servers"
+		}
+		if tc.list == "" {
+			tc.list = "global_config_schema"
+		}
+		raw := fmt.Sprintf(`{"plugin_id": "silo.example", "version": "1.0.0", "silo_api_version": "v1", %q: [{"key": %q, "json_schema": "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}"%s}%s]}`,
+			tc.list, tc.key, tc.declared, tc.more)
+		_, err := manifest.Load([]byte(raw))
+		if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+			t.Errorf("%s: Load = %v, want %q", name, err, tc.wantErr)
+		}
+	}
+}

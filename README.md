@@ -204,7 +204,7 @@ of the edited entry (`edited_key`) that caused it, and `options_by_field`
 populates the menus for fields that declare `dynamic_options`, such as the
 folders on a server.
 
-Two fields of a `global_config_schema` entry go further:
+These fields of a `global_config_schema` entry go further:
 
 - `check_before_save` makes the host run the check with `before_save` set before
   storing the entry. Nothing is stored if the check fails. An entry with no
@@ -213,6 +213,13 @@ Two fields of a `global_config_schema` entry go further:
   are sent, such as the server's address. An administrator can then test or
   change other fields without re-entering a saved secret, but must enter it
   again for a new address.
+- `repeatable` lets an administrator add several entries for this schema, such as
+  one per server. Silo takes up to 50. Each entry is stored and sent under its own key (for
+  example, `server/k3v9`), with an ID that never changes. Use
+  `config.SplitEntryKey` to split the key. `name_field` names the required text
+  field used to tell entries apart. A Silo server that predates `repeatable`
+  shows a single form for the entry, so keep the settings most people need in
+  ordinary entries.
 
 `ServeManifestWithOptions` refuses to start a
 plugin that declares the key without a server. Without the declaration, the
@@ -227,12 +234,16 @@ library ticket, call an external service or use a local tool. The host
 owns access, approval, quotas and tracking. The plugin decides which
 results it offers, how to obtain them and how to check an order.
 
+No released Silo server supports the optional planned-order `RequestFulfillment` API, and plugins that want to own the whole request workflow should implement `request_system.v1`.
+
 With [planned requests](docs/request-fulfillment.md), plugins can describe
 independently requestable results and the file attributes needed to verify
 them. The [example router](examples/hello-request-router) runs a manual
 desk that accepts any copy and a language desk that offers two 1080p
 versions on one connection. Run `go test ./examples/hello-request-router`
 to exercise both over gRPC.
+
+In `request_router.v1`, `ListConfigOptions` can return `options_by_field["supported_media_types"]` with option values of `movie` or `series` to report which media types a detected connection accepts. The host reads those values directly from the plugin response, avoiding any hardcoded provider mapping in Silo.
 
 ### Seasons
 

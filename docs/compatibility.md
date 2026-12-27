@@ -149,6 +149,14 @@ stores an entry without asking, offers no choices for a `dynamic_options` field
 of global configuration, and shows only `message`. A plugin must therefore still
 refuse unsuitable settings when it uses them.
 
+`RequestRules` is declared by `RequestSystemDescriptor.supports_rules`. The
+service, `RequestActionRequest.rules`, `RequestTitleFacts.series_status`,
+`ConfigSchema.repeatable`, and `ConfigSchema.name_field` were added after
+v0.44.0. Hosts on v0.42 through v0.44 do not support them, never call the
+service, and send no rules, so a plugin must still place orders without them.
+Those hosts also show a `repeatable` entry as a single ordinary entry and store
+it under the bare key, which the plugin should ignore.
+
 `EpisodeOrders` (v0.37.0) is declared by the `metadata_provider.v1` capability metadata
 key `"episode_orders": true`. Hosts call `ListEpisodeOrders`, and set
 `GetSeasonsRequest.ordering` and `GetEpisodesRequest.ordering`, only for
