@@ -227,3 +227,11 @@ The host checks access and approval when a record enters `WORKING`, and skips th
 `pkg/pluginsdk/requestsystem` exports the shared permission keys, contract limits, `OpenPhase`, and shape checks shared by plugins and hosts: `ValidateDescription`, `ValidateFoundTitles`, `ValidateRuleForm`, `ValidateRuleDescriptions`, `ValidateMediaType`, `ValidateActionResponse`, `ValidateRecordWrite`, and `ValidateNotification`. Run these in your tests. They validate message shape, field lengths, and required values; the host still enforces declared permissions, limits, approval, revisions, and unique keys.
 
 String limits: names, labels, and form titles allow up to 120 characters; details, reasons, messages, help text, and title names allow up to 500 characters.
+
+## Importing built-in settings
+
+A plugin that also declares `request_router.v1` in the same manifest can offer one-time setup through the optional `RequestImport` service (`PlanImport`). Set `import_from_router` to that router capability's `id` and register it with `runtime.WithRequestImport`.
+
+`PlanImport` only translates settings and must not save state, contact services, or place orders. Return one `ImportedConnection` per input connection and one `ImportedRule` per non-fallback route, folding any fallback route into the connection settings. The host supplies each connection's original `url` and `api_key` on the same server, so each target `global_config_schema` entry must set `check_before_save`, include `url` in `destination_fields`, and mark `api_key` as secret. The host refuses imports when existing settings or provisioned fields would mix ownership. If routes reference another router or conversion is ambiguous, return empty lists and a plain-English `problem` without credentials or addresses.
+
+On `record_due` events, `RequestEvent.requester_email` carries the requester's email only when `uses_requester_email` is declared and an administrator allows sharing. Never store or log it.

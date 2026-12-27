@@ -327,8 +327,10 @@ type RequestSystemDescriptor struct {
 	UsesRequesterEmail bool `protobuf:"varint,2,opt,name=uses_requester_email,json=usesRequesterEmail,proto3" json:"uses_requester_email,omitempty"`
 	// The plugin serves RequestRules, so administrators can make rules for it.
 	SupportsRules bool `protobuf:"varint,3,opt,name=supports_rules,json=supportsRules,proto3" json:"supports_rules,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// ID of this plugin's request_router.v1 capability for optional RequestImport.
+	ImportFromRouter string `protobuf:"bytes,4,opt,name=import_from_router,json=importFromRouter,proto3" json:"import_from_router,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RequestSystemDescriptor) Reset() {
@@ -380,6 +382,13 @@ func (x *RequestSystemDescriptor) GetSupportsRules() bool {
 		return x.SupportsRules
 	}
 	return false
+}
+
+func (x *RequestSystemDescriptor) GetImportFromRouter() string {
+	if x != nil {
+		return x.ImportFromRouter
+	}
+	return ""
 }
 
 // RequestPermission is a permission the plugin adds. The host stores who has
@@ -3630,7 +3639,10 @@ func (*NotifyRequestResponse) Descriptor() ([]byte, []int) {
 
 type RequestEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // the same event keeps its ID when it is delivered again
+	// Only on record_due, for a plugin declaring uses_requester_email while
+	// the administrator allows sharing. Never persist this address.
+	RequesterEmail string `protobuf:"bytes,6,opt,name=requester_email,json=requesterEmail,proto3" json:"requester_email,omitempty"`
+	Id             string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // the same event keeps its ID when it is delivered again
 	// Types that are valid to be assigned to Event:
 	//
 	//	*RequestEvent_LibraryChanged
@@ -3670,6 +3682,13 @@ func (x *RequestEvent) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RequestEvent.ProtoReflect.Descriptor instead.
 func (*RequestEvent) Descriptor() ([]byte, []int) {
 	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *RequestEvent) GetRequesterEmail() string {
+	if x != nil {
+		return x.RequesterEmail
+	}
+	return ""
 }
 
 func (x *RequestEvent) GetId() string {
@@ -3968,11 +3987,12 @@ var File_silo_plugin_v1_request_system_proto protoreflect.FileDescriptor
 
 const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\n" +
-	"#silo/plugin/v1/request_system.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8e\x01\n" +
+	"#silo/plugin/v1/request_system.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbc\x01\n" +
 	"\x17RequestSystemDescriptor\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\rR\brevision\x120\n" +
 	"\x14uses_requester_email\x18\x02 \x01(\bR\x12usesRequesterEmail\x12%\n" +
-	"\x0esupports_rules\x18\x03 \x01(\bR\rsupportsRules\"\xc2\x01\n" +
+	"\x0esupports_rules\x18\x03 \x01(\bR\rsupportsRules\x12,\n" +
+	"\x12import_from_router\x18\x04 \x01(\tR\x10importFromRouter\"\xc2\x01\n" +
 	"\x11RequestPermission\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -4243,8 +4263,9 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12\x1d\n" +
 	"\n" +
 	"dedupe_key\x18\x05 \x01(\tR\tdedupeKey\"\x17\n" +
-	"\x15NotifyRequestResponse\"\xda\x02\n" +
-	"\fRequestEvent\x12\x0e\n" +
+	"\x15NotifyRequestResponse\"\x83\x03\n" +
+	"\fRequestEvent\x12'\n" +
+	"\x0frequester_email\x18\x06 \x01(\tR\x0erequesterEmail\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12G\n" +
 	"\x0flibrary_changed\x18\x02 \x01(\v2\x1c.silo.plugin.v1.RequestTitleH\x00R\x0elibraryChanged\x12A\n" +
 	"\n" +

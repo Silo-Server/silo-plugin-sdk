@@ -72,6 +72,8 @@ message RequestSystemDescriptor {
   bool uses_requester_email = 2;
   // The plugin serves RequestRules, so administrators can make rules for it.
   bool supports_rules = 3;
+  // ID of this plugin's request_router.v1 capability for optional RequestImport.
+  string import_from_router = 4;
 }
 
 // RequestPermission is a permission the plugin adds. The host stores who has
@@ -569,6 +571,9 @@ message NotifyRequestRequest {
 message NotifyRequestResponse {}
 
 message RequestEvent {
+  // Only on record_due, for a plugin declaring uses_requester_email while
+  // the administrator allows sharing. Never persist this address.
+  string requester_email = 6;
   string id = 1; // the same event keeps its ID when it is delivered again
   oneof event {
     // Something about the title changed in the library. Read GetLibraryFacts.

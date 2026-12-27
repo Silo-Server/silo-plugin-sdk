@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"fmt"
+	"slices"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/capability"
@@ -43,6 +44,11 @@ func validateSingleRequestSystem(manifest *pluginv1.PluginManifest) error {
 			return fmt.Errorf("plugin capability %q: a manifest may declare only one %s capability", descriptor.GetId(), capability.RequestSystem)
 		}
 		declared = true
+		if router := descriptor.GetRequestSystem().GetImportFromRouter(); router != "" && !slices.ContainsFunc(manifest.GetCapabilities(), func(candidate *pluginv1.CapabilityDescriptor) bool {
+			return candidate.GetType() == capability.RequestRouter && candidate.GetId() == router
+		}) {
+			return fmt.Errorf("import_from_router must name a %s capability in this plugin", capability.RequestRouter)
+		}
 	}
 	return nil
 }

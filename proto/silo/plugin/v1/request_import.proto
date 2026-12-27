@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package silo.plugin.v1;
+
+option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1";
+
+import "google/protobuf/struct.proto";
+
+// Optional one-time setup from this installation's built-in router. Only
+// translate settings. Do not save, contact services, or place orders.
+service RequestImport {
+  rpc PlanImport(PlanRequestImportRequest) returns (PlanRequestImportResponse);
+}
+
+message PlanRequestImportRequest {
+  string capability_id = 1;
+  repeated ImportConnection connections = 2; // enabled connections of this router only
+  repeated ImportRoute routes = 3; // in evaluation order, including fallbacks, empty in Standard
+  bool advanced = 4;
+}
+
+message ImportConnection {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Struct config = 3;
+  repeated string supported_media_types = 4; // empty means both
+}
+
+message ImportRoute {
+  string id = 1;
+  string media_type = 2;
+  bool fallback = 3;
+  ImportDestination hd = 4;
+  ImportDestination uhd = 5;
+  bool skip_uhd = 6;
+}
+
+message ImportDestination {
+  string connection_id = 1;
+  google.protobuf.Struct overrides = 2;
+}
+
+message PlanRequestImportResponse {
+  repeated ImportedConnection connections = 1; // exactly one for each input
+  repeated ImportedRule rules = 2; // one for each non-fallback route
+  string problem = 3; // cannot import safely. No credentials or addresses.
+}
+
+message ImportedConnection {
+  string connection_id = 1;
+  string key = 2; // plugin global configuration entry, including any repeatable ID
+  google.protobuf.Struct values = 3; // host supplies url and api_key from that connection
+}
+
+message ImportedRule {
+  string route_id = 1; // host keeps the route's order, name, conditions and enabled flag
+  google.protobuf.Struct values = 2;
+}

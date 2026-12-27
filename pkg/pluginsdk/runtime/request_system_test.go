@@ -145,3 +145,36 @@ func TestRequestRulesNeedTheirDeclaration(t *testing.T) {
 		t.Errorf("a server without the declaration: %v", err)
 	}
 }
+
+type requestImport struct {
+	pluginv1.UnimplementedRequestImportServer
+}
+
+func (requestImport) PlanImport(_ context.Context, req *pluginv1.PlanRequestImportRequest) (*pluginv1.PlanRequestImportResponse, error) {
+	return &pluginv1.PlanRequestImportResponse{Connections: []*pluginv1.ImportedConnection{{
+		ConnectionId: req.GetConnections()[0].GetId(), Key: "main",
+	}}}, nil
+}
+
+func TestRequestImport(t *testing.T) {
+	m := requestSystemManifest()
+	system := WithRequestSystem(requestSystem{})
+	importer := WithRequestImport(requestImport{})
+	if _, err := manifestServeConfig(m, CapabilityServers{}, system, importer); err == nil {
+		t.Fatal("accepted an undeclared import service")
+	}
+	m.Capabilities[0].RequestSystem.ImportFromRouter = "old"
+	m.Capabilities = append(m.Capabilities, &pluginv1.CapabilityDescriptor{Type: capability.RequestRouter, Id: "old"})
+	servers := CapabilityServers{RequestRouter: &pluginv1.UnimplementedRequestRouterServer{}}
+	if _, err := manifestServeConfig(m, servers, system); err == nil {
+		t.Fatal("accepted a missing import service")
+	}
+	cfg, err := manifestServeConfig(m, servers, system, importer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := serveConfigClient(t, cfg).RequestImport().PlanImport(t.Context(), &pluginv1.PlanRequestImportRequest{Connections: []*pluginv1.ImportConnection{{Id: "source"}}})
+	if err != nil || len(got.GetConnections()) != 1 || got.GetConnections()[0].GetConnectionId() != "source" {
+		t.Fatalf("PlanImport = %v, %v", got, err)
+	}
+}

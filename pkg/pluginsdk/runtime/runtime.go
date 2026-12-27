@@ -103,6 +103,7 @@ type optionalServices struct {
 	requestFulfillment           pluginv1.RequestFulfillmentServer
 	requestSystem                pluginv1.RequestSystemServer
 	requestRules                 pluginv1.RequestRulesServer
+	requestImport                pluginv1.RequestImportServer
 }
 
 func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalServices) plugin.PluginSet {
@@ -230,6 +231,11 @@ func (c *Client) RequestSystem() pluginv1.RequestSystemClient {
 	return pluginv1.NewRequestSystemClient(c.conn)
 }
 
+// RequestImport returns the optional configuration planner for a request system.
+func (c *Client) RequestImport() pluginv1.RequestImportClient {
+	return pluginv1.NewRequestImportClient(c.conn)
+}
+
 // RequestRules returns the client for the rules of a request system. Call it
 // only for a capability whose descriptor sets supports_rules. Other plugins
 // answer Unimplemented.
@@ -300,6 +306,9 @@ func (p *grpcPluginWithOptionalServices) GRPCServer(
 	}
 	if p.optional.requestSystem != nil {
 		pluginv1.RegisterRequestSystemServer(server, p.optional.requestSystem)
+	}
+	if p.optional.requestImport != nil {
+		pluginv1.RegisterRequestImportServer(server, p.optional.requestImport)
 	}
 	if p.optional.requestRules != nil {
 		pluginv1.RegisterRequestRulesServer(server, p.optional.requestRules)

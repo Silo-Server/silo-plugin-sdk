@@ -38,6 +38,8 @@ func TestValidateRequestSystem(t *testing.T) {
 			system("request_system.v1", "requests", nil)}, wantErr: "descriptor is required"},
 		{name: "revision zero", capabilities: []*pluginv1.CapabilityDescriptor{
 			system("request_system.v1", "requests", &pluginv1.RequestSystemDescriptor{})}, wantErr: "at least 1"},
+		{name: "unknown source router", capabilities: []*pluginv1.CapabilityDescriptor{
+			system("request_system.v1", "requests", &pluginv1.RequestSystemDescriptor{Revision: 1, ImportFromRouter: "missing"})}, wantErr: "import_from_router"},
 		{name: "unsafe id", capabilities: []*pluginv1.CapabilityDescriptor{
 			system("request_system.v1", "My Requests", current)}, wantErr: "slug"},
 		{name: "descriptor on another type", capabilities: []*pluginv1.CapabilityDescriptor{
