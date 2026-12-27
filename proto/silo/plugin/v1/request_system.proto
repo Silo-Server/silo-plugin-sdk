@@ -74,6 +74,9 @@ message RequestSystemDescriptor {
   bool supports_rules = 3;
   // ID of this plugin's request_router.v1 capability for optional RequestImport.
   string import_from_router = 4;
+  // A series request covers all regular seasons. Hide per-season actions.
+  // By default hosts continue to offer them for systems that take series.
+  bool whole_series_only = 5;
 }
 
 // RequestPermission is a permission the plugin adds. The host stores who has

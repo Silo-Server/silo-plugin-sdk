@@ -329,8 +329,11 @@ type RequestSystemDescriptor struct {
 	SupportsRules bool `protobuf:"varint,3,opt,name=supports_rules,json=supportsRules,proto3" json:"supports_rules,omitempty"`
 	// ID of this plugin's request_router.v1 capability for optional RequestImport.
 	ImportFromRouter string `protobuf:"bytes,4,opt,name=import_from_router,json=importFromRouter,proto3" json:"import_from_router,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// A series request covers all regular seasons. Hide per-season actions.
+	// By default hosts continue to offer them for systems that take series.
+	WholeSeriesOnly bool `protobuf:"varint,5,opt,name=whole_series_only,json=wholeSeriesOnly,proto3" json:"whole_series_only,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RequestSystemDescriptor) Reset() {
@@ -389,6 +392,13 @@ func (x *RequestSystemDescriptor) GetImportFromRouter() string {
 		return x.ImportFromRouter
 	}
 	return ""
+}
+
+func (x *RequestSystemDescriptor) GetWholeSeriesOnly() bool {
+	if x != nil {
+		return x.WholeSeriesOnly
+	}
+	return false
 }
 
 // RequestPermission is a permission the plugin adds. The host stores who has
@@ -3987,12 +3997,13 @@ var File_silo_plugin_v1_request_system_proto protoreflect.FileDescriptor
 
 const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\n" +
-	"#silo/plugin/v1/request_system.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbc\x01\n" +
+	"#silo/plugin/v1/request_system.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe8\x01\n" +
 	"\x17RequestSystemDescriptor\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\rR\brevision\x120\n" +
 	"\x14uses_requester_email\x18\x02 \x01(\bR\x12usesRequesterEmail\x12%\n" +
 	"\x0esupports_rules\x18\x03 \x01(\bR\rsupportsRules\x12,\n" +
-	"\x12import_from_router\x18\x04 \x01(\tR\x10importFromRouter\"\xc2\x01\n" +
+	"\x12import_from_router\x18\x04 \x01(\tR\x10importFromRouter\x12*\n" +
+	"\x11whole_series_only\x18\x05 \x01(\bR\x0fwholeSeriesOnly\"\xc2\x01\n" +
 	"\x11RequestPermission\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
