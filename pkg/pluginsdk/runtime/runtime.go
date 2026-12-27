@@ -230,9 +230,9 @@ func (c *Client) RequestSystem() pluginv1.RequestSystemClient {
 	return pluginv1.NewRequestSystemClient(c.conn)
 }
 
-// RequestRules returns the client for the rules of a request system, added in
-// v0.43.0. Call it only for a capability whose descriptor sets supports_rules;
-// other plugins answer Unimplemented.
+// RequestRules returns the client for the rules of a request system. Call it
+// only for a capability whose descriptor sets supports_rules. Other plugins
+// answer Unimplemented.
 func (c *Client) RequestRules() pluginv1.RequestRulesClient {
 	return pluginv1.NewRequestRulesClient(c.conn)
 }

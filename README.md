@@ -234,12 +234,16 @@ library ticket, call an external service or use a local tool. The host
 owns access, approval, quotas and tracking. The plugin decides which
 results it offers, how to obtain them and how to check an order.
 
+No released Silo server supports the optional planned-order `RequestFulfillment` API, and plugins that want to own the whole request workflow should implement `request_system.v1`.
+
 With [planned requests](docs/request-fulfillment.md), plugins can describe
 independently requestable results and the file attributes needed to verify
 them. The [example router](examples/hello-request-router) runs a manual
 desk that accepts any copy and a language desk that offers two 1080p
 versions on one connection. Run `go test ./examples/hello-request-router`
 to exercise both over gRPC.
+
+In `request_router.v1`, `ListConfigOptions` can return `options_by_field["supported_media_types"]` with option values of `movie` or `series` to report which media types a detected connection accepts. The host reads those values directly from the plugin response, avoiding any hardcoded provider mapping in Silo.
 
 ### Seasons
 

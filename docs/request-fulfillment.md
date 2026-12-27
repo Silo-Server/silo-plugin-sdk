@@ -1,5 +1,7 @@
 # Planning request orders
 
+No released Silo server supports the optional planned-order `RequestFulfillment` API, and plugins that want to own the whole request workflow should implement `request_system.v1`.
+
 A request router can describe what a connection offers before the host
 orders anything. Run `go test ./examples/hello-request-router` to build a
 plugin and exercise its two example capabilities through a real gRPC process.

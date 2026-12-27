@@ -156,7 +156,7 @@ func WithRequestSystem(server pluginv1.RequestSystemServer) ServeManifestOption 
 	}
 }
 
-// WithRequestRules registers the RequestRules service (v0.43.0), with which
+// WithRequestRules registers the RequestRules service, with which
 // administrators make rules for a request system. Declare it with
 // supports_rules on the request_system.v1 capability.
 func WithRequestRules(server pluginv1.RequestRulesServer) ServeManifestOption {
