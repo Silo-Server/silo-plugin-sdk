@@ -4,8 +4,6 @@ A `request_system.v1` plugin runs media requests end to end. The plugin decides 
 
 Hosts must support `request_system.v1`, which no released Silo version includes yet. A host built on an older SDK refuses to install a plugin that declares it; see [compatibility](compatibility.md#new-capability-types).
 
-This capability differs from `request_router.v1`, where Silo owns the request lifecycle and the plugin only [fulfills orders](request-fulfillment.md).
-
 ## Who decides what
 
 | The plugin | The host |
@@ -232,7 +230,7 @@ String limits: names, labels, and form titles allow up to 120 characters; detail
 
 ## Importing built-in settings
 
-A plugin that also declares `request_router.v1` in the same manifest can offer one-time setup through the optional `RequestImport` service (`PlanImport`). Set `import_from_router` to that router capability's `id` and register it with `runtime.WithRequestImport`.
+A plugin migrating saved settings from an earlier router release can offer one-time setup through the optional `RequestImport` service (`PlanImport`). Set `import_from_router` on `request_system` to the plugin's former router capability ID and register the service with `runtime.WithRequestImport`. Both must be set together, and the manifest must omit any live `request_router.v1` capability.
 
 `PlanImport` only translates settings and must not save state, contact services, or place orders. Return one `ImportedConnection` per input connection and one `ImportedRule` per non-fallback route, folding any fallback route into the connection settings. The host supplies each connection's original `url` and `api_key` on the same server, so each target `global_config_schema` entry must set `check_before_save`, include `url` in `destination_fields`, and mark `api_key` as secret. The host refuses imports when existing settings or provisioned fields would mix ownership. If routes reference another router or conversion is ambiguous, return empty lists and a plain-English `problem` without credentials or addresses.
 

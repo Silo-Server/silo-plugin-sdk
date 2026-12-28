@@ -30,7 +30,7 @@ func TestValidateIssueTracker(t *testing.T) {
 	}{
 		{name: "no descriptor", capability: &pluginv1.CapabilityDescriptor{Type: "issue_tracker.v1", Id: "tracker"}},
 		{name: "unsafe id", capability: &pluginv1.CapabilityDescriptor{Type: "issue_tracker.v1", Id: "My Tracker"}, wantErr: "slug"},
-		{name: "descriptor on another type", capability: &pluginv1.CapabilityDescriptor{Type: "request_router.v1", Id: "seerr",
+		{name: "descriptor on another type", capability: &pluginv1.CapabilityDescriptor{Type: "http_routes.v1", Id: "http",
 			IssueTracker: &pluginv1.IssueTrackerDescriptor{}}, wantErr: "issue_tracker descriptor requires type"},
 		{name: "known categories", capability: &pluginv1.CapabilityDescriptor{Type: "issue_tracker.v1", Id: "tracker",
 			IssueTracker: &pluginv1.IssueTrackerDescriptor{Categories: []string{"video", "audio"}}}},

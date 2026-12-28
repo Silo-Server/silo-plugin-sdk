@@ -26,7 +26,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// Optional one-time setup from this installation's built-in router. Only
+// Optional one-time setup from this installation's saved router settings. Only
 // translate settings. Do not save, contact services, or place orders.
 type RequestImportClient interface {
 	PlanImport(ctx context.Context, in *PlanRequestImportRequest, opts ...grpc.CallOption) (*PlanRequestImportResponse, error)
@@ -54,7 +54,7 @@ func (c *requestImportClient) PlanImport(ctx context.Context, in *PlanRequestImp
 // All implementations should embed UnimplementedRequestImportServer
 // for forward compatibility.
 //
-// Optional one-time setup from this installation's built-in router. Only
+// Optional one-time setup from this installation's saved router settings. Only
 // translate settings. Do not save, contact services, or place orders.
 type RequestImportServer interface {
 	PlanImport(context.Context, *PlanRequestImportRequest) (*PlanRequestImportResponse, error)

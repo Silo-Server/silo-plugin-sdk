@@ -54,7 +54,6 @@ type serveManifestOptions struct {
 	issueTracker                 pluginv1.IssueTrackerServer
 	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
-	requestFulfillment           pluginv1.RequestFulfillmentServer
 	requestSystem                pluginv1.RequestSystemServer
 	requestRules                 pluginv1.RequestRulesServer
 	requestImport                pluginv1.RequestImportServer
@@ -363,10 +362,6 @@ func manifestServeConfig(
 	if imports != (resolved.requestImport != nil) {
 		return ServeConfig{}, errors.New("request_system.import_from_router and runtime.WithRequestImport must be set together")
 	}
-	fulfillment, err := bindFulfillment(m, resolved.requestFulfillment)
-	if err != nil {
-		return ServeConfig{}, err
-	}
 	servers.Runtime = &manifestRuntime{manifest: m, configure: resolved.configure}
 	return ServeConfig{
 		Servers: servers,
@@ -380,7 +375,6 @@ func manifestServeConfig(
 			issueTracker:                 resolved.issueTracker,
 			issueTrackerMessages:         resolved.issueTrackerMessages,
 			episodeOrders:                resolved.episodeOrders,
-			requestFulfillment:           fulfillment,
 			requestSystem:                resolved.requestSystem,
 			requestRules:                 resolved.requestRules,
 			requestImport:                resolved.requestImport,

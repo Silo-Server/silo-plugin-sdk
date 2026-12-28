@@ -6,7 +6,7 @@ option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo
 
 import "google/protobuf/struct.proto";
 
-// Optional one-time setup from this installation's built-in router. Only
+// Optional one-time setup from this installation's saved router settings. Only
 // translate settings. Do not save, contact services, or place orders.
 service RequestImport {
   rpc PlanImport(PlanRequestImportRequest) returns (PlanRequestImportResponse);

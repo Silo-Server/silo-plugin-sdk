@@ -8,9 +8,9 @@ import "google/protobuf/struct.proto";
 import "silo/plugin/v1/common.proto";
 import "silo/plugin/v1/request_router.proto";
 
-// Only Submit may create work. A lost Submit reply must be reconciled via
-// GetStatus. Never switch to the legacy Fulfill method to retry it.
+// Retained for v1 wire compatibility. The runtime only serves RequestSystem.
 service RequestFulfillment {
+  option deprecated = true;
   rpc DescribeConnection(DescribeConnectionRequest) returns (DescribeConnectionResponse);
   rpc ValidateDestination(ValidateDestinationRequest) returns (ValidateDestinationResponse);
   rpc Plan(PlanRequest) returns (PlanResponse);

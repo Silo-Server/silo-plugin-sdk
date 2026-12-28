@@ -164,12 +164,10 @@ func TestRequestImport(t *testing.T) {
 		t.Fatal("accepted an undeclared import service")
 	}
 	m.Capabilities[0].RequestSystem.ImportFromRouter = "old"
-	m.Capabilities = append(m.Capabilities, &pluginv1.CapabilityDescriptor{Type: capability.RequestRouter, Id: "old"})
-	servers := CapabilityServers{RequestRouter: &pluginv1.UnimplementedRequestRouterServer{}}
-	if _, err := manifestServeConfig(m, servers, system); err == nil {
+	if _, err := manifestServeConfig(m, CapabilityServers{}, system); err == nil {
 		t.Fatal("accepted a missing import service")
 	}
-	cfg, err := manifestServeConfig(m, servers, system, importer)
+	cfg, err := manifestServeConfig(m, CapabilityServers{}, system, importer)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -72,7 +72,7 @@ message RequestSystemDescriptor {
   bool uses_requester_email = 2;
   // The plugin serves RequestRules, so administrators can make rules for it.
   bool supports_rules = 3;
-  // ID of this plugin's request_router.v1 capability for optional RequestImport.
+  // Former router capability ID for importing this plugin's saved settings.
   string import_from_router = 4;
   // A series request covers all regular seasons. Hide per-season actions.
   // By default hosts continue to offer them for systems that take series.

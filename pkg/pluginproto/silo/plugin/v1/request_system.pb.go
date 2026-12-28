@@ -327,7 +327,7 @@ type RequestSystemDescriptor struct {
 	UsesRequesterEmail bool `protobuf:"varint,2,opt,name=uses_requester_email,json=usesRequesterEmail,proto3" json:"uses_requester_email,omitempty"`
 	// The plugin serves RequestRules, so administrators can make rules for it.
 	SupportsRules bool `protobuf:"varint,3,opt,name=supports_rules,json=supportsRules,proto3" json:"supports_rules,omitempty"`
-	// ID of this plugin's request_router.v1 capability for optional RequestImport.
+	// Former router capability ID for importing this plugin's saved settings.
 	ImportFromRouter string `protobuf:"bytes,4,opt,name=import_from_router,json=importFromRouter,proto3" json:"import_from_router,omitempty"`
 	// A series request covers all regular seasons. Hide per-season actions.
 	// By default hosts continue to offer them for systems that take series.

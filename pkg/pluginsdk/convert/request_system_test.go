@@ -12,7 +12,7 @@ import (
 // The host reads the revision from stored capability records without starting
 // the plugin, so the descriptor must survive the round trip.
 func TestRequestSystemDescriptorRoundTrip(t *testing.T) {
-	descriptor := &pluginv1.RequestSystemDescriptor{Revision: 2}
+	descriptor := &pluginv1.RequestSystemDescriptor{Revision: 2, ImportFromRouter: "old", WholeSeriesOnly: true}
 	records, err := convert.CapabilityRecordsFromManifest(&pluginv1.PluginManifest{Capabilities: []*pluginv1.CapabilityDescriptor{{
 		Type: "request_system.v1", Id: "requests", RequestSystem: descriptor,
 	}}})

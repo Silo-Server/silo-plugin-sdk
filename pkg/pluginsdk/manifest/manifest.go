@@ -157,8 +157,8 @@ func Validate(manifest *pluginv1.PluginManifest) error {
 		if err := validateNetworkAccessCapability(capability); err != nil {
 			return err
 		}
-		if err := validateRequestRouterCapability(capability); err != nil {
-			return err
+		if capability.GetRequestRouter() != nil {
+			return fmt.Errorf("plugin capability %q: request_router descriptor is no longer supported", capability.Id)
 		}
 		if err := validateAuthProviderCapability(capability); err != nil {
 			return err
@@ -362,80 +362,10 @@ func validateNetworkAccessCapability(descriptor *pluginv1.CapabilityDescriptor) 
 	return nil
 }
 
-// validateRequestRouterCapability keeps the descriptor optional so request
-// routers built before it existed stay valid.
-func validateRequestRouterCapability(descriptor *pluginv1.CapabilityDescriptor) error {
-	if descriptor.GetType() != capability.RequestRouter && descriptor.GetRequestRouter() != nil {
-		return fmt.Errorf("plugin capability %q: request_router descriptor requires type %q", descriptor.GetId(), capability.RequestRouter)
-	}
-	if f := descriptor.GetRequestRouter().GetFulfillment(); f != nil && f.GetRevision() != 1 {
-		return fmt.Errorf("plugin capability %q: unsupported request fulfillment revision %d", descriptor.GetId(), f.GetRevision())
-	}
-	if err := ValidateRequestRouterWording(descriptor.GetRequestRouter().GetWording()); err != nil {
-		return fmt.Errorf("plugin capability %q: %w", descriptor.GetId(), err)
-	}
-	return nil
-}
-
 // MaxWatchSyncBatchSize is the largest max_batch_size a watch sync provider
 // may declare. A host sends at most max_batch_size events in one ApplyEvents
 // call and asks ListRemoteState for pages of that size.
 const MaxWatchSyncBatchSize = 1000
-
-// Limits on RequestRouterWording values, in characters.
-const (
-	MaxRequestWordingLabelRunes  = 24
-	MaxRequestWordingDetailRunes = 140
-)
-
-// ValidateRequestRouterWording checks that every wording value is a single
-// line within its limit, with no leading or trailing whitespace. An absent
-// wording is valid. Hosts may call it on stored descriptors and fall back to
-// their own words when it fails.
-func ValidateRequestRouterWording(wording *pluginv1.RequestRouterWording) error {
-	if wording == nil {
-		return nil
-	}
-	if err := validateWordingValue("step", wording.GetStep(), MaxRequestWordingLabelRunes); err != nil {
-		return err
-	}
-	if err := validateStatusWording("queued.", wording.GetQueued()); err != nil {
-		return err
-	}
-	return validateStatusWording("downloading.", wording.GetDownloading())
-}
-
-// ValidateRequestStatusWording checks one status's wording against the same
-// rules as ValidateRequestRouterWording. Hosts call it on the wording a
-// plugin reports for a target and drop wording that fails.
-func ValidateRequestStatusWording(wording *pluginv1.RequestStatusWording) error {
-	return validateStatusWording("", wording)
-}
-
-func validateStatusWording(prefix string, wording *pluginv1.RequestStatusWording) error {
-	if err := validateWordingValue(prefix+"label", wording.GetLabel(), MaxRequestWordingLabelRunes); err != nil {
-		return err
-	}
-	return validateWordingValue(prefix+"detail", wording.GetDetail(), MaxRequestWordingDetailRunes)
-}
-
-func validateWordingValue(name, value string, limit int) error {
-	if value != strings.TrimSpace(value) {
-		return fmt.Errorf("request_router wording %s must not have leading or trailing whitespace", name)
-	}
-	if utf8.RuneCountInString(value) > limit {
-		return fmt.Errorf("request_router wording %s exceeds %d characters", name, limit)
-	}
-	if hasDisallowedControl(value, false) {
-		return fmt.Errorf("request_router wording %s contains control characters", name)
-	}
-	// Unicode line and paragraph separators break a line without being
-	// control characters.
-	if strings.ContainsFunc(value, func(r rune) bool { return unicode.In(r, unicode.Zl, unicode.Zp) }) {
-		return fmt.Errorf("request_router wording %s must be a single line", name)
-	}
-	return nil
-}
 
 // validateMetadataProviderCapability checks the metadata_provider.v1 metadata
 // keys the host reads. A non-boolean "episode_orders" is refused so a typo
@@ -831,15 +761,13 @@ func validateConfigSchema(schema *pluginv1.ConfigSchema) error {
 				return fmt.Errorf("plugin config schema %q admin_form field %q multi_select control requires an array json_schema property", schema.GetKey(), key)
 			}
 			// A static multi_select must enumerate its options. A field declaring
-			// dynamic_options is exempt: the plugin supplies options at runtime
-			// via ListConfigOptions, so it legitimately carries no static set.
+			// A plugin supplies dynamic options at runtime.
 			if !field.GetDynamicOptions() && len(field.GetOptions()) == 0 {
 				return fmt.Errorf("plugin config schema %q admin_form field %q select control requires options", schema.GetKey(), key)
 			}
 		case pluginv1.AdminFormControl_ADMIN_FORM_CONTROL_SELECT:
 			// A static select must enumerate its options. A field declaring
-			// dynamic_options is exempt: the plugin supplies options at runtime
-			// via ListConfigOptions, so it legitimately carries no static set.
+			// A plugin supplies dynamic options at runtime.
 			// No type constraint: SELECT value may be string or numeric.
 			if !field.GetDynamicOptions() && len(field.GetOptions()) == 0 {
 				return fmt.Errorf("plugin config schema %q admin_form field %q select control requires options", schema.GetKey(), key)
