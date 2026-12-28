@@ -421,6 +421,11 @@ message RequestRecord {
   google.protobuf.Timestamp due_at = 18;
   // Private to the plugin, at most 64 KiB, stored encrypted.
   bytes data = 19;
+  // Set only on ENDED records that failed, as distinct from cancellation.
+  bool failed = 20;
+  // The host records the original action's origin. Empty for older records
+  // whose source is unknown. A plugin cannot change it.
+  string origin = 21;
 }
 
 message GetRequestRecordsRequest {
@@ -471,6 +476,7 @@ message RequestRecordWrite {
     RequestRecord create = 1;
     // Replaces the plugin's fields when revision still matches.
     RequestRecord update = 2;
+    // Deleting the record does not reset watchlist request history.
     RequestRecordRef delete = 3;
   }
 }
@@ -537,6 +543,10 @@ message LibraryTitleFacts {
   // says nothing about it and no library_changed comes. Decide by your own
   // service when the request is done.
   bool untracked = 5;
+  // A regular season that has aired is missing episode data, or the
+  // catalog knows that the episode list has gaps. Do not treat the whole
+  // series as complete. Check explicit seasons independently.
+  bool episode_metadata_incomplete = 6;
 }
 
 message LibrarySeasonFacts {

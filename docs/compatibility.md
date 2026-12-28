@@ -317,6 +317,12 @@ capability ID and register `PlanImport` with `runtime.WithRequestImport`. Both
 must be set together, and the manifest omits any live `request_router.v1`
 capability.
 
+`RequestRecord.origin`, `RequestRecord.failed`, and
+`LibraryTitleFacts.episode_metadata_incomplete` are additive fields. Older
+hosts ignore them and leave them at their default values, which carry no
+guarantee on an older host. Update the Silo server before updating either
+request plugin.
+
 ### Watch-sync batch size
 
 `WatchSyncProviderDescriptor.max_batch_size` accepts 1 to 1000 from v0.27.0;

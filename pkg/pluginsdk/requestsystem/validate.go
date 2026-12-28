@@ -364,7 +364,7 @@ func ValidateRecordWrite(write *pluginv1.RequestRecordWrite) error {
 	case *pluginv1.RequestRecordWrite_Create:
 		r := w.Create
 		if r.GetId() != "" || r.GetRevision() != 0 || r.GetAccountId() != "" || r.GetProfileId() != "" ||
-			r.GetApproval() != pluginv1.RequestApproval_REQUEST_APPROVAL_UNSPECIFIED ||
+			r.GetOrigin() != "" || r.GetApproval() != pluginv1.RequestApproval_REQUEST_APPROVAL_UNSPECIFIED ||
 			r.GetCreatedAt() != nil || r.GetUpdatedAt() != nil {
 			return errors.New("a new record must leave the host's fields empty")
 		}
@@ -388,6 +388,9 @@ func validateRef(id string, revision int64) error {
 }
 
 func validateRecord(record *pluginv1.RequestRecord) error {
+	if record.GetFailed() && record.GetPhase() != pluginv1.RequestPhase_REQUEST_PHASE_ENDED {
+		return errors.New("only an ended request can be marked failed")
+	}
 	if err := validateTitle(record.GetTitle()); err != nil {
 		return err
 	}

@@ -103,7 +103,7 @@ Clients render forms and records from the data the plugin returns; plugins ship 
 
 ## Records and phases
 
-Only the plugin writes request records. The host sets `id`, `revision`, `account_id`, `profile_id`, `approval`, `created_at`, and `updated_at`.
+Only the plugin writes request records. The host sets `id`, `revision`, `account_id`, `profile_id`, `approval`, `created_at`, `updated_at`, and `origin`. It sets `origin` from `Act` (`direct` or `watchlist`), or leaves it empty for older records with an unknown source. The plugin sets the `failed` boolean true only when a record enters `ENDED` on failure, clears it on retry, and leaves it false for cancellations and declines.
 
 Creating a record requires an `act_token`, and the host assigns ownership to the acting user. Once created, `title` and `seasons` cannot change. Updates identify a record by `id` and `revision` and replace all plugin-owned fields, so read the current record, modify it, and send the full record back.
 
@@ -127,7 +127,7 @@ A write that violates the contract returns an `INVALID_ARGUMENT` error instead a
 | `WORKING` | Fetching or processing | yes |
 | `ATTENTION` | Needs manual intervention | yes |
 | `DONE` | Delivered | no |
-| `ENDED` | Declined, canceled, or abandoned | no |
+| `ENDED` | Declined, canceled, abandoned, or failed | no |
 | `REMOVED` | Delivered earlier and later deleted | no |
 
 At most one open record can hold a given unique key. Use unique keys to prevent duplicate orders across users or servers. Moving a record out of the open phases releases its keys.
@@ -195,6 +195,8 @@ Expose `APPROVE` and `DECLINE` actions on records that need a decision; the host
 
 ## Events
 
+`LibraryTitleFacts.episode_metadata_incomplete` signals a known episode list gap or an aired regular season with no episode rows. While it is true, wait before treating a whole-series request as complete, and check explicit season requests independently. Verify requester visibility with `LibraryFactsFor`, and re-evaluate when `library_changed` arrives.
+
 `Handle` delivers events up to 50 at a time. The host retries unacknowledged events until their IDs appear in `handled_ids`, and events can arrive out of order. Always read the latest record before updating it. Acknowledge unknown event kinds, because newer hosts may add new ones. Do not acknowledge an event whose commit returned a problem, or the change is lost.
 
 | Event | Action |
@@ -207,6 +209,8 @@ Expose `APPROVE` and `DECLINE` actions on records that need a decision; the host
 On `person_removed`, you can no longer read which external orders belonged to that person; orders already placed stay with the external service, so keep your own list outside the records if you must cancel them.
 
 ## Deletion
+
+Deleting a record leaves minimal profile-scoped movie and series TMDB keys on the host to prevent automatic watchlist resubmission.
 
 The host delays reporting a removal until a title, season, or file has stayed missing past its grace period, preventing file upgrades from looking like deletions. `LibraryFacts` reflects live library state, so a file being replaced can appear missing immediately. In `LibraryFacts`, `settling` is true on a title while a copy the plugin was told about is missing and may still return or be replaced. Leave delivered records unchanged while `settling` is true. The host sends `library_changed` once that is decided, even if nothing was lost. Once a removal is confirmed, move the delivered record from `DONE` to `REMOVED`. Users can then request the title again. Never re-request deleted titles automatically.
 

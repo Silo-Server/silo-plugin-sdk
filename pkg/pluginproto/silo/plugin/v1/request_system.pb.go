@@ -2324,7 +2324,12 @@ type RequestRecord struct {
 	// The host returns the record through Handle after this time.
 	DueAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=due_at,json=dueAt,proto3" json:"due_at,omitempty"`
 	// Private to the plugin, at most 64 KiB, stored encrypted.
-	Data          []byte `protobuf:"bytes,19,opt,name=data,proto3" json:"data,omitempty"`
+	Data []byte `protobuf:"bytes,19,opt,name=data,proto3" json:"data,omitempty"`
+	// Set only on ENDED records that failed, as distinct from cancellation.
+	Failed bool `protobuf:"varint,20,opt,name=failed,proto3" json:"failed,omitempty"`
+	// The host records the original action's origin. Empty for older records
+	// whose source is unknown. A plugin cannot change it.
+	Origin        string `protobuf:"bytes,21,opt,name=origin,proto3" json:"origin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2490,6 +2495,20 @@ func (x *RequestRecord) GetData() []byte {
 		return x.Data
 	}
 	return nil
+}
+
+func (x *RequestRecord) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
+func (x *RequestRecord) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
 }
 
 type GetRequestRecordsRequest struct {
@@ -2935,6 +2954,7 @@ type RequestRecordWrite_Update struct {
 }
 
 type RequestRecordWrite_Delete struct {
+	// Deleting the record does not reset watchlist request history.
 	Delete *RequestRecordRef `protobuf:"bytes,3,opt,name=delete,proto3,oneof"`
 }
 
@@ -3293,9 +3313,13 @@ type LibraryTitleFacts struct {
 	// The host does not look for this media type in its libraries, so present
 	// says nothing about it and no library_changed comes. Decide by your own
 	// service when the request is done.
-	Untracked     bool `protobuf:"varint,5,opt,name=untracked,proto3" json:"untracked,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Untracked bool `protobuf:"varint,5,opt,name=untracked,proto3" json:"untracked,omitempty"`
+	// A regular season that has aired is missing episode data, or the
+	// catalog knows that the episode list has gaps. Do not treat the whole
+	// series as complete. Check explicit seasons independently.
+	EpisodeMetadataIncomplete bool `protobuf:"varint,6,opt,name=episode_metadata_incomplete,json=episodeMetadataIncomplete,proto3" json:"episode_metadata_incomplete,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *LibraryTitleFacts) Reset() {
@@ -3359,6 +3383,13 @@ func (x *LibraryTitleFacts) GetSettling() bool {
 func (x *LibraryTitleFacts) GetUntracked() bool {
 	if x != nil {
 		return x.Untracked
+	}
+	return false
+}
+
+func (x *LibraryTitleFacts) GetEpisodeMetadataIncomplete() bool {
+	if x != nil {
+		return x.EpisodeMetadataIncomplete
 	}
 	return false
 }
@@ -4172,7 +4203,7 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1c.silo.plugin.v1.RequestPhaseR\x05phase\x12\x16\n" +
 	"\x06detail\x18\x03 \x01(\tR\x06detail\x12\x12\n" +
 	"\x04done\x18\x04 \x01(\x03R\x04done\x12\x14\n" +
-	"\x05total\x18\x05 \x01(\x03R\x05total\"\xea\x05\n" +
+	"\x05total\x18\x05 \x01(\x03R\x05total\"\x9a\x06\n" +
 	"\rRequestRecord\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x1d\n" +
@@ -4198,7 +4229,9 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\vunique_keys\x18\x11 \x03(\tR\n" +
 	"uniqueKeys\x121\n" +
 	"\x06due_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x05dueAt\x12\x12\n" +
-	"\x04data\x18\x13 \x01(\fR\x04data\",\n" +
+	"\x04data\x18\x13 \x01(\fR\x04data\x12\x16\n" +
+	"\x06failed\x18\x14 \x01(\bR\x06failed\x12\x16\n" +
+	"\x06origin\x18\x15 \x01(\tR\x06origin\",\n" +
 	"\x18GetRequestRecordsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"T\n" +
 	"\x19GetRequestRecordsResponse\x127\n" +
@@ -4250,13 +4283,14 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\n" +
 	"profile_id\x18\x03 \x01(\tR\tprofileId\"T\n" +
 	"\x17GetLibraryFactsResponse\x129\n" +
-	"\x06titles\x18\x01 \x03(\v2!.silo.plugin.v1.LibraryTitleFactsR\x06titles\"\xdd\x01\n" +
+	"\x06titles\x18\x01 \x03(\v2!.silo.plugin.v1.LibraryTitleFactsR\x06titles\"\x9d\x02\n" +
 	"\x11LibraryTitleFacts\x12\x18\n" +
 	"\apresent\x18\x01 \x01(\bR\apresent\x126\n" +
 	"\x05files\x18\x02 \x03(\v2 .silo.plugin.v1.LibraryFileFactsR\x05files\x12<\n" +
 	"\aseasons\x18\x03 \x03(\v2\".silo.plugin.v1.LibrarySeasonFactsR\aseasons\x12\x1a\n" +
 	"\bsettling\x18\x04 \x01(\bR\bsettling\x12\x1c\n" +
-	"\tuntracked\x18\x05 \x01(\bR\tuntracked\"m\n" +
+	"\tuntracked\x18\x05 \x01(\bR\tuntracked\x12>\n" +
+	"\x1bepisode_metadata_incomplete\x18\x06 \x01(\bR\x19episodeMetadataIncomplete\"m\n" +
 	"\x12LibrarySeasonFacts\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12?\n" +
 	"\bepisodes\x18\x02 \x03(\v2#.silo.plugin.v1.LibraryEpisodeFactsR\bepisodes\"\x80\x01\n" +
