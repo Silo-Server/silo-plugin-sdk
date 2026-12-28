@@ -30,11 +30,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// RequestRouter lets the host delegate media requests to a plugin. The host
-// owns approval, policy, quotas and target records. The plugin chooses how
-// to fulfill an order and reports its status. The host supplies connections
-// on each call. The plugin must not store their credentials.
-// RequestFulfillment adds planning and independently selectable results.
+// Retained for v1 wire compatibility. The runtime only serves RequestSystem.
+//
+// Deprecated: Do not use.
 type RequestRouterClient interface {
 	Fulfill(ctx context.Context, in *FulfillRequest, opts ...grpc.CallOption) (*FulfillResponse, error)
 	CheckStatus(ctx context.Context, in *CheckStatusRequest, opts ...grpc.CallOption) (*CheckStatusResponse, error)
@@ -47,6 +45,7 @@ type requestRouterClient struct {
 	cc grpc.ClientConnInterface
 }
 
+// Deprecated: Do not use.
 func NewRequestRouterClient(cc grpc.ClientConnInterface) RequestRouterClient {
 	return &requestRouterClient{cc}
 }
@@ -105,11 +104,9 @@ func (c *requestRouterClient) Validate(ctx context.Context, in *ValidateRequest,
 // All implementations should embed UnimplementedRequestRouterServer
 // for forward compatibility.
 //
-// RequestRouter lets the host delegate media requests to a plugin. The host
-// owns approval, policy, quotas and target records. The plugin chooses how
-// to fulfill an order and reports its status. The host supplies connections
-// on each call. The plugin must not store their credentials.
-// RequestFulfillment adds planning and independently selectable results.
+// Retained for v1 wire compatibility. The runtime only serves RequestSystem.
+//
+// Deprecated: Do not use.
 type RequestRouterServer interface {
 	Fulfill(context.Context, *FulfillRequest) (*FulfillResponse, error)
 	CheckStatus(context.Context, *CheckStatusRequest) (*CheckStatusResponse, error)
@@ -149,6 +146,7 @@ type UnsafeRequestRouterServer interface {
 	mustEmbedUnimplementedRequestRouterServer()
 }
 
+// Deprecated: Do not use.
 func RegisterRequestRouterServer(s grpc.ServiceRegistrar, srv RequestRouterServer) {
 	// If the following call panics, it indicates UnimplementedRequestRouterServer was
 	// embedded by pointer and is nil.  This will cause panics if an

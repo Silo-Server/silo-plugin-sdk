@@ -347,7 +347,7 @@ func TestListInstalledPlugins_ReturnsPlugins(t *testing.T) {
 					Version:        "0.1.0",
 					Enabled:        true,
 					Capabilities: []*pluginv1.CapabilityDescriptor{
-						{Type: "request_router.v1", Id: "default"},
+						{Type: "request_system.v1", Id: "default", RequestSystem: &pluginv1.RequestSystemDescriptor{Revision: 1}},
 					},
 				},
 			},
@@ -363,8 +363,8 @@ func TestListInstalledPlugins_ReturnsPlugins(t *testing.T) {
 	if len(plugins) != 1 || plugins[0].GetPluginId() != "silo.requests" {
 		t.Fatalf("plugins = %+v, want silo.requests", plugins)
 	}
-	if got := plugins[0].GetCapabilities()[0].GetType(); got != "request_router.v1" {
-		t.Errorf("capability type = %q, want request_router.v1", got)
+	if got := plugins[0].GetCapabilities()[0].GetType(); got != "request_system.v1" {
+		t.Errorf("capability type = %q, want request_system.v1", got)
 	}
 }
 
@@ -384,7 +384,7 @@ func TestListInstalledPluginsByCapability_FiltersAndReadsMetadata(t *testing.T) 
 					PluginId:       "silo.requests",
 					Enabled:        true,
 					Capabilities: []*pluginv1.CapabilityDescriptor{
-						{Type: capability.RequestRouter, Id: "default", Metadata: metadata},
+						{Type: capability.RequestSystem, Id: "default", RequestSystem: &pluginv1.RequestSystemDescriptor{Revision: 1}, Metadata: metadata},
 					},
 				},
 				{
@@ -401,16 +401,16 @@ func TestListInstalledPluginsByCapability_FiltersAndReadsMetadata(t *testing.T) 
 	conn := dial(t, srv)
 	c := runtimehost.NewClient(conn)
 
-	plugins, err := c.ListInstalledPluginsByCapability(context.Background(), capability.RequestRouter)
+	plugins, err := c.ListInstalledPluginsByCapability(context.Background(), capability.RequestSystem)
 	if err != nil {
 		t.Fatalf("ListInstalledPluginsByCapability: %v", err)
 	}
 	if len(plugins) != 1 || plugins[0].GetInstallationId() != 42 {
 		t.Fatalf("plugins = %+v, want installation 42", plugins)
 	}
-	cap := runtimehost.Capability(plugins[0], capability.RequestRouter)
-	if cap == nil || !runtimehost.HasCapability(plugins[0], capability.RequestRouter) {
-		t.Fatalf("capability helpers did not find request router")
+	cap := runtimehost.Capability(plugins[0], capability.RequestSystem)
+	if cap == nil || !runtimehost.HasCapability(plugins[0], capability.RequestSystem) {
+		t.Fatalf("capability helpers did not find request system")
 	}
 	if got := runtimehost.CapabilityMetadataString(cap, "basePath"); got != "/requests" {
 		t.Fatalf("basePath = %q, want /requests", got)

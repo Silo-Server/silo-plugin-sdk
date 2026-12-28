@@ -30,8 +30,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// Only Submit may create work. A lost Submit reply must be reconciled via
-// GetStatus. Never switch to the legacy Fulfill method to retry it.
+// Retained for v1 wire compatibility. The runtime only serves RequestSystem.
+//
+// Deprecated: Do not use.
 type RequestFulfillmentClient interface {
 	DescribeConnection(ctx context.Context, in *DescribeConnectionRequest, opts ...grpc.CallOption) (*DescribeConnectionResponse, error)
 	ValidateDestination(ctx context.Context, in *ValidateDestinationRequest, opts ...grpc.CallOption) (*ValidateDestinationResponse, error)
@@ -44,6 +45,7 @@ type requestFulfillmentClient struct {
 	cc grpc.ClientConnInterface
 }
 
+// Deprecated: Do not use.
 func NewRequestFulfillmentClient(cc grpc.ClientConnInterface) RequestFulfillmentClient {
 	return &requestFulfillmentClient{cc}
 }
@@ -102,8 +104,9 @@ func (c *requestFulfillmentClient) GetStatus(ctx context.Context, in *GetStatusR
 // All implementations should embed UnimplementedRequestFulfillmentServer
 // for forward compatibility.
 //
-// Only Submit may create work. A lost Submit reply must be reconciled via
-// GetStatus. Never switch to the legacy Fulfill method to retry it.
+// Retained for v1 wire compatibility. The runtime only serves RequestSystem.
+//
+// Deprecated: Do not use.
 type RequestFulfillmentServer interface {
 	DescribeConnection(context.Context, *DescribeConnectionRequest) (*DescribeConnectionResponse, error)
 	ValidateDestination(context.Context, *ValidateDestinationRequest) (*ValidateDestinationResponse, error)
@@ -143,6 +146,7 @@ type UnsafeRequestFulfillmentServer interface {
 	mustEmbedUnimplementedRequestFulfillmentServer()
 }
 
+// Deprecated: Do not use.
 func RegisterRequestFulfillmentServer(s grpc.ServiceRegistrar, srv RequestFulfillmentServer) {
 	// If the following call panics, it indicates UnimplementedRequestFulfillmentServer was
 	// embedded by pointer and is nil.  This will cause panics if an

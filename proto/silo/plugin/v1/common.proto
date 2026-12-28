@@ -74,7 +74,7 @@ message AdminFormField {
   google.protobuf.Value default_value = 9;
   repeated AdminFormOption options = 10;
   int32 rows = 11;
-  bool dynamic_options = 12;                  // options come from the plugin: RequestRouter.ListConfigOptions, or TestConfiguration for global configuration
+  bool dynamic_options = 12;                  // options come from TestConfiguration for global configuration
   repeated AdminFormCondition show_when = 13; // conditional visibility
   AdminFormValidation validation = 14;        // per-field constraints
   // exclusive_group_field names another config field whose value defines a
@@ -175,10 +175,8 @@ message CapabilityDescriptor {
   // providers from this descriptor without launching the plugin.
   NetworkAccessProviderDescriptor network_access_provider = 11;
 
-  // Typed request-router contract metadata. Only meaningful for capabilities
-  // of type "request_router.v1". Optional: an absent descriptor declares no
-  // optional request-router features.
-  RequestRouterDescriptor request_router = 12;
+  // Retained for v1 wire compatibility. New manifests use request_system.
+  RequestRouterDescriptor request_router = 12 [deprecated = true];
 
   // Typed notification-channel contract metadata. Required for, and only
   // meaningful on, capabilities of type "notification_channel.v1".

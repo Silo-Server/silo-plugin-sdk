@@ -327,8 +327,13 @@ type RequestSystemDescriptor struct {
 	UsesRequesterEmail bool `protobuf:"varint,2,opt,name=uses_requester_email,json=usesRequesterEmail,proto3" json:"uses_requester_email,omitempty"`
 	// The plugin serves RequestRules, so administrators can make rules for it.
 	SupportsRules bool `protobuf:"varint,3,opt,name=supports_rules,json=supportsRules,proto3" json:"supports_rules,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Former router capability ID for importing this plugin's saved settings.
+	ImportFromRouter string `protobuf:"bytes,4,opt,name=import_from_router,json=importFromRouter,proto3" json:"import_from_router,omitempty"`
+	// A series request covers all regular seasons. Hide per-season actions.
+	// By default hosts continue to offer them for systems that take series.
+	WholeSeriesOnly bool `protobuf:"varint,5,opt,name=whole_series_only,json=wholeSeriesOnly,proto3" json:"whole_series_only,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RequestSystemDescriptor) Reset() {
@@ -378,6 +383,20 @@ func (x *RequestSystemDescriptor) GetUsesRequesterEmail() bool {
 func (x *RequestSystemDescriptor) GetSupportsRules() bool {
 	if x != nil {
 		return x.SupportsRules
+	}
+	return false
+}
+
+func (x *RequestSystemDescriptor) GetImportFromRouter() string {
+	if x != nil {
+		return x.ImportFromRouter
+	}
+	return ""
+}
+
+func (x *RequestSystemDescriptor) GetWholeSeriesOnly() bool {
+	if x != nil {
+		return x.WholeSeriesOnly
 	}
 	return false
 }
@@ -2305,7 +2324,12 @@ type RequestRecord struct {
 	// The host returns the record through Handle after this time.
 	DueAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=due_at,json=dueAt,proto3" json:"due_at,omitempty"`
 	// Private to the plugin, at most 64 KiB, stored encrypted.
-	Data          []byte `protobuf:"bytes,19,opt,name=data,proto3" json:"data,omitempty"`
+	Data []byte `protobuf:"bytes,19,opt,name=data,proto3" json:"data,omitempty"`
+	// Set only on ENDED records that failed, as distinct from cancellation.
+	Failed bool `protobuf:"varint,20,opt,name=failed,proto3" json:"failed,omitempty"`
+	// The host records the original action's origin. Empty for older records
+	// whose source is unknown. A plugin cannot change it.
+	Origin        string `protobuf:"bytes,21,opt,name=origin,proto3" json:"origin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2471,6 +2495,20 @@ func (x *RequestRecord) GetData() []byte {
 		return x.Data
 	}
 	return nil
+}
+
+func (x *RequestRecord) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
+func (x *RequestRecord) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
 }
 
 type GetRequestRecordsRequest struct {
@@ -2916,6 +2954,7 @@ type RequestRecordWrite_Update struct {
 }
 
 type RequestRecordWrite_Delete struct {
+	// Deleting the record does not reset watchlist request history.
 	Delete *RequestRecordRef `protobuf:"bytes,3,opt,name=delete,proto3,oneof"`
 }
 
@@ -3274,9 +3313,13 @@ type LibraryTitleFacts struct {
 	// The host does not look for this media type in its libraries, so present
 	// says nothing about it and no library_changed comes. Decide by your own
 	// service when the request is done.
-	Untracked     bool `protobuf:"varint,5,opt,name=untracked,proto3" json:"untracked,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Untracked bool `protobuf:"varint,5,opt,name=untracked,proto3" json:"untracked,omitempty"`
+	// A regular season that has aired is missing episode data, or the
+	// catalog knows that the episode list has gaps. Do not treat the whole
+	// series as complete. Check explicit seasons independently.
+	EpisodeMetadataIncomplete bool `protobuf:"varint,6,opt,name=episode_metadata_incomplete,json=episodeMetadataIncomplete,proto3" json:"episode_metadata_incomplete,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *LibraryTitleFacts) Reset() {
@@ -3340,6 +3383,13 @@ func (x *LibraryTitleFacts) GetSettling() bool {
 func (x *LibraryTitleFacts) GetUntracked() bool {
 	if x != nil {
 		return x.Untracked
+	}
+	return false
+}
+
+func (x *LibraryTitleFacts) GetEpisodeMetadataIncomplete() bool {
+	if x != nil {
+		return x.EpisodeMetadataIncomplete
 	}
 	return false
 }
@@ -3630,7 +3680,10 @@ func (*NotifyRequestResponse) Descriptor() ([]byte, []int) {
 
 type RequestEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // the same event keeps its ID when it is delivered again
+	// Only on record_due, for a plugin declaring uses_requester_email while
+	// the administrator allows sharing. Never persist this address.
+	RequesterEmail string `protobuf:"bytes,6,opt,name=requester_email,json=requesterEmail,proto3" json:"requester_email,omitempty"`
+	Id             string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // the same event keeps its ID when it is delivered again
 	// Types that are valid to be assigned to Event:
 	//
 	//	*RequestEvent_LibraryChanged
@@ -3670,6 +3723,13 @@ func (x *RequestEvent) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RequestEvent.ProtoReflect.Descriptor instead.
 func (*RequestEvent) Descriptor() ([]byte, []int) {
 	return file_silo_plugin_v1_request_system_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *RequestEvent) GetRequesterEmail() string {
+	if x != nil {
+		return x.RequesterEmail
+	}
+	return ""
 }
 
 func (x *RequestEvent) GetId() string {
@@ -3968,11 +4028,13 @@ var File_silo_plugin_v1_request_system_proto protoreflect.FileDescriptor
 
 const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\n" +
-	"#silo/plugin/v1/request_system.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8e\x01\n" +
+	"#silo/plugin/v1/request_system.proto\x12\x0esilo.plugin.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe8\x01\n" +
 	"\x17RequestSystemDescriptor\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\rR\brevision\x120\n" +
 	"\x14uses_requester_email\x18\x02 \x01(\bR\x12usesRequesterEmail\x12%\n" +
-	"\x0esupports_rules\x18\x03 \x01(\bR\rsupportsRules\"\xc2\x01\n" +
+	"\x0esupports_rules\x18\x03 \x01(\bR\rsupportsRules\x12,\n" +
+	"\x12import_from_router\x18\x04 \x01(\tR\x10importFromRouter\x12*\n" +
+	"\x11whole_series_only\x18\x05 \x01(\bR\x0fwholeSeriesOnly\"\xc2\x01\n" +
 	"\x11RequestPermission\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -4141,7 +4203,7 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1c.silo.plugin.v1.RequestPhaseR\x05phase\x12\x16\n" +
 	"\x06detail\x18\x03 \x01(\tR\x06detail\x12\x12\n" +
 	"\x04done\x18\x04 \x01(\x03R\x04done\x12\x14\n" +
-	"\x05total\x18\x05 \x01(\x03R\x05total\"\xea\x05\n" +
+	"\x05total\x18\x05 \x01(\x03R\x05total\"\x9a\x06\n" +
 	"\rRequestRecord\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x1d\n" +
@@ -4167,7 +4229,9 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\vunique_keys\x18\x11 \x03(\tR\n" +
 	"uniqueKeys\x121\n" +
 	"\x06due_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x05dueAt\x12\x12\n" +
-	"\x04data\x18\x13 \x01(\fR\x04data\",\n" +
+	"\x04data\x18\x13 \x01(\fR\x04data\x12\x16\n" +
+	"\x06failed\x18\x14 \x01(\bR\x06failed\x12\x16\n" +
+	"\x06origin\x18\x15 \x01(\tR\x06origin\",\n" +
 	"\x18GetRequestRecordsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"T\n" +
 	"\x19GetRequestRecordsResponse\x127\n" +
@@ -4219,13 +4283,14 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\n" +
 	"profile_id\x18\x03 \x01(\tR\tprofileId\"T\n" +
 	"\x17GetLibraryFactsResponse\x129\n" +
-	"\x06titles\x18\x01 \x03(\v2!.silo.plugin.v1.LibraryTitleFactsR\x06titles\"\xdd\x01\n" +
+	"\x06titles\x18\x01 \x03(\v2!.silo.plugin.v1.LibraryTitleFactsR\x06titles\"\x9d\x02\n" +
 	"\x11LibraryTitleFacts\x12\x18\n" +
 	"\apresent\x18\x01 \x01(\bR\apresent\x126\n" +
 	"\x05files\x18\x02 \x03(\v2 .silo.plugin.v1.LibraryFileFactsR\x05files\x12<\n" +
 	"\aseasons\x18\x03 \x03(\v2\".silo.plugin.v1.LibrarySeasonFactsR\aseasons\x12\x1a\n" +
 	"\bsettling\x18\x04 \x01(\bR\bsettling\x12\x1c\n" +
-	"\tuntracked\x18\x05 \x01(\bR\tuntracked\"m\n" +
+	"\tuntracked\x18\x05 \x01(\bR\tuntracked\x12>\n" +
+	"\x1bepisode_metadata_incomplete\x18\x06 \x01(\bR\x19episodeMetadataIncomplete\"m\n" +
 	"\x12LibrarySeasonFacts\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12?\n" +
 	"\bepisodes\x18\x02 \x03(\v2#.silo.plugin.v1.LibraryEpisodeFactsR\bepisodes\"\x80\x01\n" +
@@ -4243,8 +4308,9 @@ const file_silo_plugin_v1_request_system_proto_rawDesc = "" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12\x1d\n" +
 	"\n" +
 	"dedupe_key\x18\x05 \x01(\tR\tdedupeKey\"\x17\n" +
-	"\x15NotifyRequestResponse\"\xda\x02\n" +
-	"\fRequestEvent\x12\x0e\n" +
+	"\x15NotifyRequestResponse\"\x83\x03\n" +
+	"\fRequestEvent\x12'\n" +
+	"\x0frequester_email\x18\x06 \x01(\tR\x0erequesterEmail\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12G\n" +
 	"\x0flibrary_changed\x18\x02 \x01(\v2\x1c.silo.plugin.v1.RequestTitleH\x00R\x0elibraryChanged\x12A\n" +
 	"\n" +

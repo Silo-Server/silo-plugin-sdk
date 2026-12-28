@@ -156,7 +156,7 @@ import (
     "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtimehost"
 )
 
-plugins, err := host.ListInstalledPluginsByCapability(ctx, capability.RequestRouter)
+plugins, err := host.ListInstalledPluginsByCapability(ctx, capability.HTTPRoutes)
 if err != nil || len(plugins) == 0 {
     return
 }

@@ -68,10 +68,6 @@ connection on every call; the plugin stores no credentials. A setting the
 connection form marks secret (a `secret` or password field, or a `writeOnly`
 or password-format property) is never shown again after it is saved.
 
-A plugin that also has a `request_router.v1` capability can let an
-administrator reuse a request server's URL and key: the host offers it when the
-request server belongs to the same plugin.
-
 ### Tracker namespace
 
 `Validate` returns a `tracker_namespace`: a string naming

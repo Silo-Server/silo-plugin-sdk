@@ -8,18 +8,17 @@ import (
 )
 
 func TestLoadAcceptsRichAdminForm(t *testing.T) {
-	// arr-style rich capability config_schema: one object json_schema with all
+	// A rich capability config_schema: one object json_schema with all
 	// properties declared, mixing a static-options SELECT (service_kind), a
 	// dynamic-options SELECT (root_folder), a dynamic-options MULTI_SELECT
 	// (tags), and a switch with a show_when condition. The dynamic fields carry
-	// no static options on purpose — they are populated at runtime via
-	// ListConfigOptions, so the dynamic_options exemption must let them load.
+	// no static options because the plugin supplies them at runtime.
 	raw := []byte(`{
 	  "plugin_id": "silo.example",
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -71,7 +70,7 @@ func TestLoadValidatesCapabilityConfigSchema(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -99,7 +98,7 @@ func TestMultiSelectRequiresArrayProperty(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -124,7 +123,7 @@ func TestMultiSelectRequiresArrayProperty(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -151,7 +150,7 @@ func TestLoadRejectsUndeclaredCapabilityField(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -181,7 +180,7 @@ func TestShowWhenReferencesUnknownField(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -213,7 +212,7 @@ func TestSectionFieldKeysReferencesUnknownField(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -242,7 +241,7 @@ func TestExclusiveGroupFieldReferencesDeclaredConfigField(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -266,7 +265,7 @@ func TestExclusiveGroupFieldReferencesUnknownField(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",
@@ -301,7 +300,7 @@ func TestForwardReferenceShowWhenPassesValidation(t *testing.T) {
 	  "version": "1.0.0",
 	  "silo_api_version": "v1",
 	  "capabilities": [{
-	    "type": "request_router.v1", "id": "arr", "display_name": "X", "description": "Y",
+	    "type": "http_routes.v1", "id": "http", "display_name": "X", "description": "Y",
 	    "config_schema": [{
 	      "key": "connection",
 	      "title": "Connection",

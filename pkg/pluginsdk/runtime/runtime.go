@@ -31,7 +31,7 @@ type CapabilityServers struct {
 	MediaAnalyzer     pluginv1.MediaAnalyzerServer
 	ScheduledTask     pluginv1.ScheduledTaskServer
 	ScanSource        pluginv1.ScanSourceServer
-	RequestRouter     pluginv1.RequestRouterServer
+	Reserved          *struct{} // Leave nil. Preserves positional literals from v0.16.
 	EventConsumer     pluginv1.EventConsumerServer
 	AuthProvider      pluginv1.AuthProviderServer
 	HttpRoutes        pluginv1.HttpRoutesServer
@@ -100,9 +100,9 @@ type optionalServices struct {
 	issueTracker                 pluginv1.IssueTrackerServer
 	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
-	requestFulfillment           pluginv1.RequestFulfillmentServer
 	requestSystem                pluginv1.RequestSystemServer
 	requestRules                 pluginv1.RequestRulesServer
+	requestImport                pluginv1.RequestImportServer
 }
 
 func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalServices) plugin.PluginSet {
@@ -111,8 +111,8 @@ func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalS
 	if optional.watchSyncDeviceAuthorization == nil && optional.authProviderChecks == nil &&
 		optional.networkIdentityAuth == nil && optional.configurationChecks == nil &&
 		optional.notificationChannel == nil && optional.watchSyncCustomLists == nil &&
-		optional.issueTracker == nil && optional.issueTrackerMessages == nil && optional.episodeOrders == nil && optional.requestFulfillment == nil &&
-		optional.requestSystem == nil && optional.requestRules == nil {
+		optional.issueTracker == nil && optional.issueTrackerMessages == nil && optional.episodeOrders == nil &&
+		optional.requestSystem == nil && optional.requestRules == nil && optional.requestImport == nil {
 		return DefaultPluginSet(servers)
 	}
 	return plugin.PluginSet{
@@ -164,10 +164,6 @@ func (c *Client) ScheduledTask() pluginv1.ScheduledTaskClient {
 
 func (c *Client) ScanSource() pluginv1.ScanSourceClient {
 	return pluginv1.NewScanSourceClient(c.conn)
-}
-
-func (c *Client) RequestRouter() pluginv1.RequestRouterClient {
-	return pluginv1.NewRequestRouterClient(c.conn)
 }
 
 func (c *Client) EventConsumer() pluginv1.EventConsumerClient {
@@ -228,6 +224,11 @@ func (c *Client) IssueTrackerMessages() pluginv1.IssueTrackerMessagesClient {
 // that don't serve it answer Unimplemented.
 func (c *Client) RequestSystem() pluginv1.RequestSystemClient {
 	return pluginv1.NewRequestSystemClient(c.conn)
+}
+
+// RequestImport returns the optional configuration planner for a request system.
+func (c *Client) RequestImport() pluginv1.RequestImportClient {
+	return pluginv1.NewRequestImportClient(c.conn)
 }
 
 // RequestRules returns the client for the rules of a request system. Call it
@@ -295,11 +296,11 @@ func (p *grpcPluginWithOptionalServices) GRPCServer(
 	if p.optional.issueTrackerMessages != nil {
 		pluginv1.RegisterIssueTrackerMessagesServer(server, p.optional.issueTrackerMessages)
 	}
-	if p.optional.requestFulfillment != nil {
-		pluginv1.RegisterRequestFulfillmentServer(server, p.optional.requestFulfillment)
-	}
 	if p.optional.requestSystem != nil {
 		pluginv1.RegisterRequestSystemServer(server, p.optional.requestSystem)
+	}
+	if p.optional.requestImport != nil {
+		pluginv1.RegisterRequestImportServer(server, p.optional.requestImport)
 	}
 	if p.optional.requestRules != nil {
 		pluginv1.RegisterRequestRulesServer(server, p.optional.requestRules)
@@ -365,9 +366,6 @@ func (p *GRPCPlugin) registerServers(
 	}
 	if p.Servers.ScanSource != nil {
 		pluginv1.RegisterScanSourceServer(server, p.Servers.ScanSource)
-	}
-	if p.Servers.RequestRouter != nil {
-		pluginv1.RegisterRequestRouterServer(server, p.Servers.RequestRouter)
 	}
 	if p.Servers.EventConsumer != nil {
 		pluginv1.RegisterEventConsumerServer(server, p.Servers.EventConsumer)

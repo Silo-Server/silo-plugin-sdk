@@ -65,13 +65,6 @@ are open too. Hosts send an external ID key, today `tvdb` or `tmdb`, or leave th
 field empty when they cannot tell. A marker provider treats a value it does not
 recognize like an empty one.
 
-`DownloadProgress.phase` runs the other way: plugins send it and the host reads
-it. The current values are `queued`, `downloading`, `paused`, `stalled`,
-`importing`, and `import_blocked`. Hosts treat a value they do not recognize as
-`downloading`, so a phase added later degrades to a plain progress display
-rather than an error. An empty `phase` is not a new value: plugins must always
-set one, as the `TargetStatus.progress` rules below describe.
-
 `CapabilityDescriptor.auth_modes` is open too. The known values are
 `password`, `oauth2` and, since v0.23.0, `network`. Hosts ignore modes they do
 not recognize, and `manifest.Validate` accepts any non-empty, non-duplicate
@@ -175,39 +168,6 @@ recognize, so a host can fall back to the default order when a provider drops
 an order. `EpisodeRecord.absolute_number`, `default_season_number` and
 `default_episode_number` are `optional` because season 0 holds specials.
 
-The [request fulfillment companion](request-fulfillment.md) uses
-`RequestRouterDescriptor.fulfillment`. Hosts that understand revision 1
-can select the new service for a new request. An absent descriptor or a host
-that ignored it retains the legacy protocol. An operation that was already
-submitted must keep the original service through status checks and retries.
-A host that installed a plugin before it could store this descriptor needs
-to refresh the installation before using the companion.
-
-Revision 1 plugins can optionally advertise `results.v1` in the fulfillment
-descriptor’s `features`. A supporting host sends a present `FulfillmentHost`
-when describing, validating, planning and submitting. An empty message
-advertises no file facts. Older hosts omit the message. The plugin must
-preserve safe original behavior for those callers. An upgraded host checks
-the installed feature declaration before using the extension, since an old
-binary may ignore unknown fields. If support disappears while work is pending,
-retain its result and recovery bindings and wait for a compatible provider.
-Never downgrade a saved operation to get it through dispatch.
-
-An earlier `results.v1` host using `ValidateResults` on a direct submission
-rejects the entire batch if a `no_write` refusal lacks the planned owner
-binding. Set `SubmitRequest.accepts_no_write` only on negotiated calls that
-use `ValidateSubmitResults` for direct replies. Keep using `ValidateResults`
-for status observations. A host using the original validator must leave
-the flag off.
-
-When the flag is absent or false, the provider omits only the unresolved
-target. The Go runtime enforces this for plugins registered through
-`WithRequestFulfillment`. This lets an older host save every other order
-in the reply. A provider built before the flag existed may ignore it. If
-the host cannot validate a reply, reconcile unconfirmed targets through
-`GetStatus` on the original service. Losing an acknowledgement never
-authorizes a second submission.
-
 ## Presence-Sensitive Optional Fields
 
 Some contract fields use proto3 `optional` because absence and zero have
@@ -249,63 +209,6 @@ map, so it has no presence: a host that predates it sends an empty map. A
 plugin must treat a missing key as the setting's default rather than as an
 error. A host skips a declared setting whose type it does not know, including
 one an older SDK decoded as `UNSPECIFIED`, and sends no value for it.
-
-`RequestDescriptor.seasons` is a repeated field, so it has no presence: an
-empty list means the whole series, and season `0` in a non-empty list means
-Specials. A plugin built before the field existed decodes it as an unknown
-field and fulfils the whole series. Because the plugin cannot say so on the
-wire, the host decides who may receive a season-only request from the
-manifest's `RequestRouterDescriptor.supports_seasons` flag instead. An absent
-descriptor means the flag is false.
-
-`RequestDescriptor.season_details` (added in v0.34.0) is a repeated field, so
-it has no presence: a host that predates it, a whole-series request, and a
-request made before the host stored the details all send an empty list. A
-plugin then matches `seasons` by number, as before. The list may leave out
-seasons in `seasons`, so a plugin finds each detail by its `number`, not its
-position. A season with no detail, a detail with an empty `first_air_date` or
-an `episode_count` of 0, and a detail that matches no episode in the plugin's
-service are matched by number too, and so is season `0` (Specials) whatever
-its detail says. When fewer than `episode_count` episodes match, the season is
-the ones that do. A plugin built before the field existed ignores it.
-
-`TargetStatus.progress` is a message field, so its presence is the `nil` check.
-Unset means the target has nothing in flight, and the host clears the progress
-it stored for it. A set `progress` must carry a `phase`: the host counts one
-with an empty `phase` and a `bytes_total` of 0 as unset. With a `phase`, a
-`bytes_total` of 0 means at least one of the target's distinct downloads has no
-known size yet. `bytes_left` is then 0 too, so the host shows no percentage
-rather than an overstated one.
-`estimated_completion` is unset when no download has an estimate. Plugins
-built before the field existed never set it, so the host refreshes progress
-every minute only when the manifest declares
-`RequestRouterDescriptor.reports_download_progress`, and then only for a
-`downloading` target whose last status carried `progress`. The host ignores
-`progress` from a plugin that does not declare the flag. The regular reconcile
-pass notices progress first, and a target
-whose `progress` comes back unset returns to that cadence.
-
-`RequestRouterDescriptor.wording` is a message field read from the manifest.
-Hosts built before it existed ignore it: every SDK version drops unknown fields
-when it loads a manifest, and from v0.13.1 also when it decodes stored
-capability metadata, so only a host older than v0.13.1 that reads metadata a
-newer host stored could reject it. An absent wording, or any empty value in it,
-means the host's own neutral words. Plugins can therefore declare wording
-without raising their minimum host version.
-
-`RequestRouterDescriptor.api_key_optional` and `base_url_optional` (added in
-v0.26.0) are plain booleans, so they have no presence: unset, or an absent
-descriptor, keeps the behaviour hosts had before the flags existed. The host
-skips a connection without an API key, and its admin form asks for a key and a
-base URL. Hosts that predate the flags drop them as unknown fields when they
-install a plugin archive, so a plugin that sets `api_key_optional` gets
-requests without a key only from a host that reads it. Silo reads a bare
-plugin binary's manifest strictly, so a Silo host that predates the flags
-refuses to install a binary that declares them; install it from an archive
-there (Silo-Server/silo-server#2436). Hosts read the flags from the capability
-metadata stored when the plugin was installed or updated. A host built on an
-older SDK stored that metadata without them, so they take effect after the
-plugin is next updated on a host that reads them.
 
 `MetadataItem.overview_language` and the `title_language` and
 `overview_language` fields on `SeasonRecord` and `EpisodeRecord` (added in
@@ -392,13 +295,33 @@ keep working on older hosts.
 
 ### Request systems
 
-[`request_system.v1`](request-system.md) lets a plugin run requests. A host
-must support the capability: it serves `RequestSystemHost`, stores the records
-and enforces permissions. No released Silo version does yet. `RequestSystem`
-and `RequestSystemHost` are new services, so existing plugins and hosts do not
-change. A plugin on a host without `RequestSystemHost` gets
-`runtimehost.ErrRequestSystemUnsupported`. The descriptor's `revision` may be
-newer than the validating SDK knows.
+[`request_system.v1`](request-system.md) is the only supported capability for
+media requests. A supporting host serves `RequestSystemHost`, stores request
+records, and enforces permissions. No released Silo version supports this
+capability yet, so operators must upgrade Silo before installing a plugin that
+declares it. A plugin running on a host without `RequestSystemHost` receives
+`runtimehost.ErrRequestSystemUnsupported`. Manifest validation accepts a
+descriptor `revision` newer than the validating SDK knows.
+
+Manifest validation rejects router-only manifests and mixed manifests that
+declare `request_router.v1` or a `request_router` descriptor. The Go SDK removed
+`capability.RequestRouter`, runtime `RequestRouter` support,
+`runtime.WithRequestFulfillment`, and the `pkg/pluginsdk/fulfillment` helpers.
+Older router implementations lose Go source compatibility when updating to this
+SDK. Existing protobuf services and messages remain for `v1` wire compatibility.
+The runtime never registers them.
+
+A plugin migrating saved router settings can set the optional
+`import_from_router` field on `RequestSystemDescriptor` to its former router
+capability ID and register `PlanImport` with `runtime.WithRequestImport`. Both
+must be set together, and the manifest omits any live `request_router.v1`
+capability.
+
+`RequestRecord.origin`, `RequestRecord.failed`, and
+`LibraryTitleFacts.episode_metadata_incomplete` are additive fields. Older
+hosts ignore them and leave them at their default values, which carry no
+guarantee on an older host. Update the Silo server before updating either
+request plugin.
 
 ### Watch-sync batch size
 

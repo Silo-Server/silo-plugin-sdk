@@ -135,8 +135,7 @@ Refused:
 - `sections` (the generic form doesn't need them: without sections it
   renders the fields in order) and `submit_label`
 - `show_when`, `dynamic_options` and `exclusive_group_field`. A destination
-  has no options lookup; the admin `ListConfigOptions` call is for
-  administrators only.
+  has no options lookup.
 - `validation`: put `minimum`, `maximum`, `minLength`, `maxLength` and
   `pattern` in the JSON schema, where Silo checks them
 - `ADMIN_FORM_CONTROL_TEXTAREA`, `multiline`, `rows`,

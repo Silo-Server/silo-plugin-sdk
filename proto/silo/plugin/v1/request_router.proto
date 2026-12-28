@@ -7,12 +7,9 @@ option go_package = "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
-// RequestRouter lets the host delegate media requests to a plugin. The host
-// owns approval, policy, quotas and target records. The plugin chooses how
-// to fulfill an order and reports its status. The host supplies connections
-// on each call. The plugin must not store their credentials.
-// RequestFulfillment adds planning and independently selectable results.
+// Retained for v1 wire compatibility. The runtime only serves RequestSystem.
 service RequestRouter {
+  option deprecated = true;
   rpc Fulfill(FulfillRequest) returns (FulfillResponse);
   rpc CheckStatus(CheckStatusRequest) returns (CheckStatusResponse);
   rpc ListConfigOptions(ListConfigOptionsRequest) returns (ListConfigOptionsResponse);

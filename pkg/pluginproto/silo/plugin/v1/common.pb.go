@@ -343,7 +343,7 @@ type AdminFormField struct {
 	DefaultValue   *structpb.Value        `protobuf:"bytes,9,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
 	Options        []*AdminFormOption     `protobuf:"bytes,10,rep,name=options,proto3" json:"options,omitempty"`
 	Rows           int32                  `protobuf:"varint,11,opt,name=rows,proto3" json:"rows,omitempty"`
-	DynamicOptions bool                   `protobuf:"varint,12,opt,name=dynamic_options,json=dynamicOptions,proto3" json:"dynamic_options,omitempty"` // options come from the plugin: RequestRouter.ListConfigOptions, or TestConfiguration for global configuration
+	DynamicOptions bool                   `protobuf:"varint,12,opt,name=dynamic_options,json=dynamicOptions,proto3" json:"dynamic_options,omitempty"` // options come from TestConfiguration for global configuration
 	ShowWhen       []*AdminFormCondition  `protobuf:"bytes,13,rep,name=show_when,json=showWhen,proto3" json:"show_when,omitempty"`                    // conditional visibility
 	Validation     *AdminFormValidation   `protobuf:"bytes,14,opt,name=validation,proto3" json:"validation,omitempty"`                                // per-field constraints
 	// exclusive_group_field names another config field whose value defines a
@@ -1032,9 +1032,9 @@ type CapabilityDescriptor struct {
 	// of type "network_access_provider.v1". The host lists available overlay
 	// providers from this descriptor without launching the plugin.
 	NetworkAccessProvider *NetworkAccessProviderDescriptor `protobuf:"bytes,11,opt,name=network_access_provider,json=networkAccessProvider,proto3" json:"network_access_provider,omitempty"`
-	// Typed request-router contract metadata. Only meaningful for capabilities
-	// of type "request_router.v1". Optional: an absent descriptor declares no
-	// optional request-router features.
+	// Retained for v1 wire compatibility. New manifests use request_system.
+	//
+	// Deprecated: Marked as deprecated in silo/plugin/v1/common.proto.
 	RequestRouter *RequestRouterDescriptor `protobuf:"bytes,12,opt,name=request_router,json=requestRouter,proto3" json:"request_router,omitempty"`
 	// Typed notification-channel contract metadata. Required for, and only
 	// meaningful on, capabilities of type "notification_channel.v1".
@@ -1164,6 +1164,7 @@ func (x *CapabilityDescriptor) GetNetworkAccessProvider() *NetworkAccessProvider
 	return nil
 }
 
+// Deprecated: Marked as deprecated in silo/plugin/v1/common.proto.
 func (x *CapabilityDescriptor) GetRequestRouter() *RequestRouterDescriptor {
 	if x != nil {
 		return x.RequestRouter
@@ -2007,7 +2008,7 @@ const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"\rPackagedAsset\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x1c\n" +
-	"\tintegrity\x18\x03 \x01(\tR\tintegrity\"\xbc\a\n" +
+	"\tintegrity\x18\x03 \x01(\tR\tintegrity\"\xc0\a\n" +
 	"\x14CapabilityDescriptor\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -2021,8 +2022,8 @@ const file_silo_plugin_v1_common_proto_rawDesc = "" +
 	"\bicon_url\x18\t \x01(\tR\aiconUrl\x12[\n" +
 	"\x13watch_sync_provider\x18\n" +
 	" \x01(\v2+.silo.plugin.v1.WatchSyncProviderDescriptorR\x11watchSyncProvider\x12g\n" +
-	"\x17network_access_provider\x18\v \x01(\v2/.silo.plugin.v1.NetworkAccessProviderDescriptorR\x15networkAccessProvider\x12N\n" +
-	"\x0erequest_router\x18\f \x01(\v2'.silo.plugin.v1.RequestRouterDescriptorR\rrequestRouter\x12`\n" +
+	"\x17network_access_provider\x18\v \x01(\v2/.silo.plugin.v1.NetworkAccessProviderDescriptorR\x15networkAccessProvider\x12R\n" +
+	"\x0erequest_router\x18\f \x01(\v2'.silo.plugin.v1.RequestRouterDescriptorB\x02\x18\x01R\rrequestRouter\x12`\n" +
 	"\x14notification_channel\x18\r \x01(\v2-.silo.plugin.v1.NotificationChannelDescriptorR\x13notificationChannel\x12N\n" +
 	"\x0escheduled_task\x18\x0e \x01(\v2'.silo.plugin.v1.ScheduledTaskDescriptorR\rscheduledTask\x12K\n" +
 	"\rissue_tracker\x18\x0f \x01(\v2&.silo.plugin.v1.IssueTrackerDescriptorR\fissueTracker\x12N\n" +

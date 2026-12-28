@@ -54,9 +54,9 @@ type serveManifestOptions struct {
 	issueTracker                 pluginv1.IssueTrackerServer
 	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
-	requestFulfillment           pluginv1.RequestFulfillmentServer
 	requestSystem                pluginv1.RequestSystemServer
 	requestRules                 pluginv1.RequestRulesServer
+	requestImport                pluginv1.RequestImportServer
 	configure                    ConfigureFunc
 }
 
@@ -154,6 +154,11 @@ func WithRequestSystem(server pluginv1.RequestSystemServer) ServeManifestOption 
 	return func(options *serveManifestOptions) {
 		options.requestSystem = server
 	}
+}
+
+// WithRequestImport registers the planner named by import_from_router.
+func WithRequestImport(server pluginv1.RequestImportServer) ServeManifestOption {
+	return func(options *serveManifestOptions) { options.requestImport = server }
 }
 
 // WithRequestRules registers the RequestRules service, with which
@@ -348,9 +353,14 @@ func manifestServeConfig(
 	if err := checkRequestRules(m, resolved.requestRules != nil); err != nil {
 		return ServeConfig{}, err
 	}
-	fulfillment, err := bindFulfillment(m, resolved.requestFulfillment)
-	if err != nil {
-		return ServeConfig{}, err
+	if isNilServer(resolved.requestImport) {
+		resolved.requestImport = nil
+	}
+	imports := slices.ContainsFunc(m.GetCapabilities(), func(d *pluginv1.CapabilityDescriptor) bool {
+		return d.GetRequestSystem().GetImportFromRouter() != ""
+	})
+	if imports != (resolved.requestImport != nil) {
+		return ServeConfig{}, errors.New("request_system.import_from_router and runtime.WithRequestImport must be set together")
 	}
 	servers.Runtime = &manifestRuntime{manifest: m, configure: resolved.configure}
 	return ServeConfig{
@@ -365,9 +375,9 @@ func manifestServeConfig(
 			issueTracker:                 resolved.issueTracker,
 			issueTrackerMessages:         resolved.issueTrackerMessages,
 			episodeOrders:                resolved.episodeOrders,
-			requestFulfillment:           fulfillment,
 			requestSystem:                resolved.requestSystem,
 			requestRules:                 resolved.requestRules,
+			requestImport:                resolved.requestImport,
 		}),
 	}, nil
 }

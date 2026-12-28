@@ -131,17 +131,20 @@ func TestValidateRecordWrite(t *testing.T) {
 	type w = *v1.RequestRecordWrite
 	record := func(m w) *v1.RequestRecord { return m.GetCreate() }
 	check(t, valid, requestsystem.ValidateRecordWrite, cases[w]{
-		"empty write":      {func(m w) { m.Write = nil }, "no create"},
-		"host field":       {func(m w) { record(m).AccountId = "7" }, "host's fields"},
-		"no external id":   {func(m w) { record(m).Title.ExternalIds = nil }, "external id"},
-		"movie seasons":    {func(m w) { record(m).Title.MediaType = "movie" }, "only a series"},
-		"duplicate season": {func(m w) { record(m).Seasons = []int32{1, 1} }, "duplicate season"},
-		"no phase":         {func(m w) { record(m).Phase = 0 }, "phase"},
-		"unknown phase":    {func(m w) { record(m).Phase = 99 }, "phase"},
-		"progress":         {func(m w) { record(m).Parts[0].Done = 3 }, "progress"},
-		"unknown total":    {func(m w) { record(m).Parts[0].Done, record(m).Parts[0].Total = 3, 0 }, ""},
-		"other, no key":    {func(m w) { record(m).Actions[0].Permission = "" }, "must name a permission"},
-		"other, no label":  {func(m w) { record(m).Actions[0].Label = "" }, "label is required"},
+		"empty write":       {func(m w) { m.Write = nil }, "no create"},
+		"host field":        {func(m w) { record(m).AccountId = "7" }, "host's fields"},
+		"host origin":       {func(m w) { record(m).Origin = "watchlist" }, "host's fields"},
+		"failed while open": {func(m w) { record(m).Failed = true }, "ended"},
+		"failed":            {func(m w) { record(m).Phase = v1.RequestPhase_REQUEST_PHASE_ENDED; record(m).Failed = true }, ""},
+		"no external id":    {func(m w) { record(m).Title.ExternalIds = nil }, "external id"},
+		"movie seasons":     {func(m w) { record(m).Title.MediaType = "movie" }, "only a series"},
+		"duplicate season":  {func(m w) { record(m).Seasons = []int32{1, 1} }, "duplicate season"},
+		"no phase":          {func(m w) { record(m).Phase = 0 }, "phase"},
+		"unknown phase":     {func(m w) { record(m).Phase = 99 }, "phase"},
+		"progress":          {func(m w) { record(m).Parts[0].Done = 3 }, "progress"},
+		"unknown total":     {func(m w) { record(m).Parts[0].Done, record(m).Parts[0].Total = 3, 0 }, ""},
+		"other, no key":     {func(m w) { record(m).Actions[0].Permission = "" }, "must name a permission"},
+		"other, no label":   {func(m w) { record(m).Actions[0].Label = "" }, "label is required"},
 		"client's label": {func(m w) {
 			record(m).Actions[0] = &v1.RequestAction{Id: "a", Kind: v1.RequestActionKind_REQUEST_ACTION_KIND_APPROVE}
 		}, ""},

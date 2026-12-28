@@ -38,10 +38,13 @@ func TestValidateRequestSystem(t *testing.T) {
 			system("request_system.v1", "requests", nil)}, wantErr: "descriptor is required"},
 		{name: "revision zero", capabilities: []*pluginv1.CapabilityDescriptor{
 			system("request_system.v1", "requests", &pluginv1.RequestSystemDescriptor{})}, wantErr: "at least 1"},
+		// Former IDs were opaque. Only the new capability's ID has to be a slug.
+		{name: "import without a live router", capabilities: []*pluginv1.CapabilityDescriptor{
+			system("request_system.v1", "requests", &pluginv1.RequestSystemDescriptor{Revision: 1, ImportFromRouter: "Legacy.Router"})}},
 		{name: "unsafe id", capabilities: []*pluginv1.CapabilityDescriptor{
 			system("request_system.v1", "My Requests", current)}, wantErr: "slug"},
 		{name: "descriptor on another type", capabilities: []*pluginv1.CapabilityDescriptor{
-			system("request_router.v1", "router", current)}, wantErr: "request_system descriptor requires type"},
+			system("http_routes.v1", "http", current)}, wantErr: "request_system descriptor requires type"},
 		{name: "two request systems", capabilities: []*pluginv1.CapabilityDescriptor{
 			system("request_system.v1", "one", current), system("request_system.v1", "two", current)}, wantErr: "only one"},
 	} {

@@ -1916,13 +1916,13 @@ const file_silo_plugin_v1_request_fulfillment_proto_rawDesc = "" +
 	"#FULFILLMENT_OUTCOME_ALREADY_PRESENT\x10\x02\x12 \n" +
 	"\x1cFULFILLMENT_OUTCOME_REJECTED\x10\x03\x12!\n" +
 	"\x1dFULFILLMENT_OUTCOME_RETRYABLE\x10\x04\x12!\n" +
-	"\x1dFULFILLMENT_OUTCOME_UNCERTAIN\x10\x052\xcf\x03\n" +
+	"\x1dFULFILLMENT_OUTCOME_UNCERTAIN\x10\x052\xd4\x03\n" +
 	"\x12RequestFulfillment\x12k\n" +
 	"\x12DescribeConnection\x12).silo.plugin.v1.DescribeConnectionRequest\x1a*.silo.plugin.v1.DescribeConnectionResponse\x12n\n" +
 	"\x13ValidateDestination\x12*.silo.plugin.v1.ValidateDestinationRequest\x1a+.silo.plugin.v1.ValidateDestinationResponse\x12A\n" +
 	"\x04Plan\x12\x1b.silo.plugin.v1.PlanRequest\x1a\x1c.silo.plugin.v1.PlanResponse\x12G\n" +
 	"\x06Submit\x12\x1d.silo.plugin.v1.SubmitRequest\x1a\x1e.silo.plugin.v1.SubmitResponse\x12P\n" +
-	"\tGetStatus\x12 .silo.plugin.v1.GetStatusRequest\x1a!.silo.plugin.v1.GetStatusResponseBPZNgithub.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1b\x06proto3"
+	"\tGetStatus\x12 .silo.plugin.v1.GetStatusRequest\x1a!.silo.plugin.v1.GetStatusResponse\x1a\x03\x88\x02\x01BPZNgithub.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1;pluginv1b\x06proto3"
 
 var (
 	file_silo_plugin_v1_request_fulfillment_proto_rawDescOnce sync.Once

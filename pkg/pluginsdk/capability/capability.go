@@ -5,7 +5,6 @@ const (
 	EventConsumer     = "event_consumer.v1"
 	HTTPRoutes        = "http_routes.v1"
 	ScheduledTask     = "scheduled_task.v1"
-	RequestRouter     = "request_router.v1"
 	MediaAnalyzer     = "media_analyzer.v1"
 	AuthProvider      = "auth_provider.v1"
 	MetadataProvider  = "metadata_provider.v1"
@@ -34,7 +33,6 @@ var KnownTypes = []string{
 	EventConsumer,
 	HTTPRoutes,
 	ScheduledTask,
-	RequestRouter,
 	MediaAnalyzer,
 	AuthProvider,
 	MetadataProvider,
