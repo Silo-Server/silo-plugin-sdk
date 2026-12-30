@@ -52,6 +52,8 @@ type serveManifestOptions struct {
 	issueTracker                 pluginv1.IssueTrackerServer
 	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
+	requestFulfillment           pluginv1.RequestFulfillmentServer
+	requestSystem                pluginv1.RequestSystemServer
 	configure                    ConfigureFunc
 }
 
@@ -142,6 +144,15 @@ func WithIssueTrackerMessages(server pluginv1.IssueTrackerMessagesServer) ServeM
 	}
 }
 
+// WithRequestSystem registers the RequestSystem service for a plugin that
+// declares a request_system.v1 capability. The host must support the
+// capability; see docs/request-system.md.
+func WithRequestSystem(server pluginv1.RequestSystemServer) ServeManifestOption {
+	return func(options *serveManifestOptions) {
+		options.requestSystem = server
+	}
+}
+
 // WithEpisodeOrders registers the EpisodeOrders service (v0.37.0), which lists
 // the episode orders a metadata provider can serve for a series. Declare it with
 // the metadata key "episode_orders": true on the metadata_provider.v1
@@ -198,8 +209,9 @@ func ServeManifest(manifestBytes []byte, version string, servers CapabilityServe
 // provides_custom_lists without WithWatchSyncCustomLists, when
 // WithWatchSyncCustomLists passes a server but no capability sets the flag,
 // when a metadata_provider.v1 capability declares "episode_orders": true
-// without WithEpisodeOrders, and when an issue_tracker.v1 capability's
-// relays_messages and WithIssueTrackerMessages don't come together.
+// without WithEpisodeOrders, when an issue_tracker.v1 capability's
+// relays_messages and WithIssueTrackerMessages don't come together, and when
+// a request_system.v1 capability and WithRequestSystem don't come together.
 func ServeManifestWithOptions(
 	manifestBytes []byte,
 	version string,
@@ -312,6 +324,16 @@ func manifestServeConfig(
 	if err := checkIssueTrackerMessages(m, resolved.issueTrackerMessages != nil); err != nil {
 		return ServeConfig{}, err
 	}
+	if isNilServer(resolved.requestSystem) {
+		resolved.requestSystem = nil
+	}
+	if err := checkRequestSystem(m, resolved.requestSystem != nil); err != nil {
+		return ServeConfig{}, err
+	}
+	fulfillment, err := bindFulfillment(m, resolved.requestFulfillment)
+	if err != nil {
+		return ServeConfig{}, err
+	}
 	servers.Runtime = &manifestRuntime{manifest: m, configure: resolved.configure}
 	return ServeConfig{
 		Servers: servers,
@@ -325,6 +347,8 @@ func manifestServeConfig(
 			issueTracker:                 resolved.issueTracker,
 			issueTrackerMessages:         resolved.issueTrackerMessages,
 			episodeOrders:                resolved.episodeOrders,
+			requestFulfillment:           fulfillment,
+			requestSystem:                resolved.requestSystem,
 		}),
 	}, nil
 }
@@ -371,6 +395,27 @@ func checkIssueTrackerMessages(m *pluginv1.PluginManifest, registered bool) erro
 	if registered && !declared {
 		return fmt.Errorf("runtime.WithIssueTrackerMessages registers IssueTrackerMessages but no %s capability sets relays_messages",
 			capability.IssueTracker)
+	}
+	return nil
+}
+
+// checkRequestSystem requires the request_system.v1 capability and its server
+// to come together. A capability without the server fails every call, and a
+// server without the capability is never called.
+func checkRequestSystem(m *pluginv1.PluginManifest, registered bool) error {
+	for _, descriptor := range m.GetCapabilities() {
+		if descriptor.GetType() != capability.RequestSystem {
+			continue
+		}
+		if !registered {
+			return fmt.Errorf("plugin capability %q is %s but no RequestSystem server is registered; pass runtime.WithRequestSystem",
+				descriptor.GetId(), capability.RequestSystem)
+		}
+		return nil
+	}
+	if registered {
+		return fmt.Errorf("runtime.WithRequestSystem registers RequestSystem but the manifest declares no %s capability",
+			capability.RequestSystem)
 	}
 	return nil
 }

@@ -100,6 +100,8 @@ type optionalServices struct {
 	issueTracker                 pluginv1.IssueTrackerServer
 	issueTrackerMessages         pluginv1.IssueTrackerMessagesServer
 	episodeOrders                pluginv1.EpisodeOrdersServer
+	requestFulfillment           pluginv1.RequestFulfillmentServer
+	requestSystem                pluginv1.RequestSystemServer
 }
 
 func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalServices) plugin.PluginSet {
@@ -108,7 +110,8 @@ func pluginSetWithOptionalServices(servers CapabilityServers, optional optionalS
 	if optional.watchSyncDeviceAuthorization == nil && optional.authProviderChecks == nil &&
 		optional.networkIdentityAuth == nil && optional.configurationChecks == nil &&
 		optional.notificationChannel == nil && optional.watchSyncCustomLists == nil &&
-		optional.issueTracker == nil && optional.issueTrackerMessages == nil && optional.episodeOrders == nil {
+		optional.issueTracker == nil && optional.issueTrackerMessages == nil && optional.episodeOrders == nil && optional.requestFulfillment == nil &&
+		optional.requestSystem == nil {
 		return DefaultPluginSet(servers)
 	}
 	return plugin.PluginSet{
@@ -220,6 +223,12 @@ func (c *Client) IssueTrackerMessages() pluginv1.IssueTrackerMessagesClient {
 	return pluginv1.NewIssueTrackerMessagesClient(c.conn)
 }
 
+// RequestSystem returns the client for a request_system.v1 plugin. Plugins
+// that don't serve it answer Unimplemented.
+func (c *Client) RequestSystem() pluginv1.RequestSystemClient {
+	return pluginv1.NewRequestSystemClient(c.conn)
+}
+
 func (c *Client) HttpRoutes() pluginv1.HttpRoutesClient {
 	return pluginv1.NewHttpRoutesClient(c.conn)
 }
@@ -277,6 +286,12 @@ func (p *grpcPluginWithOptionalServices) GRPCServer(
 	}
 	if p.optional.issueTrackerMessages != nil {
 		pluginv1.RegisterIssueTrackerMessagesServer(server, p.optional.issueTrackerMessages)
+	}
+	if p.optional.requestFulfillment != nil {
+		pluginv1.RegisterRequestFulfillmentServer(server, p.optional.requestFulfillment)
+	}
+	if p.optional.requestSystem != nil {
+		pluginv1.RegisterRequestSystemServer(server, p.optional.requestSystem)
 	}
 	if p.optional.episodeOrders != nil {
 		pluginv1.RegisterEpisodeOrdersServer(server, p.optional.episodeOrders)

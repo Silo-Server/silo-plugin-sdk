@@ -24,6 +24,9 @@ const (
 	// IssueTracker mirrors the problem reports users file in Silo to an
 	// outside issue tracker, such as Seerr. Added in v0.38.0.
 	IssueTracker = "issue_tracker.v1"
+	// RequestSystem is a whole request system: the plugin runs requests and
+	// the host stores its records and enforces permissions.
+	RequestSystem = "request_system.v1"
 )
 
 // KnownTypes lists every capability type recognized by this SDK version.
@@ -44,4 +47,5 @@ var KnownTypes = []string{
 	NetworkAccessProvider,
 	NotificationChannel,
 	IssueTracker,
+	RequestSystem,
 }

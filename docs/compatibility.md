@@ -142,6 +142,13 @@ older than v0.38.0 don't know the capability at all.
 key, so a host that predates the service ignores the key, and a plugin built
 before it keeps the host's built-in probes.
 
+`ConfigSchema.check_before_save` and `destination_fields`, and the
+`edited_key`, `before_save`, `options_by_field` and `field_errors` of a
+configuration check, are additions after v0.41.0. An older host ignores them: it
+stores an entry without asking, offers no choices for a `dynamic_options` field
+of global configuration, and shows only `message`. A plugin must therefore still
+refuse unsuitable settings when it uses them.
+
 `EpisodeOrders` (v0.37.0) is declared by the `metadata_provider.v1` capability metadata
 key `"episode_orders": true`. Hosts call `ListEpisodeOrders`, and set
 `GetSeasonsRequest.ordering` and `GetEpisodesRequest.ordering`, only for
@@ -159,6 +166,39 @@ like `alternate`. A plugin answers `NOT_FOUND` for an `ordering` it does not
 recognize, so a host can fall back to the default order when a provider drops
 an order. `EpisodeRecord.absolute_number`, `default_season_number` and
 `default_episode_number` are `optional` because season 0 holds specials.
+
+The [request fulfillment companion](request-fulfillment.md) uses
+`RequestRouterDescriptor.fulfillment`. Hosts that understand revision 1
+can select the new service for a new request. An absent descriptor or a host
+that ignored it retains the legacy protocol. An operation that was already
+submitted must keep the original service through status checks and retries.
+A host that installed a plugin before it could store this descriptor needs
+to refresh the installation before using the companion.
+
+Revision 1 plugins can optionally advertise `results.v1` in the fulfillment
+descriptor’s `features`. A supporting host sends a present `FulfillmentHost`
+when describing, validating, planning and submitting. An empty message
+advertises no file facts. Older hosts omit the message. The plugin must
+preserve safe original behavior for those callers. An upgraded host checks
+the installed feature declaration before using the extension, since an old
+binary may ignore unknown fields. If support disappears while work is pending,
+retain its result and recovery bindings and wait for a compatible provider.
+Never downgrade a saved operation to get it through dispatch.
+
+An earlier `results.v1` host using `ValidateResults` on a direct submission
+rejects the entire batch if a `no_write` refusal lacks the planned owner
+binding. Set `SubmitRequest.accepts_no_write` only on negotiated calls that
+use `ValidateSubmitResults` for direct replies. Keep using `ValidateResults`
+for status observations. A host using the original validator must leave
+the flag off.
+
+When the flag is absent or false, the provider omits only the unresolved
+target. The Go runtime enforces this for plugins registered through
+`WithRequestFulfillment`. This lets an older host save every other order
+in the reply. A provider built before the flag existed may ignore it. If
+the host cannot validate a reply, reconcile unconfirmed targets through
+`GetStatus` on the original service. Losing an acknowledgement never
+authorizes a second submission.
 
 ## Presence-Sensitive Optional Fields
 
@@ -288,6 +328,20 @@ overview. Hosts rank that text below another provider's text in the requested
 language and may replace it with text fetched in a fallback language. Hosts
 that predate the fields ignore them.
 
+`MetadataItem.localized_titles` (added in v0.43.0) lists a movie's or series'
+title in every language the provider has one for, whatever language the host
+requested. Empty means the provider has none or the plugin predates the field.
+Hosts that predate it ignore it. Do not send these titles as `title_aliases`
+instead: a host may use an alias in the requested language as the item's main
+title, and it ignores region tags when matching languages.
+
+`MetadataItem.localized_descriptions` (added in v0.44.0) lists a movie's or
+series' overview and tagline in every language the provider has either for,
+whatever language the host requested. Leave a missing one empty instead of
+filling it with another language's text. Empty means the provider has none or
+the plugin predates the field. Hosts that predate it ignore it, and a host may
+keep only the languages it needs.
+
 The marker fields added in v0.30.0 are plain scalars, so they have no
 presence. A host that predates them sends an empty `file_hash`, a `file_size`
 of 0, `accepts_absent` false, and submissions without `source`, `algorithm`,
@@ -341,10 +395,20 @@ never stops idle plugins, it changes nothing.
 Manifest validation refuses a capability type its SDK doesn't know, and it
 refuses the whole plugin, not only that capability: an older host fails to
 install or load it with `plugin capability "<id>": unknown type "<type>"`.
-A plugin that declares a newer type, such as `notification_channel.v1` or
-`issue_tracker.v1`, therefore needs a host built on an SDK that knows it. Ship
+A plugin that declares a newer type, such as `notification_channel.v1`,
+`issue_tracker.v1` or `request_system.v1`, therefore needs a host built on an SDK that knows it. Ship
 a new capability type in its own plugin rather than adding it to one that must
 keep working on older hosts.
+
+### Request systems
+
+[`request_system.v1`](request-system.md) lets a plugin run requests. A host
+must support the capability: it serves `RequestSystemHost`, stores the records
+and enforces permissions. No released Silo version does yet. `RequestSystem`
+and `RequestSystemHost` are new services, so existing plugins and hosts do not
+change. A plugin on a host without `RequestSystemHost` gets
+`runtimehost.ErrRequestSystemUnsupported`. The descriptor's `revision` may be
+newer than the validating SDK knows.
 
 ### Watch-sync batch size
 

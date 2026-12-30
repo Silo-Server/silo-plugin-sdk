@@ -18,6 +18,9 @@ import (
 
 type Client struct {
 	rpc pluginv1.RuntimeHostClient
+	// requests is served on the same connection, by hosts that support
+	// request_system.v1.
+	requests pluginv1.RequestSystemHostClient
 	// stateVersions caches whether the host keeps instance state versions:
 	// 0 not known yet, 1 yes, 2 no.
 	stateVersions atomic.Int32
@@ -125,7 +128,10 @@ func (c *Client) MintScopedStream(ctx context.Context, req ScopedStreamRequest) 
 }
 
 func NewClient(conn *grpc.ClientConn) *Client {
-	return &Client{rpc: pluginv1.NewRuntimeHostClient(conn)}
+	return &Client{
+		rpc:      pluginv1.NewRuntimeHostClient(conn),
+		requests: pluginv1.NewRequestSystemHostClient(conn),
+	}
 }
 
 // PublishEvent publishes an event into the host's event bus. The host stamps

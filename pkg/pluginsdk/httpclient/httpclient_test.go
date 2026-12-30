@@ -16,6 +16,33 @@ func TestDefaultHTTPClientUsesRaisedTimeout(t *testing.T) {
 	}
 }
 
+type deskTransport struct{}
+
+func (deskTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	req := r.Clone(r.Context())
+	req.Header.Set("X-Desk", "catalog")
+	return http.DefaultTransport.RoundTrip(req)
+}
+
+func TestNewJSONLeavesAuthenticationToPlugin(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.Header.Values("X-Api-Key")) != 0 {
+			t.Error("unexpected API key header")
+		}
+		if r.URL.Path == "/private" && r.Header.Get("X-Desk") != "catalog" {
+			t.Error("missing plugin header")
+		}
+		w.Write([]byte(`{"available":true}`))
+	}))
+	defer srv.Close()
+	for path, hc := range map[string]*http.Client{"/public": nil, "/private": {Transport: deskTransport{}}} {
+		var result struct{ Available bool }
+		if err := NewJSON(srv.URL, hc).GetJSON(t.Context(), path, &result); err != nil || !result.Available {
+			t.Errorf("%s: result=%v err=%v", path, result, err)
+		}
+	}
+}
+
 func TestPostJSONSetsApiKeyAndDecodes(t *testing.T) {
 	var key, method, ct string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

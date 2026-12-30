@@ -15,10 +15,11 @@ release builds resolve the SDK from a published module tag.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/config` — config-schema helpers.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/convert` — type conversions.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/events` — the host event catalog: event names, access classes, and typed payloads (see [docs/events.md](docs/events.md)).
-- `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/httpclient` — credentialed JSON-over-HTTP client with bounded responses and typed status errors.
+- `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/httpclient` — JSON client with bounded responses, typed status errors and optional authentication.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/httproute` — reads the signed-in viewer (account, role, verified profile) the host passes to an `http_routes.v1` handler.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/imagevariant` — canonical image-size variant strings.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/manifest` — manifest loading/rendering.
+- `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/requestsystem` — permission keys, limits and shape checks for `request_system.v1` plugins and hosts.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtime` — `manifest` subcommand + `Runtime` server scaffolding, including `ServeManifestWithOptions` options such as `WithConfigure`, `WithAuthProviderChecks` and `WithConfigurationChecks`.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtimedefault` — default `Runtime` implementation with `BindHostBroker` already wired; embed it to skip boilerplate.
 - `github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtimehost` — typed client for the host's `RuntimeHost` service, including event publishing, host info, catalog browsing, installed-plugin discovery, scoped streams, plugin-to-plugin HTTP calls, and plugin-owned config writes.
@@ -35,12 +36,13 @@ The SDK ships protobuf contracts for every capability the host understands:
 - `event_consumer.v1`
 - `auth_provider.v1`
 - `http_routes.v1`
-- `request_router.v1`
+- `request_router.v1` (see [planned requests](docs/request-fulfillment.md))
 - `scan_source.v1`
 - `watch_sync_provider.v1`
 - `network_access_provider.v1`
 - `notification_channel.v1` (see [docs/notification-channel.md](docs/notification-channel.md))
 - `issue_tracker.v1` (see [docs/issue-tracker.md](docs/issue-tracker.md))
+- `request_system.v1` (see [docs/request-system.md](docs/request-system.md); no released Silo version supports it yet)
 - `audiobook_backend.v1`
 - `ebook_backend.v1`
 
@@ -55,7 +57,7 @@ A typical plugin:
 3. Supports the `manifest` subcommand via `pkg/pluginsdk/runtime` so the host can introspect manifests without launching the plugin.
 4. Is installed either from a catalog or by uploading a trusted binary to a Silo server.
 
-For a minimal self-describing plugin, see [`examples/hello-scheduled-task`](examples/hello-scheduled-task). For a plugin that calls back into the host via `RuntimeHost` (publishing events, listing libraries), see [`examples/hello-runtime-host`](examples/hello-runtime-host). For a stub overlay-network provider, see [`examples/hello-network-access`](examples/hello-network-access). For an Autoscan source that reports changed paths, see [`examples/hello-scan-source`](examples/hello-scan-source).
+For a minimal self-describing plugin, see [`examples/hello-scheduled-task`](examples/hello-scheduled-task). For a plugin that calls back into the host via `RuntimeHost` (publishing events, listing libraries), see [`examples/hello-runtime-host`](examples/hello-runtime-host). For a stub overlay-network provider, see [`examples/hello-network-access`](examples/hello-network-access). For an Autoscan source that reports changed paths, see [`examples/hello-scan-source`](examples/hello-scan-source). For a request system, see [`examples/hello-request-system`](examples/hello-request-system).
 
 ## Operator-facing presentation
 
@@ -197,7 +199,22 @@ runtime.ServeManifestWithOptions(manifestJSON, version, servers,
 ```
 
 Answer a failed check with `ok: false` and a `message` that says what to
-change; never put secrets in it. `ServeManifestWithOptions` refuses to start a
+change; never put secrets in it. `field_errors` attaches each error to the field
+of the edited entry (`edited_key`) that caused it, and `options_by_field`
+populates the menus for fields that declare `dynamic_options`, such as the
+folders on a server.
+
+Two fields of a `global_config_schema` entry go further:
+
+- `check_before_save` makes the host run the check with `before_save` set before
+  storing the entry. Nothing is stored if the check fails. An entry with no
+  values removes the settings.
+- `destination_fields` names the fields that determine where the entry's secrets
+  are sent, such as the server's address. An administrator can then test or
+  change other fields without re-entering a saved secret, but must enter it
+  again for a new address.
+
+`ServeManifestWithOptions` refuses to start a
 plugin that declares the key without a server. Without the declaration, the
 host keeps its built-in probes: a test search for a metadata provider and a
 statistics call for a marker provider. Other plugins have no check, and the
@@ -205,41 +222,46 @@ host hides the button.
 
 ## Request routers
 
-`request_router.v1` lets the host hand a media request to a download backend
-such as Sonarr, Radarr, or Seerr. The host owns the request lifecycle, policy,
-and quality governance; the plugin routes the request to a configured
-connection and reports its status.
+`request_router.v1` lets a plugin fulfill a media request. It can open a
+library ticket, call an external service or use a local tool. The host
+owns access, approval, quotas and tracking. The plugin decides which
+results it offers, how to obtain them and how to check an order.
 
-A series request may name seasons in `RequestDescriptor.seasons`. Season `0`
-is Specials, and an empty list means the whole series. Season numbers are the
-host's (TMDB's), and download services number some series differently, so
-`RequestDescriptor.season_details` also gives each requested season's first
-air date and episode count. A plugin finds a season's detail by its `number`
-and matches the season as the first that many regular episodes airing from
-that date, or the ones it finds when fewer match. A season with no detail, a
-detail without a date or count, and a detail that matches no episode are
-matched by number. A plugin that fulfils seasons individually declares it in
-its manifest:
+With [planned requests](docs/request-fulfillment.md), plugins can describe
+independently requestable results and the file attributes needed to verify
+them. The [example router](examples/hello-request-router) runs a manual
+desk that accepts any copy and a language desk that offers two 1080p
+versions on one connection. Run `go test ./examples/hello-request-router`
+to exercise both over gRPC.
+
+### Seasons
+
+A series request may name seasons in `RequestDescriptor.seasons`. Season
+`0` is Specials, and an empty list means the whole series. The plugin maps
+the host's numbers to its own service. For example, it can use matching
+season numbers directly. If the service splits or combines seasons, the
+plugin can use the first air date and episode count in `season_details`
+to identify the requested episodes. Look up details by `number` because
+some seasons may lack metadata.
+
+Declare individual season support in the manifest when the plugin can
+honor this scope.
 
 ```json
 {
   "type": "request_router.v1",
-  "id": "arr",
+  "id": "library",
   "request_router": { "supports_seasons": true }
 }
 ```
 
-A declaring plugin must acquire only the requested seasons. When the series
-already exists upstream, it adds those seasons to what is already tracked and
-leaves the other seasons alone, so a request for season 4 never stops tracking
-seasons 1–3. Repeating a request must converge rather than add the series
-again. `CheckStatus` receives the same descriptor, so status can cover the
-requested seasons.
+Acquire only the requested seasons and preserve existing orders for other
+seasons. Decline an order if the plugin cannot map it reliably. Repeating
+a request must avoid duplicate work. Use the same mapping when reporting
+status. The host sends requests for individual seasons only to plugins
+that declare `supports_seasons`.
 
-Plugins without the flag, including every plugin built before it existed, keep
-today's whole-series behaviour. The host requests only the missing seasons of a
-series it already has from plugins that declare `supports_seasons`, because
-any other plugin would add the whole series again.
+### Download progress
 
 A plugin that can read the downstream download queue reports progress from
 `CheckStatus` in `TargetStatus.progress`, and declares it in its manifest:
@@ -247,7 +269,7 @@ A plugin that can read the downstream download queue reports progress from
 ```json
 {
   "type": "request_router.v1",
-  "id": "arr",
+  "id": "downloads",
   "request_router": { "supports_seasons": true, "reports_download_progress": true }
 }
 ```
@@ -319,9 +341,14 @@ An admin can still enter a key or URL, and the plugin receives them. Plugins
 without the flags, including every plugin built before they existed, need both.
 A host that predates the flags still skips a connection without a key, and
 refuses to install a bare plugin binary that declares them; see
-[docs/compatibility.md](docs/compatibility.md). The SDK's `httpclient` refuses
-an empty key or base URL, so a plugin that declares either flag needs its own
-client for connections without them.
+[docs/compatibility.md](docs/compatibility.md).
+
+For a JSON service, `httpclient.NewJSON(baseURL, client)` leaves
+authentication to the supplied Go HTTP client and its transport. Pass
+`nil` for a service that needs no authentication. For a service that uses
+`X-Api-Key`, `httpclient.New(baseURL, key, client)` requires a nonempty key
+and sets that header. Both helpers need a base URL. Local tools can use
+the request RPCs without either helper.
 
 ### Requester options
 
@@ -383,12 +410,12 @@ statuses in words that fit how it works:
 ```json
 {
   "type": "request_router.v1",
-  "id": "seerr",
+  "id": "library",
   "request_router": {
     "wording": {
       "step": "Processing",
-      "queued": { "label": "Sent to Seerr", "detail": "Seerr takes it from here." },
-      "downloading": { "label": "Processing", "detail": "Seerr is working on it." }
+      "queued": { "label": "Ticket opened", "detail": "The library received your order." },
+      "downloading": { "label": "Processing", "detail": "The library is preparing your copy." }
     }
   }
 }
@@ -417,7 +444,7 @@ about one request, it reports `wording` on that target from `Fulfill` or
     Status: "queued",
     Wording: &pluginv1.RequestStatusWording{
         Label:  "Not out yet",
-        Detail: "Radarr adds it once it's out, expected December 18, 2026.",
+        Detail: "The library expects this title on December 18, 2026.",
     },
 }
 ```
@@ -681,8 +708,8 @@ go test ./...
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and
 [docs/compatibility.md](docs/compatibility.md) before opening a pull request.
-Public Go, protobuf, runtime, and manifest changes should start as an issue and
-identify affected downstream repositories.
+Identify downstream repositories affected by public Go, protobuf, runtime
+or manifest changes. Bug fixes do not require a new issue.
 
 ## Naming and branding
 
